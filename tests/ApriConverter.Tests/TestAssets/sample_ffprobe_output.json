@@ -1,0 +1,19 @@
+{
+  "streams": [
+    {
+      "codec_type": "video",
+      "codec_name": "h264",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "codec_type": "audio",
+      "codec_name": "aac"
+    }
+  ],
+  "format": {
+    "duration": "12.345000",
+    "size": "2048000",
+    "bit_rate": "1327000"
+  }
+}

@@ -26,4 +26,8 @@
     <ProjectReference Include="..\..\src\ApriConverter.FFmpeg\ApriConverter.FFmpeg.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="TestAssets\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
