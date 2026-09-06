@@ -55,6 +55,7 @@ public partial class App : Application
         Host.Start();
 
         var settings = Host.Services.GetRequiredService<ISettingsStore>().Load();
+        System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo(settings.Language);
         Host.Services.GetRequiredService<IThemeService>().ApplyTheme(settings.Theme);
 
         var mainWindow = Host.Services.GetRequiredService<MainWindow>();

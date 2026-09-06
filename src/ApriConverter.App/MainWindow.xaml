@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:ApriConverter.App.ViewModels"
+        xmlns:res="clr-namespace:ApriConverter.App.Resources"
         Title="ApriConverter" Height="620" Width="980"
         AllowDrop="True" Drop="MainWindow_OnDrop">
     <Grid Margin="16">
@@ -14,8 +15,8 @@
         <!-- Left: queue -->
         <Border Grid.Column="0" Background="{DynamicResource SurfaceBrush}" CornerRadius="16" Padding="12" Margin="0,0,8,0">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="ОЧЕРЕДЬ" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,10"/>
-                <Button DockPanel.Dock="Bottom" Content="Добавить файлы…" Click="AddFilesButton_OnClick" Margin="0,10,0,0"/>
+                <TextBlock DockPanel.Dock="Top" Text="{x:Static res:Strings.QueueTitle}" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,10"/>
+                <Button DockPanel.Dock="Bottom" Content="{x:Static res:Strings.AddFiles}" Click="AddFilesButton_OnClick" Margin="0,10,0,0"/>
                 <ItemsControl ItemsSource="{Binding Queue.Items}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:JobItemViewModel}">
@@ -53,9 +54,9 @@
             <Grid>
                 <Border Width="480" Height="270" Background="{DynamicResource SurfaceVariantBrush}" CornerRadius="{DynamicResource CardRadius}"
                         HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <TextBlock Text="Превью видео" Foreground="{DynamicResource OnSurfaceVariantBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <TextBlock Text="{x:Static res:Strings.PreviewPlaceholder}" Foreground="{DynamicResource OnSurfaceVariantBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
-                <Button Content="Начать конвертацию" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,24"
+                <Button Content="{x:Static res:Strings.StartConversion}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,24"
                         Command="{Binding Queue.StartNextCommand}"/>
             </Grid>
         </Border>
@@ -63,33 +64,37 @@
         <!-- Right: output settings -->
         <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}" CornerRadius="16" Padding="12">
             <StackPanel>
-                <TextBlock Text="НАСТРОЙКИ ВЫВОДА" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,10"/>
+                <TextBlock Text="{x:Static res:Strings.OutputSettingsTitle}" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,10"/>
 
-                <TextBlock Text="Пресет" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" Margin="0,0,0,4"/>
+                <TextBlock Text="{x:Static res:Strings.PresetLabel}" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" Margin="0,0,0,4"/>
                 <ComboBox ItemsSource="{Binding OutputSettings.Presets}" DisplayMemberPath="Name"
                           SelectedItem="{Binding OutputSettings.SelectedPreset}" Margin="0,0,0,16"/>
 
-                <TextBlock Text="Битрейт видео (кбит/с)" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" Margin="0,0,0,4"/>
+                <TextBlock Text="{x:Static res:Strings.VideoBitrateLabel}" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" Margin="0,0,0,4"/>
                 <Slider Style="{StaticResource ApriSliderStyle}" Minimum="500" Maximum="20000"
                         Value="{Binding OutputSettings.VideoBitrateKbps}" Margin="0,0,0,4"/>
                 <TextBlock Text="{Binding OutputSettings.VideoBitrateKbps, StringFormat='{}{0} кбит/с'}" Style="{StaticResource MonoValueStyle}" FontSize="12" Margin="0,0,0,16"/>
 
-                <TextBlock Text="Папка сохранения" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" Margin="0,0,0,4"/>
+                <TextBlock Text="{x:Static res:Strings.OutputFolderLabel}" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" Margin="0,0,0,4"/>
                 <TextBox Text="{Binding OutputSettings.OutputFolder}" Margin="0,0,0,16"/>
 
-                <TextBlock Text="ЖЕЛЕЗО" Style="{StaticResource SectionTitleStyle}" Margin="0,16,0,10"/>
+                <TextBlock Text="{x:Static res:Strings.HardwareTitle}" Style="{StaticResource SectionTitleStyle}" Margin="0,16,0,10"/>
                 <TextBlock Text="{Binding HardwareInfo.CpuName}" FontSize="11" Foreground="{DynamicResource OnSurfaceVariantBrush}" TextWrapping="Wrap"/>
                 <TextBlock Text="{Binding HardwareInfo.GpuNames}" FontSize="11" Foreground="{DynamicResource OnSurfaceVariantBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                 <TextBlock Text="{Binding HardwareInfo.TotalRam}" FontSize="11" Foreground="{DynamicResource OnSurfaceVariantBrush}" Margin="0,4,0,16"/>
 
-                <TextBlock Text="~ ИТОГОВЫЙ РАЗМЕР" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,4"/>
+                <TextBlock Text="{x:Static res:Strings.EstimatedSizeTitle}" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,4"/>
                 <TextBlock Text="{Binding OutputSettings.EstimatedSizeBytes, StringFormat='{}{0:N0} байт'}" Style="{StaticResource MonoValueStyle}" FontSize="14"/>
 
-                <TextBlock Text="ТЕМА" Style="{StaticResource SectionTitleStyle}" Margin="0,20,0,10"/>
+                <TextBlock Text="{x:Static res:Strings.ThemeTitle}" Style="{StaticResource SectionTitleStyle}" Margin="0,20,0,10"/>
                 <StackPanel Orientation="Horizontal">
                     <Button Content="Light" Command="{Binding SetThemeCommand}" CommandParameter="Light" Margin="0,0,4,0"/>
                     <Button Content="Dark" Command="{Binding SetThemeCommand}" CommandParameter="Dark" Margin="0,0,4,0"/>
                     <Button Content="Black" Command="{Binding SetThemeCommand}" CommandParameter="Black"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button Content="RU" Command="{Binding SetLanguageCommand}" CommandParameter="ru" Margin="0,0,4,0"/>
+                    <Button Content="EN" Command="{Binding SetLanguageCommand}" CommandParameter="en"/>
                 </StackPanel>
             </StackPanel>
         </Border>

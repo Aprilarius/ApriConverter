@@ -44,4 +44,17 @@ public partial class MainViewModel : ObservableObject
         settings.Theme = themeName;
         _settingsStore.Save(settings);
     }
+
+    [RelayCommand]
+    private void SetLanguage(string language)
+    {
+        var settings = _settingsStore.Load();
+        settings.Language = language;
+        _settingsStore.Save(settings);
+        System.Windows.MessageBox.Show(
+            "Перезапустите приложение, чтобы изменения языка вступили в силу.",
+            "ApriConverter",
+            System.Windows.MessageBoxButton.OK,
+            System.Windows.MessageBoxImage.Information);
+    }
 }
