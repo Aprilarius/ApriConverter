@@ -1,12 +1,97 @@
-﻿<Window x:Class="ApriConverter.App.MainWindow"
+<Window x:Class="ApriConverter.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:ApriConverter.App"
-        mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
+        xmlns:vm="clr-namespace:ApriConverter.App.ViewModels"
+        Title="ApriConverter" Height="620" Width="980"
+        AllowDrop="True" Drop="MainWindow_OnDrop">
+    <Grid Margin="16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="240"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="280"/>
+        </Grid.ColumnDefinitions>
 
+        <!-- Left: queue -->
+        <Border Grid.Column="0" Background="{DynamicResource SurfaceBrush}" CornerRadius="16" Padding="12" Margin="0,0,8,0">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="ОЧЕРЕДЬ" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,10"/>
+                <Button DockPanel.Dock="Bottom" Content="Добавить файлы…" Click="AddFilesButton_OnClick" Margin="0,10,0,0"/>
+                <ItemsControl ItemsSource="{Binding Queue.Items}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:JobItemViewModel}">
+                            <Border Background="{DynamicResource SurfaceVariantBrush}" CornerRadius="{DynamicResource CardRadius}" Padding="10" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding FileName}" Foreground="{DynamicResource OnSurfaceBrush}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="12"/>
+                                    <ProgressBar Style="{StaticResource ApriProgressBarStyle}" Value="{Binding ProgressPercent, Mode=OneWay}" Maximum="100" Margin="0,8,0,4"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <ContentControl Style="{StaticResource StatusChipStyle}" Content="{Binding Status}"/>
+                                        <TextBlock Text="{Binding Eta, StringFormat='ETA: {0:mm\\:ss}'}" Style="{StaticResource MonoValueStyle}" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                        <Button Content="Пауза" FontSize="10" Padding="6,2" Margin="0,0,4,0"
+                                                Command="{Binding DataContext.Queue.PauseJobCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding JobId}"/>
+                                        <Button Content="Продолжить" FontSize="10" Padding="6,2" Margin="0,0,4,0"
+                                                Command="{Binding DataContext.Queue.ResumeJobCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding JobId}"/>
+                                        <Button Content="Отмена" FontSize="10" Padding="6,2"
+                                                Command="{Binding DataContext.Queue.CancelJobCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding JobId}"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBrush}" FontSize="11" TextWrapping="Wrap"
+                                               Visibility="{Binding ErrorMessage, Converter={StaticResource NullToCollapsedConverter}}" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </DockPanel>
+        </Border>
+
+        <!-- Center: preview + start button -->
+        <Border Grid.Column="1" Background="{DynamicResource BackgroundBrush}" CornerRadius="16" Margin="0,0,8,0">
+            <Grid>
+                <Border Width="480" Height="270" Background="{DynamicResource SurfaceVariantBrush}" CornerRadius="{DynamicResource CardRadius}"
+                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock Text="Превью видео" Foreground="{DynamicResource OnSurfaceVariantBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <Button Content="Начать конвертацию" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,24"
+                        Command="{Binding Queue.StartNextCommand}"/>
+            </Grid>
+        </Border>
+
+        <!-- Right: output settings -->
+        <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}" CornerRadius="16" Padding="12">
+            <StackPanel>
+                <TextBlock Text="НАСТРОЙКИ ВЫВОДА" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,10"/>
+
+                <TextBlock Text="Пресет" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" Margin="0,0,0,4"/>
+                <ComboBox ItemsSource="{Binding OutputSettings.Presets}" DisplayMemberPath="Name"
+                          SelectedItem="{Binding OutputSettings.SelectedPreset}" Margin="0,0,0,16"/>
+
+                <TextBlock Text="Битрейт видео (кбит/с)" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" Margin="0,0,0,4"/>
+                <Slider Style="{StaticResource ApriSliderStyle}" Minimum="500" Maximum="20000"
+                        Value="{Binding OutputSettings.VideoBitrateKbps}" Margin="0,0,0,4"/>
+                <TextBlock Text="{Binding OutputSettings.VideoBitrateKbps, StringFormat='{}{0} кбит/с'}" Style="{StaticResource MonoValueStyle}" FontSize="12" Margin="0,0,0,16"/>
+
+                <TextBlock Text="Папка сохранения" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" Margin="0,0,0,4"/>
+                <TextBox Text="{Binding OutputSettings.OutputFolder}" Margin="0,0,0,16"/>
+
+                <TextBlock Text="ЖЕЛЕЗО" Style="{StaticResource SectionTitleStyle}" Margin="0,16,0,10"/>
+                <TextBlock Text="{Binding HardwareInfo.CpuName}" FontSize="11" Foreground="{DynamicResource OnSurfaceVariantBrush}" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding HardwareInfo.GpuNames}" FontSize="11" Foreground="{DynamicResource OnSurfaceVariantBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                <TextBlock Text="{Binding HardwareInfo.TotalRam}" FontSize="11" Foreground="{DynamicResource OnSurfaceVariantBrush}" Margin="0,4,0,16"/>
+
+                <TextBlock Text="~ ИТОГОВЫЙ РАЗМЕР" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,4"/>
+                <TextBlock Text="{Binding OutputSettings.EstimatedSizeBytes, StringFormat='{}{0:N0} байт'}" Style="{StaticResource MonoValueStyle}" FontSize="14"/>
+
+                <TextBlock Text="ТЕМА" Style="{StaticResource SectionTitleStyle}" Margin="0,20,0,10"/>
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="Light" Command="{Binding SetThemeCommand}" CommandParameter="Light" Margin="0,0,4,0"/>
+                    <Button Content="Dark" Command="{Binding SetThemeCommand}" CommandParameter="Dark" Margin="0,0,4,0"/>
+                    <Button Content="Black" Command="{Binding SetThemeCommand}" CommandParameter="Black"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
     </Grid>
 </Window>

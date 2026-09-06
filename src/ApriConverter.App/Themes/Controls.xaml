@@ -4,6 +4,7 @@
 
     <conv:ProgressToWidthConverter x:Key="ProgressToWidthConverter"/>
     <conv:JobStatusToBrushConverter x:Key="JobStatusToBrushConverter"/>
+    <conv:NullToCollapsedConverter x:Key="NullToCollapsedConverter"/>
 
     <!-- ApriSlider: pill track, animated growing thumb on hover -->
     <Style x:Key="ApriSliderStyle" TargetType="Slider">
