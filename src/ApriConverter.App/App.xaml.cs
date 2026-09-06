@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using ApriConverter.App.Abstractions;
+using ApriConverter.App.Resources;
 using ApriConverter.App.Services;
 using ApriConverter.App.ViewModels;
 using ApriConverter.Core;
@@ -73,7 +74,7 @@ public partial class App : Application
     {
         Log.Error(e.ExceptionObject as Exception, "Unhandled AppDomain exception");
         MessageBox.Show(
-            "Произошла непредвиденная ошибка. Подробности записаны в лог.",
+            Strings.UnexpectedErrorMessage,
             "ApriConverter",
             MessageBoxButton.OK,
             MessageBoxImage.Error);
@@ -83,7 +84,7 @@ public partial class App : Application
     {
         Log.Error(e.Exception, "Unhandled dispatcher exception");
         MessageBox.Show(
-            "Произошла непредвиденная ошибка. Подробности записаны в лог.",
+            Strings.UnexpectedErrorMessage,
             "ApriConverter",
             MessageBoxButton.OK,
             MessageBoxImage.Error);

@@ -1,4 +1,5 @@
 using System.Windows;
+using ApriConverter.App.Resources;
 using ApriConverter.App.ViewModels;
 using Microsoft.Win32;
 
@@ -16,7 +17,7 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Filter = "Видеофайлы|*.mp4;*.mkv;*.avi;*.mov;*.webm;*.flv;*.wmv|Все файлы|*.*",
+            Filter = $"{Strings.VideoFilesFilter}|*.mp4;*.mkv;*.avi;*.mov;*.webm;*.flv;*.wmv|{Strings.AllFilesFilter}|*.*",
             Multiselect = true
         };
         if (dialog.ShowDialog() != true) return;
