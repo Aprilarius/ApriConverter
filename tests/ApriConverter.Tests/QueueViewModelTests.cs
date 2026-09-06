@@ -26,11 +26,16 @@ file sealed class FakeMediaProbe : IMediaProbe
 file sealed class FakeConversionEngine : IConversionEngine
 {
     public bool ThrowConversionError { get; set; }
+    public Exception? ThrowOtherException { get; set; }
+    public List<ConversionJob> RanJobs { get; } = new();
 
     public async Task RunAsync(ConversionJob job, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
     {
+        RanJobs.Add(job);
         progress.Report(new ConversionProgress(50, TimeSpan.FromSeconds(10), 30, 1.0, TimeSpan.FromSeconds(10)));
         await Task.Delay(1, cancellationToken);
+        if (ThrowOtherException is not null)
+            throw ThrowOtherException;
         if (ThrowConversionError)
             throw new FFmpegConversionException("Invalid data found when processing input");
         progress.Report(new ConversionProgress(100, TimeSpan.FromSeconds(20), 30, 1.0, TimeSpan.Zero));
@@ -43,6 +48,13 @@ public class QueueViewModelTests
     {
         var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All) { OutputFolder = "C:\\Output" };
         return new QueueViewModel(new FakeMediaProbe(), engine ?? new FakeConversionEngine(), outputSettings);
+    }
+
+    private static (QueueViewModel Vm, OutputSettingsViewModel OutputSettings) MakeViewModelWithSettings(IConversionEngine? engine = null)
+    {
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All) { OutputFolder = "C:\\Output" };
+        var vm = new QueueViewModel(new FakeMediaProbe(), engine ?? new FakeConversionEngine(), outputSettings);
+        return (vm, outputSettings);
     }
 
     [Fact]
@@ -124,5 +136,52 @@ public class QueueViewModelTests
         vm.PauseJobCommand.Execute(jobId);
 
         vm.Items[0].Status.Should().Be(JobStatus.Queued);
+    }
+
+    [Fact]
+    public async Task AddFileAsync_PopulatesOutputSettingsSourceDurationFromProbedFile()
+    {
+        var (vm, outputSettings) = MakeViewModelWithSettings();
+
+        await vm.AddFileCommand.ExecuteAsync("C:\\video.mp4");
+
+        outputSettings.SourceDuration.Should().Be(TimeSpan.FromSeconds(20));
+    }
+
+    [Fact]
+    public async Task StartNextAsync_EngineThrowsUnhandledException_MarksJobFailedAndDoesNotDeadlockQueue()
+    {
+        var engine = new FakeConversionEngine { ThrowOtherException = new InvalidOperationException("boom") };
+        var (vm, _) = MakeViewModelWithSettings(engine);
+        await vm.AddFileCommand.ExecuteAsync("C:\\video1.mp4");
+        await vm.AddFileCommand.ExecuteAsync("C:\\video2.mp4");
+
+        await vm.StartNextCommand.ExecuteAsync(null);
+
+        vm.Items[0].Status.Should().Be(JobStatus.Failed);
+        vm.Items[0].ErrorMessage.Should().NotBeNullOrEmpty();
+
+        // The queue must not be stuck thinking a job is still Running — a second
+        // job should be able to start right after.
+        engine.ThrowOtherException = null;
+        await vm.StartNextCommand.ExecuteAsync(null);
+
+        vm.Items[1].Status.Should().Be(JobStatus.Completed);
+    }
+
+    [Fact]
+    public async Task StartNextAsync_UsesLiveOutputSettingsAtStartTime_NotAddTimeSnapshot()
+    {
+        var engine = new FakeConversionEngine();
+        var (vm, outputSettings) = MakeViewModelWithSettings(engine);
+        await vm.AddFileCommand.ExecuteAsync("C:\\video.mp4");
+
+        // Change settings after the job was queued but before Start is pressed.
+        outputSettings.VideoBitrateKbps = 9999;
+
+        await vm.StartNextCommand.ExecuteAsync(null);
+
+        engine.RanJobs.Should().ContainSingle();
+        engine.RanJobs[0].Encoding.VideoBitrateKbps.Should().Be(9999);
     }
 }

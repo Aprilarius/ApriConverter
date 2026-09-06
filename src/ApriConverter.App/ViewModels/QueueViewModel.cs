@@ -30,6 +30,7 @@ public partial class QueueViewModel : ObservableObject
     public async Task AddFileAsync(string filePath)
     {
         var mediaFile = await _mediaProbe.ProbeAsync(filePath);
+        _outputSettings.SourceDuration = mediaFile.Duration;
         var job = new ConversionJob
         {
             Source = mediaFile,
@@ -45,6 +46,11 @@ public partial class QueueViewModel : ObservableObject
     {
         var job = _queue.GetNextQueued();
         if (job is null || _queue.IsAnyRunning()) return;
+
+        // Re-materialize from the live settings panel so a job started later reflects
+        // any bitrate/preset/output-folder changes made after it was queued.
+        job.Encoding = _outputSettings.ToEncodingSettings();
+        job.OutputFilePath = BuildOutputPath(job.Source);
 
         job.Status = JobStatus.Running;
         var itemVm = Items.First(i => i.JobId == job.Id);
@@ -74,6 +80,14 @@ public partial class QueueViewModel : ObservableObject
         {
             job.Status = JobStatus.Failed;
             job.ErrorMessage = FFmpegErrorTranslator.Translate(ex.RawFFmpegOutput);
+        }
+        catch (Exception ex)
+        {
+            // Any other failure (e.g. FFmpegNotFoundException, a Win32Exception from a
+            // failed process start) must still resolve the job so the queue doesn't
+            // deadlock on IsAnyRunning() forever.
+            job.Status = JobStatus.Failed;
+            job.ErrorMessage = FFmpegErrorTranslator.Translate(ex.Message);
         }
         finally
         {
