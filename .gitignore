@@ -1,0 +1,14 @@
+## .NET
+bin/
+obj/
+*.user
+
+## FFmpeg binaries (large, fetched separately — see tools/ffmpeg/README.md)
+tools/ffmpeg/*.exe
+
+## Visual Studio / Rider
+.vs/
+.idea/
+
+## Brainstorming visual companion scratch
+.superpowers/
