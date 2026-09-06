@@ -2943,6 +2943,11 @@ namespace ApriConverter.App.Services;
 
 public sealed class ThemeService : IThemeService
 {
+    // Match by exact theme filename, not a "Themes/" folder substring — Tasks 18/19 place
+    // Base.xaml and Controls.xaml in the same folder as the theme files, so a substring
+    // match would remove the wrong dictionary on the first theme switch.
+    private static readonly string[] ThemeFileNames = { "Light.xaml", "Dark.xaml", "Black.xaml" };
+
     public void ApplyTheme(string themeName)
     {
         var dictUri = themeName switch
@@ -2955,7 +2960,7 @@ public sealed class ThemeService : IThemeService
         var newDict = new ResourceDictionary { Source = dictUri };
         var app = Application.Current;
         var existing = app.Resources.MergedDictionaries
-            .FirstOrDefault(d => d.Source is not null && d.Source.OriginalString.Contains("Themes/"));
+            .FirstOrDefault(d => d.Source is not null && ThemeFileNames.Any(name => d.Source.OriginalString.EndsWith(name, StringComparison.Ordinal)));
         if (existing is not null)
             app.Resources.MergedDictionaries.Remove(existing);
         app.Resources.MergedDictionaries.Add(newDict);
