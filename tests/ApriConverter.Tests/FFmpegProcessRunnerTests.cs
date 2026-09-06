@@ -10,6 +10,8 @@ namespace ApriConverter.Tests;
 public class FFmpegProcessRunnerTests : IDisposable
 {
     private readonly string _repoRoot;
+    private readonly string _ffmpegExe;
+    private readonly bool _ffmpegAvailable;
     private readonly string _sampleVideoPath = Path.Combine(Path.GetTempPath(), $"apriconverter-runner-in-{Guid.NewGuid()}.mp4");
     private readonly string _largeSampleVideoPath = Path.Combine(Path.GetTempPath(), $"apriconverter-runner-in-large-{Guid.NewGuid()}.mp4");
     private readonly string _outputPath = Path.Combine(Path.GetTempPath(), $"apriconverter-runner-out-{Guid.NewGuid()}.mp4");
@@ -18,16 +20,21 @@ public class FFmpegProcessRunnerTests : IDisposable
     public FFmpegProcessRunnerTests()
     {
         _repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
-        var ffmpegExe = Path.Combine(_repoRoot, "tools", "ffmpeg", "ffmpeg.exe");
-        RunProcess(ffmpegExe, "-y", "-f", "lavfi", "-i", "testsrc=duration=3:size=320x240:rate=25", "-c:v", "libx264", "-pix_fmt", "yuv420p", _sampleVideoPath);
+        _ffmpegExe = Path.Combine(_repoRoot, "tools", "ffmpeg", "ffmpeg.exe");
+        _ffmpegAvailable = File.Exists(_ffmpegExe);
+        if (!_ffmpegAvailable) return;
+
+        RunProcess(_ffmpegExe, "-y", "-f", "lavfi", "-i", "testsrc=duration=3:size=320x240:rate=25", "-c:v", "libx264", "-pix_fmt", "yuv420p", _sampleVideoPath);
         // A larger/longer clip so a re-encode takes noticeably longer than the cancellation delay below,
         // ensuring the process is still running (not already finished) when the token is cancelled.
-        RunProcess(ffmpegExe, "-y", "-f", "lavfi", "-i", "testsrc=duration=20:size=1280x720:rate=30", "-c:v", "libx264", "-pix_fmt", "yuv420p", _largeSampleVideoPath);
+        RunProcess(_ffmpegExe, "-y", "-f", "lavfi", "-i", "testsrc=duration=20:size=1280x720:rate=30", "-c:v", "libx264", "-pix_fmt", "yuv420p", _largeSampleVideoPath);
     }
 
-    [Fact]
+    [SkippableFact]
     public async Task RunAsync_ConvertsGeneratedClip_ProducesOutputAndReportsProgress()
     {
+        Skip.If(!_ffmpegAvailable, $"ffmpeg.exe not found at '{_ffmpegExe}' — binaries are gitignored and not present in this environment.");
+
         var locator = new FFmpegLocator(_repoRoot, new JsonSettingsStore(_settingsFile));
         var runner = new FFmpegProcessRunner(locator, NullLogger<FFmpegProcessRunner>.Instance);
         var job = new ConversionJob
@@ -61,9 +68,11 @@ public class FFmpegProcessRunnerTests : IDisposable
         new FileInfo(_outputPath).Length.Should().BeGreaterThan(0);
     }
 
-    [Fact]
+    [SkippableFact]
     public async Task RunAsync_CancelledMidway_ThrowsOperationCanceledAndKillsProcess()
     {
+        Skip.If(!_ffmpegAvailable, $"ffmpeg.exe not found at '{_ffmpegExe}' — binaries are gitignored and not present in this environment.");
+
         var locator = new FFmpegLocator(_repoRoot, new JsonSettingsStore(_settingsFile));
         var runner = new FFmpegProcessRunner(locator, NullLogger<FFmpegProcessRunner>.Instance);
         var job = new ConversionJob

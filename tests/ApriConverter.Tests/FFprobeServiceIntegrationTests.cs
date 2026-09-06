@@ -7,15 +7,20 @@ namespace ApriConverter.Tests;
 
 public class FFprobeServiceIntegrationTests : IDisposable
 {
+    private readonly string _repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+    private readonly string _ffmpegExe;
+    private readonly bool _ffmpegAvailable;
     private readonly string _sampleVideoPath = Path.Combine(Path.GetTempPath(), $"apriconverter-sample-{Guid.NewGuid()}.mp4");
     private readonly string _settingsFile = Path.Combine(Path.GetTempPath(), $"apriconverter-settings-{Guid.NewGuid()}.json");
 
     public FFprobeServiceIntegrationTests()
     {
         // Repo root is 3 levels above tests/ApriConverter.Tests/bin/Debug/net8.0
-        var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
-        var ffmpegExe = Path.Combine(repoRoot, "tools", "ffmpeg", "ffmpeg.exe");
-        var psi = new System.Diagnostics.ProcessStartInfo(ffmpegExe)
+        _ffmpegExe = Path.Combine(_repoRoot, "tools", "ffmpeg", "ffmpeg.exe");
+        _ffmpegAvailable = File.Exists(_ffmpegExe);
+        if (!_ffmpegAvailable) return;
+
+        var psi = new System.Diagnostics.ProcessStartInfo(_ffmpegExe)
         {
             UseShellExecute = false,
             RedirectStandardError = true
@@ -29,12 +34,13 @@ public class FFprobeServiceIntegrationTests : IDisposable
         process.WaitForExit();
     }
 
-    [Fact]
+    [SkippableFact]
     public async Task ProbeAsync_RealGeneratedClip_ReturnsCorrectDurationAndResolution()
     {
+        Skip.If(!_ffmpegAvailable, $"ffmpeg.exe not found at '{_ffmpegExe}' — binaries are gitignored and not present in this environment.");
+
         var settingsStore = new JsonSettingsStore(_settingsFile);
-        var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
-        var locator = new FFmpegLocator(repoRoot, settingsStore);
+        var locator = new FFmpegLocator(_repoRoot, settingsStore);
         var service = new FFprobeService(locator);
 
         var mediaFile = await service.ProbeAsync(_sampleVideoPath);
