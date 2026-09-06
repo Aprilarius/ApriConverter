@@ -12,3 +12,6 @@ tools/ffmpeg/*.exe
 
 ## Brainstorming visual companion scratch
 .superpowers/
+
+## Git worktrees for isolated plan execution
+.worktrees/
