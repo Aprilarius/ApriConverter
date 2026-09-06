@@ -56,7 +56,8 @@
                         HorizontalAlignment="Center" VerticalAlignment="Center">
                     <TextBlock Text="{x:Static res:Strings.PreviewPlaceholder}" Foreground="{DynamicResource OnSurfaceVariantBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
-                <Button Content="{x:Static res:Strings.StartConversion}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,24"
+                <Button Content="{x:Static res:Strings.StartConversion}" Style="{StaticResource PrimaryButtonStyle}"
+                        HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,24"
                         Command="{Binding Queue.StartNextCommand}"/>
             </Grid>
         </Border>
