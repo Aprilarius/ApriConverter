@@ -8,7 +8,7 @@ namespace ApriConverter.Tests;
 
 file sealed class FakeHardwareInfoProvider : IHardwareInfoProvider
 {
-    public HardwareInfo GetHardwareInfo() => new("Intel Core i7-12700K", new[] { "NVIDIA GeForce RTX 3070" }, 17_179_869_184);
+    public HardwareInfo GetHardwareInfo() => new("Intel Core i7-12700K", new[] { "NVIDIA GeForce RTX 3070" }, 17_179_869_184, 20);
 }
 
 public class HardwareInfoViewModelTests

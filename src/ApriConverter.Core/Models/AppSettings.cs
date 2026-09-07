@@ -17,4 +17,8 @@ public sealed class AppSettings
     public int SimultaneousConversions { get; set; } = 1;
     public bool DeleteOriginalsAfterConversion { get; set; }
     public bool NotifyWhenBatchFinishes { get; set; } = true;
+    public string PreferredHardwareAccel { get; set; } = "Auto"; // "Auto" | "None" | "Nvenc" | "QuickSync" | "Amf"
+    public int? MaxCpuThreads { get; set; } // null = don't limit, let ffmpeg choose
+    public string ProcessPriority { get; set; } = "Normal"; // "Idle" | "BelowNormal" | "Normal" | "AboveNormal" | "High"
+    public int MaxSimultaneousGpuJobs { get; set; } = 1;
 }

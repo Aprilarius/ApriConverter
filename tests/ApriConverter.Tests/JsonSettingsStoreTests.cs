@@ -26,12 +26,16 @@ public class JsonSettingsStoreTests : IDisposable
         var store = new JsonSettingsStore(_tempFile);
         var original = new AppSettings
         {
-            Theme = "Black",
+            Theme = "Dark",
             Language = "en",
             DefaultOutputFolder = "C:\\Output",
             FFmpegPath = "C:\\tools\\ffmpeg.exe",
             FFprobePath = "C:\\tools\\ffprobe.exe",
-            LastPresetName = "YouTube 1080p"
+            LastPresetName = "YouTube 1080p",
+            PreferredHardwareAccel = "Nvenc",
+            MaxCpuThreads = 4,
+            ProcessPriority = "AboveNormal",
+            MaxSimultaneousGpuJobs = 2
         };
 
         store.Save(original);

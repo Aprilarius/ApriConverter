@@ -14,4 +14,7 @@ public sealed record EncodingSettings
     public required int VideoBitrateKbps { get; init; }
     public required int AudioBitrateKbps { get; init; }
     public double? Fps { get; init; }
+    public HardwareEncoderKind? HardwareAccel { get; init; }
+    public int? MaxThreads { get; init; }
+    public System.Diagnostics.ProcessPriorityClass ProcessPriority { get; init; } = System.Diagnostics.ProcessPriorityClass.Normal;
 }

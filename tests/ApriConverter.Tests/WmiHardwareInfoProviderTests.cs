@@ -15,5 +15,6 @@ public class WmiHardwareInfoProviderTests
 
         info.CpuName.Should().NotBeNullOrWhiteSpace();
         info.TotalRamBytes.Should().BeGreaterThan(0);
+        info.LogicalProcessorCount.Should().BeGreaterThan(0);
     }
 }

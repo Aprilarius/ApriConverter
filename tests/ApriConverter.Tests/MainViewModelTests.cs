@@ -82,5 +82,5 @@ file sealed class FakeConversionEngineForMainViewModelTests : IConversionEngine
 
 file sealed class FakeHardwareInfoProviderForMainViewModelTests : IHardwareInfoProvider
 {
-    public HardwareInfo GetHardwareInfo() => new("Test CPU", Array.Empty<string>(), 8_589_934_592);
+    public HardwareInfo GetHardwareInfo() => new("Test CPU", Array.Empty<string>(), 8_589_934_592, 8);
 }

@@ -13,7 +13,7 @@ public sealed class WmiHardwareInfoProvider : IHardwareInfoProvider
         var totalRamRaw = QuerySingle("SELECT TotalPhysicalMemory FROM Win32_ComputerSystem", "TotalPhysicalMemory");
         var totalRamBytes = long.TryParse(totalRamRaw, out var ram) ? ram : 0L;
 
-        return new HardwareInfo(cpuName, gpuNames, totalRamBytes);
+        return new HardwareInfo(cpuName, gpuNames, totalRamBytes, Environment.ProcessorCount);
     }
 
     private static string? QuerySingle(string query, string property)
