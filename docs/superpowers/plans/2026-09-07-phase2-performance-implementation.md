@@ -2371,21 +2371,25 @@ public partial class BenchmarkViewModel : ObservableObject
 }
 ```
 
-- [ ] **Step 2: Register in DI**
+- [ ] **Step 2: Do NOT register BenchmarkViewModel in DI — construct it manually inside MainViewModel**
 
-In `src/ApriConverter.App/App.xaml.cs`'s `ConfigureServices` block, add (Task 13 registered `HardwareCapabilities`/`IHardwareEncoderProbe`/`IHardwareBenchmarkService` but deliberately left this one out, since `BenchmarkViewModel` didn't exist until this task):
-```csharp
-                services.AddSingleton<BenchmarkViewModel>();
-```
-Add it right after the `IHardwareBenchmarkService` registration line, before `services.AddSingleton<NavigationViewModel>();`.
+`BenchmarkViewModel` depends on `SettingsViewModel`, and `SettingsViewModel` is deliberately **not** a DI-registered service — Task 12 has `MainViewModel` construct it manually (`Settings = new SettingsViewModel(settingsStore, this);`) because `SettingsViewModel` needs a back-reference to the `MainViewModel` that's constructing it, which DI's automatic constructor injection can't express. `BenchmarkViewModel` has the exact same problem one level removed: if it were DI-registered with `SettingsViewModel` as a constructor parameter, the container would have nothing to inject (no `SettingsViewModel` registration exists to satisfy it), and resolution would throw at startup.
 
-- [ ] **Step 3: Add MainViewModel property so XAML can bind to it**
+The fix is the same pattern Task 12 already uses: `MainViewModel` constructs `BenchmarkViewModel` manually too, right after it constructs `Settings`. This task does **not** add any `services.AddSingleton<BenchmarkViewModel>();` line anywhere — skip that step entirely.
 
-In `src/ApriConverter.App/ViewModels/MainViewModel.cs`, add a `Benchmark` property and constructor parameter, following the exact pattern already used for `History`/`Settings`:
+- [ ] **Step 3: Add MainViewModel property, take IHardwareBenchmarkService as a constructor parameter, and construct Benchmark manually**
+
+In `src/ApriConverter.App/ViewModels/MainViewModel.cs`, add a `Benchmark` property (no setter — assigned once in the constructor, like `Settings`):
 ```csharp
     public BenchmarkViewModel Benchmark { get; }
 ```
-Add `BenchmarkViewModel benchmark` as a constructor parameter (after `HistoryViewModel history`), and `Benchmark = benchmark;` in the constructor body, alongside the existing `History = history;` line. Update `App.xaml.cs`'s `services.AddSingleton<MainViewModel>();` registration — no change needed there since it resolves constructor parameters automatically via DI, but confirm `BenchmarkViewModel` is registered (Task 13, Step 1) before this task's `MainViewModel` change is tested, otherwise DI resolution will throw at startup.
+Add `IHardwareBenchmarkService benchmarkService` as a new constructor parameter (after `HistoryViewModel history`, before `ISettingsStore settingsStore` — `IHardwareBenchmarkService` **is** a normal DI-registered service, from Task 13, so this parameter resolves automatically). Add `using ApriConverter.Core.Abstractions;` to the file if `IHardwareBenchmarkService` isn't already resolvable through an existing using.
+
+At the end of the constructor, right after the existing line `Settings = new SettingsViewModel(settingsStore, this);`, add:
+```csharp
+        Benchmark = new BenchmarkViewModel(benchmarkService, Settings);
+```
+No `App.xaml.cs` changes are needed for `MainViewModel`'s own registration (`services.AddSingleton<MainViewModel>();` already resolves its constructor parameters automatically via DI, and `IHardwareBenchmarkService` is already registered from Task 13) — only the constructor signature and body above change.
 
 - [ ] **Step 4: Add the Settings → Performance UI additions**
 
