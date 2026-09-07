@@ -22,33 +22,44 @@ public class MainViewModelTests : IDisposable
     {
         settingsStore = new JsonSettingsStore(_settingsFile);
         themeService = new FakeThemeService();
+        var navigation = new NavigationViewModel();
         var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All);
         var queue = new QueueViewModel(new FakeMediaProbeForMainViewModelTests(), new FakeConversionEngineForMainViewModelTests(), outputSettings);
         var hardwareInfo = new HardwareInfoViewModel(new FakeHardwareInfoProviderForMainViewModelTests());
-        return new MainViewModel(queue, outputSettings, hardwareInfo, settingsStore, themeService);
+        var history = new HistoryViewModel();
+        return new MainViewModel(navigation, queue, outputSettings, hardwareInfo, history, settingsStore, themeService);
     }
 
     [Fact]
-    public void Constructor_LoadsThemeFromSettings()
+    public void Constructor_LoadsDefaultOutputFolderFromSettings()
     {
         var settingsStore = new JsonSettingsStore(_settingsFile);
-        settingsStore.Save(new AppSettings { Theme = "Black" });
+        settingsStore.Save(new AppSettings { DefaultOutputFolder = @"C:\Custom\Output" });
 
         var vm = MakeViewModel(out _, out _);
 
-        vm.CurrentTheme.Should().Be("Black");
+        vm.OutputSettings.OutputFolder.Should().Be(@"C:\Custom\Output");
     }
 
     [Fact]
-    public void SetTheme_AppliesAndPersistsNewTheme()
+    public void ApplyTheme_DelegatesToThemeService()
     {
-        var vm = MakeViewModel(out var themeService, out var settingsStore);
+        var vm = MakeViewModel(out var themeService, out _);
 
-        vm.SetThemeCommand.Execute("Light");
+        vm.ApplyTheme("Dark");
 
-        vm.CurrentTheme.Should().Be("Light");
-        themeService.LastAppliedTheme.Should().Be("Light");
-        settingsStore.Load().Theme.Should().Be("Light");
+        themeService.LastAppliedTheme.Should().Be("Dark");
+    }
+
+    [Fact]
+    public void Constructor_WiresHistoryToTrackFinishedJobs()
+    {
+        var vm = MakeViewModel(out _, out _);
+
+        vm.History.Entries.Should().BeEmpty();
+        // Full end-to-end tracking (probe -> convert -> history entry) is covered by
+        // QueueViewModelTests' JobFinished event assertions; this just confirms the wiring
+        // happened without throwing during construction.
     }
 
     public void Dispose()

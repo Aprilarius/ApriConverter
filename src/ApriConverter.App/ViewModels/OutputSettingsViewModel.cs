@@ -1,11 +1,17 @@
 using ApriConverter.Core;
 using ApriConverter.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Win32;
 
 namespace ApriConverter.App.ViewModels;
 
 public partial class OutputSettingsViewModel : ObservableObject
 {
+    /// <summary>Backs the "Output settings" modal (the format-picker dialog from the design
+    /// handoff) — opened from the Convert/Queue screen, closed by Cancel or Apply.</summary>
+    [ObservableProperty] private bool _isDialogOpen;
+
     [ObservableProperty] private Preset? _selectedPreset;
     [ObservableProperty] private int _videoBitrateKbps = 4000;
     [ObservableProperty] private int _audioBitrateKbps = 128;
@@ -46,6 +52,20 @@ public partial class OutputSettingsViewModel : ObservableObject
     private void RecalculateEstimate()
     {
         EstimatedSizeBytes = SizeEstimator.EstimateBytes(SourceDuration, VideoBitrateKbps, AudioBitrateKbps);
+    }
+
+    [RelayCommand]
+    private void OpenDialog() => IsDialogOpen = true;
+
+    [RelayCommand]
+    private void CloseDialog() => IsDialogOpen = false;
+
+    [RelayCommand]
+    private void BrowseOutputFolder()
+    {
+        var dialog = new OpenFolderDialog { InitialDirectory = OutputFolder };
+        if (dialog.ShowDialog() == true)
+            OutputFolder = dialog.FolderName;
     }
 
     public EncodingSettings ToEncodingSettings() => new()

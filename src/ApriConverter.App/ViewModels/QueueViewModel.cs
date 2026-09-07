@@ -19,11 +19,41 @@ public partial class QueueViewModel : ObservableObject
 
     public ObservableCollection<JobItemViewModel> Items { get; } = new();
 
+    /// <summary>True once at least one file has been added — drives Empty vs. Queue/Progress view state.</summary>
+    [ObservableProperty] private bool _hasItems;
+
+    /// <summary>True while a job is actively running — drives the Queue vs. (dark) Progress view state.</summary>
+    [ObservableProperty] private bool _isConverting;
+
+    /// <summary>Progress (0-100) of the currently running job. Phase 1 converts one file at a
+    /// time, so "overall" and "current job" are the same number.</summary>
+    [ObservableProperty] private double _overallProgressPercent;
+
+    /// <summary>Raised whenever a job finishes (Completed or Failed), for History to record it.</summary>
+    public event EventHandler<JobItemViewModel>? JobFinished;
+
+    // View-state flags for MainWindow.xaml's Empty/Queue/Progress switch. Computed rather than
+    // stored so they can never drift from HasItems/IsConverting.
+    public bool ShowEmptyState => !HasItems;
+    public bool ShowQueueTable => HasItems && !IsConverting;
+    public bool ShowProgress => IsConverting;
+
+    partial void OnHasItemsChanged(bool value) => RaiseViewStateChanged();
+    partial void OnIsConvertingChanged(bool value) => RaiseViewStateChanged();
+
+    private void RaiseViewStateChanged()
+    {
+        OnPropertyChanged(nameof(ShowEmptyState));
+        OnPropertyChanged(nameof(ShowQueueTable));
+        OnPropertyChanged(nameof(ShowProgress));
+    }
+
     public QueueViewModel(IMediaProbe mediaProbe, IConversionEngine engine, OutputSettingsViewModel outputSettings)
     {
         _mediaProbe = mediaProbe;
         _engine = engine;
         _outputSettings = outputSettings;
+        Items.CollectionChanged += (_, _) => HasItems = Items.Count > 0;
     }
 
     [RelayCommand]
@@ -53,6 +83,8 @@ public partial class QueueViewModel : ObservableObject
         job.OutputFilePath = BuildOutputPath(job.Source);
 
         job.Status = JobStatus.Running;
+        IsConverting = true;
+        OverallProgressPercent = 0;
         var itemVm = Items.First(i => i.JobId == job.Id);
         itemVm.RefreshFromJob();
 
@@ -61,6 +93,7 @@ public partial class QueueViewModel : ObservableObject
         {
             job.ProgressPercent = p.PercentComplete;
             job.Eta = p.Eta;
+            OverallProgressPercent = p.PercentComplete;
             itemVm.RefreshFromJob();
         });
 
@@ -92,6 +125,9 @@ public partial class QueueViewModel : ObservableObject
         finally
         {
             itemVm.RefreshFromJob();
+            IsConverting = false;
+            if (job.Status is JobStatus.Completed or JobStatus.Failed)
+                JobFinished?.Invoke(this, itemVm);
         }
     }
 

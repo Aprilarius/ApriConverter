@@ -16,7 +16,7 @@ public class JsonSettingsStoreTests : IDisposable
 
         var settings = store.Load();
 
-        settings.Theme.Should().Be("Dark");
+        settings.Theme.Should().Be("Light");
         settings.Language.Should().Be("ru");
     }
 

@@ -38,9 +38,11 @@ public partial class App : Application
                 services.AddSingleton<IHardwareInfoProvider, WmiHardwareInfoProvider>();
                 services.AddSingleton<IThemeService, ThemeService>();
                 services.AddSingleton(BuiltInPresets.All);
+                services.AddSingleton<NavigationViewModel>();
                 services.AddSingleton<OutputSettingsViewModel>();
                 services.AddSingleton<QueueViewModel>();
                 services.AddSingleton<HardwareInfoViewModel>();
+                services.AddSingleton<HistoryViewModel>();
                 services.AddSingleton<MainViewModel>();
                 services.AddSingleton<MainWindow>();
             })

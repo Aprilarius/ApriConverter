@@ -1,60 +1,46 @@
 using ApriConverter.App.Abstractions;
 using ApriConverter.Core.Abstractions;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 
 namespace ApriConverter.App.ViewModels;
 
 public partial class MainViewModel : ObservableObject
 {
+    public NavigationViewModel Navigation { get; }
     public QueueViewModel Queue { get; }
     public OutputSettingsViewModel OutputSettings { get; }
     public HardwareInfoViewModel HardwareInfo { get; }
+    public HistoryViewModel History { get; }
+    public SettingsViewModel Settings { get; }
 
-    [ObservableProperty] private string _currentTheme;
-
-    private readonly ISettingsStore _settingsStore;
     private readonly IThemeService _themeService;
 
     public MainViewModel(
+        NavigationViewModel navigation,
         QueueViewModel queue,
         OutputSettingsViewModel outputSettings,
         HardwareInfoViewModel hardwareInfo,
+        HistoryViewModel history,
         ISettingsStore settingsStore,
         IThemeService themeService)
     {
+        Navigation = navigation;
         Queue = queue;
         OutputSettings = outputSettings;
         HardwareInfo = hardwareInfo;
-        _settingsStore = settingsStore;
+        History = history;
         _themeService = themeService;
 
-        var settings = _settingsStore.Load();
-        _currentTheme = settings.Theme;
+        History.TrackQueue(Queue);
+
+        var settings = settingsStore.Load();
         OutputSettings.OutputFolder = settings.DefaultOutputFolder
             ?? Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+
+        // SettingsViewModel needs a back-reference to call ApplyTheme on save — constructed
+        // here rather than injected via DI so the dependency direction stays one-way.
+        Settings = new SettingsViewModel(settingsStore, this);
     }
 
-    [RelayCommand]
-    private void SetTheme(string themeName)
-    {
-        CurrentTheme = themeName;
-        _themeService.ApplyTheme(themeName);
-        var settings = _settingsStore.Load();
-        settings.Theme = themeName;
-        _settingsStore.Save(settings);
-    }
-
-    [RelayCommand]
-    private void SetLanguage(string language)
-    {
-        var settings = _settingsStore.Load();
-        settings.Language = language;
-        _settingsStore.Save(settings);
-        System.Windows.MessageBox.Show(
-            "Перезапустите приложение, чтобы изменения языка вступили в силу.",
-            "ApriConverter",
-            System.Windows.MessageBoxButton.OK,
-            System.Windows.MessageBoxImage.Information);
-    }
+    public void ApplyTheme(string themeName) => _themeService.ApplyTheme(themeName);
 }

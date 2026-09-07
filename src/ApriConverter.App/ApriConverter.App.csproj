@@ -11,6 +11,16 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Archivo (SIL OFL) static weights, bundled as app resources — not installed system-wide -->
+    <Resource Include="Fonts\Archivo-Regular.ttf" />
+    <Resource Include="Fonts\Archivo-Medium.ttf" />
+    <Resource Include="Fonts\Archivo-SemiBold.ttf" />
+    <Resource Include="Fonts\Archivo-Bold.ttf" />
+    <Resource Include="Fonts\Archivo-ExtraBold.ttf" />
+    <None Include="Fonts\OFL.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Update="Resources\Strings.resx">
       <Generator>PublicResXFileCodeGenerator</Generator>
       <LastGenOutput>Strings.Designer.cs</LastGenOutput>

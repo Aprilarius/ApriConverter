@@ -1,103 +1,519 @@
 <Window x:Class="ApriConverter.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:vm="clr-namespace:ApriConverter.App.ViewModels"
         xmlns:res="clr-namespace:ApriConverter.App.Resources"
-        Title="ApriConverter" Height="620" Width="980"
+        Title="ApriConverter" Height="760" Width="1360" MinHeight="560" MinWidth="960"
+        WindowStyle="None" ResizeMode="CanResize" AllowsTransparency="False"
         AllowDrop="True" Drop="MainWindow_OnDrop">
-    <Grid Margin="16">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="240"/>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="280"/>
-        </Grid.ColumnDefinitions>
 
-        <!-- Left: queue -->
-        <Border Grid.Column="0" Background="{DynamicResource SurfaceBrush}" CornerRadius="16" Padding="12" Margin="0,0,8,0">
-            <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="{x:Static res:Strings.QueueTitle}" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,10"/>
-                <Button DockPanel.Dock="Bottom" Content="{x:Static res:Strings.AddFiles}" Click="AddFilesButton_OnClick" Margin="0,10,0,0"/>
-                <ItemsControl ItemsSource="{Binding Queue.Items}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:JobItemViewModel}">
-                            <Border Background="{DynamicResource SurfaceVariantBrush}" CornerRadius="{DynamicResource CardRadius}" Padding="10" Margin="0,0,0,8">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding FileName}" Foreground="{DynamicResource OnSurfaceBrush}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="12"/>
-                                    <ProgressBar Style="{StaticResource ApriProgressBarStyle}" Value="{Binding ProgressPercent, Mode=OneWay}" Maximum="100" Margin="0,8,0,4"/>
-                                    <StackPanel Orientation="Horizontal">
-                                        <ContentControl Style="{StaticResource StatusChipStyle}" Content="{Binding Status}"/>
-                                        <TextBlock Text="{Binding Eta, StringFormat='ETA: {0:mm\\:ss}'}" Style="{StaticResource MonoValueStyle}" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                        <Button Content="Пауза" FontSize="10" Padding="6,2" Margin="0,0,4,0"
-                                                Command="{Binding DataContext.Queue.PauseJobCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                CommandParameter="{Binding JobId}"/>
-                                        <Button Content="Продолжить" FontSize="10" Padding="6,2" Margin="0,0,4,0"
-                                                Command="{Binding DataContext.Queue.ResumeJobCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                CommandParameter="{Binding JobId}"/>
-                                        <Button Content="Отмена" FontSize="10" Padding="6,2"
-                                                Command="{Binding DataContext.Queue.CancelJobCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                CommandParameter="{Binding JobId}"/>
-                                    </StackPanel>
-                                    <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBrush}" FontSize="11" TextWrapping="Wrap"
-                                               Visibility="{Binding ErrorMessage, Converter={StaticResource NullToCollapsedConverter}}" Margin="0,4,0,0"/>
-                                </StackPanel>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </DockPanel>
-        </Border>
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </shell:WindowChrome.WindowChrome>
 
-        <!-- Center: preview + start button -->
-        <Border Grid.Column="1" Background="{DynamicResource BackgroundBrush}" CornerRadius="16" Margin="0,0,8,0">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="40"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- ==================== Title bar ==================== -->
+        <Border Grid.Row="0" Background="{DynamicResource OnSurfaceBrush}">
             <Grid>
-                <Border Width="480" Height="270" Background="{DynamicResource SurfaceVariantBrush}" CornerRadius="{DynamicResource CardRadius}"
-                        HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <TextBlock Text="{x:Static res:Strings.PreviewPlaceholder}" Foreground="{DynamicResource OnSurfaceVariantBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                </Border>
-                <Button Content="{x:Static res:Strings.StartConversion}" Style="{StaticResource PrimaryButtonStyle}"
-                        HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,24"
-                        Command="{Binding Queue.StartNextCommand}"/>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" Margin="14,0,0,0" VerticalAlignment="Center">
+                    <Path Width="15" Height="15" Stretch="Uniform" Stroke="{DynamicResource Accent400Brush}" StrokeThickness="2.2"
+                          Data="M5 8 L12 3 L19 8 L19 16 L12 21 L5 16 Z M12 3 L12 21"/>
+                    <TextBlock Text="ApriConverter" Foreground="{DynamicResource Neutral100Brush}"
+                               FontFamily="{DynamicResource HeadingFontFamily}" FontWeight="ExtraBold" FontSize="13"
+                               Margin="8,0,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button Width="32" Height="28" Click="Minimize_OnClick" shell:WindowChrome.IsHitTestVisibleInChrome="True" Style="{StaticResource WinCtrlButtonStyle}">
+                        <Path Data="M0,4.5 H10" Stroke="{DynamicResource Neutral100Brush}" StrokeThickness="1" Width="10" Height="10" Stretch="None"/>
+                    </Button>
+                    <Button Width="32" Height="28" Click="Maximize_OnClick" shell:WindowChrome.IsHitTestVisibleInChrome="True" Style="{StaticResource WinCtrlButtonStyle}">
+                        <Rectangle Width="9" Height="9" Stroke="{DynamicResource Neutral100Brush}" StrokeThickness="1"/>
+                    </Button>
+                    <Button Width="32" Height="28" Click="Close_OnClick" shell:WindowChrome.IsHitTestVisibleInChrome="True" Style="{StaticResource WinCtrlCloseButtonStyle}">
+                        <Path Data="M0.5,0.5 L9.5,9.5 M9.5,0.5 L0.5,9.5" Stroke="{DynamicResource Neutral100Brush}" StrokeThickness="1.1" Width="10" Height="10" Stretch="None"/>
+                    </Button>
+                </StackPanel>
             </Grid>
         </Border>
 
-        <!-- Right: output settings -->
-        <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}" CornerRadius="16" Padding="12">
-            <StackPanel>
-                <TextBlock Text="{x:Static res:Strings.OutputSettingsTitle}" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,10"/>
+        <!-- ==================== App body ==================== -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="212"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
 
-                <TextBlock Text="{x:Static res:Strings.PresetLabel}" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" Margin="0,0,0,4"/>
-                <ComboBox ItemsSource="{Binding OutputSettings.Presets}" DisplayMemberPath="Name"
-                          SelectedItem="{Binding OutputSettings.SelectedPreset}" Margin="0,0,0,16"/>
+            <!-- Sidebar -->
+            <Border Grid.Column="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,2,0">
+                <Grid Margin="0,20,0,16">
+                    <StackPanel VerticalAlignment="Top">
+                        <Button Style="{StaticResource SideNavConvertStyle}" Command="{Binding Navigation.NavigateToCommand}" CommandParameter="Convert">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Width="16" Height="16" Stretch="Uniform" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="2"
+                                      Data="M21 12a9 9 0 1 1-2.64-6.36 M21 3v6h-6"/>
+                                <TextBlock Text="Convert" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SideNavHistoryStyle}" Command="{Binding Navigation.NavigateToCommand}" CommandParameter="History">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Width="16" Height="16" Stretch="Uniform" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="2"
+                                      Data="M3,12 A9,9 0 1 1 21,12 A9,9 0 1 1 3,12 Z M12 7 L12 12 L15 15"/>
+                                <TextBlock Text="History" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SideNavSettingsStyle}" Command="{Binding Navigation.NavigateToCommand}" CommandParameter="Settings">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Width="16" Height="16" Stretch="Uniform" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="2"
+                                      Data="M3,12 A9,9 0 1 1 21,12 A9,9 0 1 1 3,12 Z M9,12 A3,3 0 1 1 15,12 A3,3 0 1 1 9,12 Z"/>
+                                <TextBlock Text="Settings" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <Border VerticalAlignment="Bottom" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="16,12,16,0">
+                        <Border Background="Transparent" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" Padding="10,3" HorizontalAlignment="Left">
+                            <TextBlock Text="v0.1.0 · Phase 1" FontSize="10" Foreground="{DynamicResource AccentBrush}"/>
+                        </Border>
+                    </Border>
+                </Grid>
+            </Border>
 
-                <TextBlock Text="{x:Static res:Strings.VideoBitrateLabel}" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" Margin="0,0,0,4"/>
-                <Slider Style="{StaticResource ApriSliderStyle}" Minimum="500" Maximum="20000"
-                        Value="{Binding OutputSettings.VideoBitrateKbps}" Margin="0,0,0,4"/>
-                <TextBlock Text="{Binding OutputSettings.VideoBitrateKbps, StringFormat='{}{0} кбит/с'}" Style="{StaticResource MonoValueStyle}" FontSize="12" Margin="0,0,0,16"/>
+            <!-- Content host -->
+            <Grid Grid.Column="1">
 
-                <TextBlock Text="{x:Static res:Strings.OutputFolderLabel}" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" Margin="0,0,0,4"/>
-                <TextBox Text="{Binding OutputSettings.OutputFolder}" Margin="0,0,0,16"/>
+                <!-- ============ CONVERT SECTION ============ -->
+                <Grid Visibility="{Binding Navigation.IsConvertActive, Converter={StaticResource BoolToVisibilityConverter}}">
 
-                <TextBlock Text="{x:Static res:Strings.HardwareTitle}" Style="{StaticResource SectionTitleStyle}" Margin="0,16,0,10"/>
-                <TextBlock Text="{Binding HardwareInfo.CpuName}" FontSize="11" Foreground="{DynamicResource OnSurfaceVariantBrush}" TextWrapping="Wrap"/>
-                <TextBlock Text="{Binding HardwareInfo.GpuNames}" FontSize="11" Foreground="{DynamicResource OnSurfaceVariantBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                <TextBlock Text="{Binding HardwareInfo.TotalRam}" FontSize="11" Foreground="{DynamicResource OnSurfaceVariantBrush}" Margin="0,4,0,16"/>
+                    <!-- Empty state -->
+                    <Grid Margin="48" Visibility="{Binding Queue.ShowEmptyState, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <StackPanel Grid.Row="0">
+                            <TextBlock Text="Convert" Style="{StaticResource H1Style}" Margin="0,0,0,6"/>
+                            <TextBlock Text="Drop files in, pick an output, and go." Style="{StaticResource BodyMutedStyle}" Margin="0,0,0,32"/>
+                        </StackPanel>
+                        <Border Grid.Row="1" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="2" Background="Transparent">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Tag" Value="dashed"/>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420">
+                                <Path Width="40" Height="40" Stretch="Uniform" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.6"
+                                      HorizontalAlignment="Center" Margin="0,0,0,16"
+                                      Data="M4 14.9 A5,5 0 0 1 6 5.3 A6,6 0 0 1 17.8 6.3 A4.5,4.5 0 0 1 19 15.1 M12 12 L12 21 M9 15 L12 12 L15 15"/>
+                                <TextBlock Text="Drag &amp; drop media here" Style="{StaticResource H4Style}" HorizontalAlignment="Center" Margin="0,0,0,6"/>
+                                <TextBlock Text="Video, audio, image and GIF files" Style="{StaticResource BodyMutedStyle}" FontSize="13" HorizontalAlignment="Center" Margin="0,0,0,16"/>
+                                <Button Content="Browse files →" Style="{StaticResource BtnPrimaryStyle}" HorizontalAlignment="Center" Click="AddFilesButton_OnClick"/>
+                                <WrapPanel HorizontalAlignment="Center" Margin="0,16,0,0">
+                                    <Border Style="{StaticResource TagBaseStyle}" Background="{DynamicResource Neutral100Brush}" Margin="0,0,4,4"><TextBlock Text="MP4" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Neutral800Brush}"/></Border>
+                                    <Border Style="{StaticResource TagBaseStyle}" Background="{DynamicResource Neutral100Brush}" Margin="0,0,4,4"><TextBlock Text="MOV" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Neutral800Brush}"/></Border>
+                                    <Border Style="{StaticResource TagBaseStyle}" Background="{DynamicResource Neutral100Brush}" Margin="0,0,4,4"><TextBlock Text="MKV" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Neutral800Brush}"/></Border>
+                                    <Border Style="{StaticResource TagBaseStyle}" Background="{DynamicResource Neutral100Brush}" Margin="0,0,4,4"><TextBlock Text="WEBM" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Neutral800Brush}"/></Border>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
 
-                <TextBlock Text="{x:Static res:Strings.EstimatedSizeTitle}" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,4"/>
-                <TextBlock Text="{Binding OutputSettings.EstimatedSizeBytes, StringFormat='{}{0:N0} байт'}" Style="{StaticResource MonoValueStyle}" FontSize="14"/>
+                    <!-- Queue table state -->
+                    <Grid Margin="48,40" Visibility="{Binding Queue.ShowQueueTable, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
 
-                <TextBlock Text="{x:Static res:Strings.ThemeTitle}" Style="{StaticResource SectionTitleStyle}" Margin="0,20,0,10"/>
-                <StackPanel Orientation="Horizontal">
-                    <Button Content="Light" Command="{Binding SetThemeCommand}" CommandParameter="Light" Margin="0,0,4,0"/>
-                    <Button Content="Dark" Command="{Binding SetThemeCommand}" CommandParameter="Dark" Margin="0,0,4,0"/>
-                    <Button Content="Black" Command="{Binding SetThemeCommand}" CommandParameter="Black"/>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                    <Button Content="RU" Command="{Binding SetLanguageCommand}" CommandParameter="ru" Margin="0,0,4,0"/>
-                    <Button Content="EN" Command="{Binding SetLanguageCommand}" CommandParameter="en"/>
-                </StackPanel>
-            </StackPanel>
-        </Border>
+                        <Grid Grid.Row="0" Margin="0,0,0,24">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Convert" Style="{StaticResource H1Style}" Margin="0,0,0,4"/>
+                                <TextBlock Style="{StaticResource BodyMutedStyle}">
+                                    <Run Text="{Binding Queue.Items.Count, Mode=OneWay}"/>
+                                    <Run Text=" files queued"/>
+                                </TextBlock>
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Output settings" Style="{StaticResource BtnSecondaryStyle}" VerticalAlignment="Top"
+                                    Command="{Binding OutputSettings.OpenDialogCommand}"/>
+                        </Grid>
+
+                        <Grid Grid.Row="1">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <Border Grid.Row="0" Style="{StaticResource HrStyle}"/>
+                            <Grid Grid.Row="1" Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="90"/>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="90"/>
+                                    <ColumnDefinition Width="32"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="FILE" Style="{StaticResource TableHeaderTextStyle}"/>
+                                <TextBlock Grid.Column="1" Text="SIZE" Style="{StaticResource TableHeaderTextStyle}"/>
+                                <TextBlock Grid.Column="2" Text="OUTPUT" Style="{StaticResource TableHeaderTextStyle}"/>
+                                <TextBlock Grid.Column="3" Text="PRESET" Style="{StaticResource TableHeaderTextStyle}"/>
+                            </Grid>
+                            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding Queue.Items}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:JobItemViewModel}">
+                                            <Grid Margin="0,12,0,12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="90"/>
+                                                    <ColumnDefinition Width="130"/>
+                                                    <ColumnDefinition Width="90"/>
+                                                    <ColumnDefinition Width="32"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                                    <Path Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Neutral600Brush}" StrokeThickness="2"
+                                                          Data="M14,2 L6,2 A2,2 0 0 0 4,4 L4,20 A2,2 0 0 0 6,22 L18,22 A2,2 0 0 0 20,20 L20,8 Z M14,2 L14,8 L20,8"/>
+                                                    <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" FontSize="13.5" Margin="10,0,0,0"
+                                                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceBrush}"/>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1" Text="{Binding SizeLabel}" Style="{StaticResource BodyMutedStyle}" FontSize="13" VerticalAlignment="Center"/>
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Border Style="{StaticResource TagBaseStyle}" Background="{DynamicResource Neutral100Brush}">
+                                                        <TextBlock Text="{Binding SourceExtension}" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Neutral800Brush}"/>
+                                                    </Border>
+                                                    <Path Width="12" Height="12" Stretch="Uniform" Stroke="{DynamicResource Neutral500Brush}" StrokeThickness="2" Margin="6,0"
+                                                          Data="M5 12 L19 12 M12 5 L19 12 L12 19"/>
+                                                    <Border Style="{StaticResource TagBaseStyle}" Background="{DynamicResource Accent100Brush}">
+                                                        <TextBlock Text="{Binding TargetLabel}" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Accent800Brush}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="3" Text="{Binding DataContext.OutputSettings.SelectedPreset.Name, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                           Style="{StaticResource BodyMutedStyle}" FontSize="12.5" VerticalAlignment="Center"/>
+                                                <Button Grid.Column="4" Style="{StaticResource BtnIconStyle}"
+                                                        Command="{Binding DataContext.Queue.CancelJobCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding JobId}">
+                                                    <Path Width="14" Height="14" Stretch="Uniform" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="2"
+                                                          Data="M18 6 L6 18 M6 6 L18 18"/>
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
+
+                        <Grid Grid.Row="2" Margin="0,16,0,0">
+                            <Border Style="{StaticResource HrStyle}" VerticalAlignment="Top"/>
+                            <Grid Margin="0,16,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path Width="15" Height="15" Stretch="Uniform" Stroke="{DynamicResource Accent700Brush}" StrokeThickness="2"
+                                          Data="M13 2 L3 14 L12 14 L11 22 L21 10 L12 10 Z"/>
+                                    <TextBlock Text="GPU acceleration on" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Accent700Brush}" Margin="8,0,0,0"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <Button Content="Add more" Style="{StaticResource BtnSecondaryStyle}" Margin="0,0,10,0" Click="AddFilesButton_OnClick"/>
+                                    <Button Content="Convert all →" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding Queue.StartNextCommand}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+                    </Grid>
+
+                    <!-- Progress (dark) state -->
+                    <Grid Background="{DynamicResource Neutral900Brush}" Visibility="{Binding Queue.ShowProgress, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Grid Margin="48,40">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <StackPanel Grid.Row="0" Margin="0,0,0,20">
+                                <TextBlock Text="Converting…" FontFamily="{DynamicResource HeadingFontFamily}" FontWeight="ExtraBold" FontSize="26" Foreground="{DynamicResource Neutral100Brush}" Margin="0,0,0,4"/>
+                                <TextBlock Text="Converting the current file…" Foreground="{DynamicResource Neutral400Brush}" FontSize="13.5"/>
+                            </StackPanel>
+
+                            <ProgressBar Grid.Row="1" Style="{StaticResource ApriProgressBarStyle}" Height="6" Margin="0,0,0,28"
+                                         Minimum="0" Maximum="100" Value="{Binding Queue.OverallProgressPercent, Mode=OneWay}"/>
+
+                            <ScrollViewer Grid.Row="2">
+                                <ItemsControl ItemsSource="{Binding Queue.Items}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:JobItemViewModel}">
+                                            <Grid Margin="0,12,0,12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="90"/>
+                                                    <ColumnDefinition Width="150"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                                        <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" FontSize="13.5" Foreground="{DynamicResource Neutral100Brush}" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Text="{Binding TargetLabel, StringFormat=' → {0}'}" FontSize="11" Foreground="{DynamicResource Neutral500Brush}" Margin="6,0,0,0"/>
+                                                    </StackPanel>
+                                                    <ProgressBar Style="{StaticResource ApriProgressBarStyle}" Height="4"
+                                                                 Minimum="0" Maximum="100" Value="{Binding ProgressPercent, Mode=OneWay}"/>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1" Text="{Binding SizeLabel}" FontSize="12.5" Foreground="{DynamicResource Neutral400Brush}" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding Status}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Neutral100Brush}"
+                                                           HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+
+                            <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
+                                <Button Content="Pause all" Style="{StaticResource BtnSecondaryStyle}" Foreground="{DynamicResource Neutral100Brush}" BorderBrush="{DynamicResource Neutral600Brush}" Margin="0,0,10,0"
+                                        Command="{Binding Queue.PauseJobCommand}" CommandParameter="{Binding Queue.Items[0].JobId}"/>
+                                <Button Content="Finish &amp; view history" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding Navigation.NavigateToCommand}" CommandParameter="History"/>
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </Grid>
+
+                <!-- ============ HISTORY SECTION ============ -->
+                <Grid Margin="48,40" Visibility="{Binding Navigation.IsHistoryActive, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Grid Grid.Row="0" Margin="0,0,0,20">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="220"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="History" Style="{StaticResource H1Style}"/>
+                        <TextBox Grid.Column="1" Text="{Binding History.SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                 Tag="Search conversions…" VerticalAlignment="Center"/>
+                    </Grid>
+                    <ScrollViewer Grid.Row="1">
+                        <StackPanel>
+                            <Border Style="{StaticResource HrStyle}" Margin="0,0,0,0"/>
+                            <ItemsControl ItemsSource="{Binding History.Entries}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:HistoryEntry}">
+                                        <Grid Margin="0,10,0,10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="140"/>
+                                                <ColumnDefinition Width="90"/>
+                                                <ColumnDefinition Width="90"/>
+                                                <ColumnDefinition Width="160"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding FileName}" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceBrush}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding TargetLabel}" Style="{StaticResource BodyMutedStyle}" FontSize="14" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding SizeBytes, Converter={StaticResource BytesToSizeConverter}}" Style="{StaticResource BodyMutedStyle}" FontSize="14" VerticalAlignment="Center"/>
+                                            <Border Grid.Column="3" Style="{StaticResource TagBaseStyle}" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                    Background="{DynamicResource Accent100Brush}">
+                                                <TextBlock Text="Done" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Accent800Brush}"/>
+                                            </Border>
+                                            <TextBlock Grid.Column="4" Text="{Binding FinishedAt, StringFormat='{}{0:HH:mm, d MMM}'}" Style="{StaticResource BodyMutedStyle}" FontSize="14" VerticalAlignment="Center"/>
+                                            <Border Grid.ColumnSpan="5" Style="{StaticResource HrStyle}" Height="1" VerticalAlignment="Bottom" Margin="0,10,0,-10"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+
+                <!-- ============ SETTINGS SECTION ============ -->
+                <ScrollViewer Padding="48,40" Visibility="{Binding Navigation.IsSettingsActive, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <StackPanel MaxWidth="560" HorizontalAlignment="Left">
+                        <TextBlock Text="Settings" Style="{StaticResource H1Style}" Margin="0,0,0,24"/>
+
+                        <TextBlock Text="GENERAL" Style="{StaticResource H6Style}" Margin="0,0,0,12"/>
+                        <TextBlock Text="Default output folder" Style="{StaticResource FieldLabelStyle}"/>
+                        <Grid Margin="0,0,0,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox Text="{Binding Settings.DefaultOutputFolder}" IsReadOnly="True"/>
+                            <Button Grid.Column="1" Content="Browse" Style="{StaticResource BtnSecondaryStyle}" Margin="8,0,0,0" Command="{Binding Settings.BrowseOutputFolderCommand}"/>
+                        </Grid>
+
+                        <TextBlock Text="Appearance" Style="{StaticResource FieldLabelStyle}"/>
+                        <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,0,0,4">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Content="Light" GroupName="appearance" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Settings.Appearance, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Light}"/>
+                                <RadioButton Content="Dark" GroupName="appearance" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.Appearance, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Dark}"/>
+                                <RadioButton Content="System" GroupName="appearance" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.Appearance, Converter={StaticResource StringEqualsConverter}, ConverterParameter=System}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="Language" Style="{StaticResource FieldLabelStyle}" Margin="0,16,0,5"/>
+                        <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,0,0,8">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Content="Русский" GroupName="language" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Settings.Language, Converter={StaticResource StringEqualsConverter}, ConverterParameter=ru}"/>
+                                <RadioButton Content="English" GroupName="language" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.Language, Converter={StaticResource StringEqualsConverter}, ConverterParameter=en}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource HrStyle}" Margin="0,16,0,16"/>
+
+                        <TextBlock Text="PERFORMANCE" Style="{StaticResource H6Style}" Margin="0,0,0,4"/>
+                        <Grid Margin="0,12,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="GPU acceleration" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource OnSurfaceBrush}"/>
+                                <TextBlock Text="Use hardware encoding when available" Style="{StaticResource BodyMutedStyle}" FontSize="12.5"/>
+                            </StackPanel>
+                            <Border Grid.Column="1" Style="{StaticResource SegContainerStyle}" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Content="On" GroupName="gpu" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Settings.GpuAcceleration}"/>
+                                    <RadioButton Content="Off" GroupName="gpu" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.GpuAcceleration, Converter={StaticResource InverseBoolConverter}}"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                        <Border Style="{StaticResource HrStyle}" Height="1" Margin="0,0,0,12"/>
+
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Simultaneous conversions" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource OnSurfaceBrush}"/>
+                                <TextBlock Text="Higher values use more CPU/GPU at once" Style="{StaticResource BodyMutedStyle}" FontSize="12.5"/>
+                            </StackPanel>
+                            <Border Grid.Column="1" Style="{StaticResource SegContainerStyle}" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Content="1" GroupName="conc" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Settings.SimultaneousConversions, Converter={StaticResource IntEqualsConverter}, ConverterParameter=1}"/>
+                                    <RadioButton Content="2" GroupName="conc" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.SimultaneousConversions, Converter={StaticResource IntEqualsConverter}, ConverterParameter=2}"/>
+                                    <RadioButton Content="4" GroupName="conc" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.SimultaneousConversions, Converter={StaticResource IntEqualsConverter}, ConverterParameter=4}"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                        <Border Style="{StaticResource HrStyle}" Height="1" Margin="0,0,0,16"/>
+
+                        <TextBlock Text="BEHAVIOR" Style="{StaticResource H6Style}" Margin="0,0,0,4"/>
+                        <Grid Margin="0,12,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Delete originals after conversion" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource OnSurfaceBrush}"/>
+                                <TextBlock Text="Source files move to the Recycle Bin" Style="{StaticResource BodyMutedStyle}" FontSize="12.5"/>
+                            </StackPanel>
+                            <Border Grid.Column="1" Style="{StaticResource SegContainerStyle}" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Content="On" GroupName="del" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Settings.DeleteOriginalsAfterConversion}"/>
+                                    <RadioButton Content="Off" GroupName="del" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.DeleteOriginalsAfterConversion, Converter={StaticResource InverseBoolConverter}}"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                        <Grid Margin="0,12,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Notify when a batch finishes" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource OnSurfaceBrush}"/>
+                                <TextBlock Text="Show a Windows notification" Style="{StaticResource BodyMutedStyle}" FontSize="12.5"/>
+                            </StackPanel>
+                            <Border Grid.Column="1" Style="{StaticResource SegContainerStyle}" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Content="On" GroupName="notif" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Settings.NotifyWhenBatchFinishes}"/>
+                                    <RadioButton Content="Off" GroupName="notif" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.NotifyWhenBatchFinishes, Converter={StaticResource InverseBoolConverter}}"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Border Style="{StaticResource HrStyle}" Margin="0,20,0,20"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="ApriConverter 0.1.0 (Phase 1) · Windows" Style="{StaticResource BodyMutedStyle}" FontSize="12" VerticalAlignment="Center"/>
+                            <Button Grid.Column="1" Content="Save changes" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding Settings.SaveCommand}"/>
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ============ OUTPUT SETTINGS MODAL ============ -->
+                <Grid Background="#802D2B2B" Visibility="{Binding OutputSettings.IsDialogOpen, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Border Background="{DynamicResource SurfaceBrush}" Width="520" MaxHeight="620" Padding="24" Effect="{DynamicResource ShadowLg}">
+                        <StackPanel>
+                            <TextBlock Text="Output settings" FontFamily="{DynamicResource HeadingFontFamily}" FontWeight="ExtraBold" FontSize="20" Margin="0,0,0,16"
+                                       Foreground="{DynamicResource OnSurfaceBrush}"/>
+
+                            <TextBlock Text="Output format" Style="{StaticResource FieldLabelStyle}"/>
+                            <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,0,0,16">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Content="MP4" GroupName="fmt" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding OutputSettings.Container, Converter={StaticResource ContainerEqualsConverter}, ConverterParameter=Mp4}"/>
+                                    <RadioButton Content="MKV" GroupName="fmt" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding OutputSettings.Container, Converter={StaticResource ContainerEqualsConverter}, ConverterParameter=Mkv}"/>
+                                    <RadioButton Content="WEBM" GroupName="fmt" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding OutputSettings.Container, Converter={StaticResource ContainerEqualsConverter}, ConverterParameter=WebM}"/>
+                                    <RadioButton Content="MOV" GroupName="fmt" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding OutputSettings.Container, Converter={StaticResource ContainerEqualsConverter}, ConverterParameter=Mov}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="Quality preset" Style="{StaticResource FieldLabelStyle}"/>
+                            <ItemsControl ItemsSource="{Binding OutputSettings.Presets}" Margin="0,0,0,16">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="2"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource CardStyle}" Margin="0,0,8,8" Cursor="Hand" MouseLeftButtonUp="PresetCard_OnClick" Tag="{Binding}">
+                                            <Border.BorderBrush>
+                                                <MultiBinding Converter="{StaticResource PresetSelectedBorderConverter}">
+                                                    <Binding/>
+                                                    <Binding Path="DataContext.OutputSettings.SelectedPreset" RelativeSource="{RelativeSource AncestorType=Window}"/>
+                                                </MultiBinding>
+                                            </Border.BorderBrush>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource CardTitleStyle}"/>
+                                                <TextBlock Text="{Binding Description}" Style="{StaticResource CardMetaStyle}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Text="Save to" Style="{StaticResource FieldLabelStyle}"/>
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding OutputSettings.OutputFolder}" IsReadOnly="True"/>
+                                <Button Grid.Column="1" Content="Browse" Style="{StaticResource BtnSecondaryStyle}" Margin="8,0,0,0" Command="{Binding OutputSettings.BrowseOutputFolderCommand}"/>
+                            </Grid>
+
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+                                <Button Content="Cancel" Style="{StaticResource BtnSecondaryStyle}" Margin="0,0,10,0" Command="{Binding OutputSettings.CloseDialogCommand}"/>
+                                <Button Content="Apply" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding OutputSettings.CloseDialogCommand}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+            </Grid>
+        </Grid>
     </Grid>
 </Window>

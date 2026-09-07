@@ -1,6 +1,10 @@
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Input;
+using System.Windows.Interop;
 using ApriConverter.App.Resources;
 using ApriConverter.App.ViewModels;
+using ApriConverter.Core.Models;
 using Microsoft.Win32;
 
 namespace ApriConverter.App;
@@ -11,7 +15,42 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = viewModel;
+        SourceInitialized += MainWindow_OnSourceInitialized;
     }
+
+    /// <summary>Windows 11's DWM rounds the corners of every top-level window, including
+    /// borderless WindowChrome ones — square corners are a core Modernist rule ("--radius-md
+    /// is 0 on purpose"), so explicitly opt this window out via DWMWA_WINDOW_CORNER_PREFERENCE.
+    /// A no-op (and harmless if it fails) on Windows 10, which doesn't round corners anyway.</summary>
+    private void MainWindow_OnSourceInitialized(object? sender, EventArgs e)
+    {
+        try
+        {
+            var hwnd = new WindowInteropHelper(this).Handle;
+            var preference = DwmWindowCornerPreference.DoNotRound;
+            DwmSetWindowAttribute(hwnd, DwmWindowAttribute.WindowCornerPreference, ref preference, sizeof(uint));
+        }
+        catch (DllNotFoundException)
+        {
+            // dwmapi.dll missing/unavailable — not fatal, just keep whatever corners the OS gives us.
+        }
+    }
+
+    private enum DwmWindowAttribute
+    {
+        WindowCornerPreference = 33
+    }
+
+    private enum DwmWindowCornerPreference
+    {
+        Default = 0,
+        DoNotRound = 1,
+        Round = 2,
+        RoundSmall = 3
+    }
+
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, DwmWindowAttribute attribute, ref DwmWindowCornerPreference value, int size);
 
     private async void AddFilesButton_OnClick(object sender, RoutedEventArgs e)
     {
@@ -36,4 +75,20 @@ public partial class MainWindow : Window
         foreach (var path in paths)
             await viewModel.Queue.AddFileCommand.ExecuteAsync(path);
     }
+
+    private void PresetCard_OnClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: Preset preset })
+        {
+            var viewModel = (MainViewModel)DataContext;
+            viewModel.OutputSettings.SelectedPreset = preset;
+        }
+    }
+
+    private void Minimize_OnClick(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void Maximize_OnClick(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void Close_OnClick(object sender, RoutedEventArgs e) => Close();
 }

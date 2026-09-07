@@ -10,6 +10,19 @@ public partial class JobItemViewModel : ObservableObject
 
     public Guid JobId => _job.Id;
     public string FileName => Path.GetFileName(_job.Source.FilePath);
+    public string SourceExtension => Path.GetExtension(_job.Source.FilePath).TrimStart('.').ToUpperInvariant();
+    public string TargetLabel => _job.Encoding.Container.ToString().ToUpperInvariant();
+    public long SourceSizeBytes => _job.Source.FileSizeBytes;
+    public string SizeLabel => FormatSize(_job.Source.FileSizeBytes);
+
+    private static string FormatSize(long bytes)
+    {
+        const double mb = 1024.0 * 1024.0;
+        const double gb = mb * 1024.0;
+        return bytes >= gb
+            ? $"{bytes / gb:F1} GB"
+            : $"{bytes / mb:F0} MB";
+    }
 
     [ObservableProperty] private JobStatus _status;
     [ObservableProperty] private double _progressPercent;
