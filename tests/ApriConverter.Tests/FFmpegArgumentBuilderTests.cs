@@ -69,4 +69,75 @@ public class FFmpegArgumentBuilderTests
         args.Should().Contain("-c:a").And.Contain("copy");
         args.Should().NotContain("-b:a");
     }
+
+    [Fact]
+    public void Build_HardwareAccelSet_UsesHardwareEncoderNameInsteadOfSoftwareCodec()
+    {
+        var encoding = new EncodingSettings
+        {
+            Container = ContainerFormat.Mp4,
+            VideoCodec = VideoCodec.H264,
+            AudioCodec = AudioCodec.Aac,
+            VideoBitrateKbps = 6000,
+            AudioBitrateKbps = 128,
+            HardwareAccel = HardwareEncoderKind.NvencH264
+        };
+
+        var args = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4");
+
+        args.Should().Contain("-c:v").And.Contain("h264_nvenc");
+        args.Should().NotContain("libx264");
+    }
+
+    [Fact]
+    public void Build_NoHardwareAccel_UsesSoftwareCodecAsBefore()
+    {
+        var encoding = new EncodingSettings
+        {
+            Container = ContainerFormat.Mp4,
+            VideoCodec = VideoCodec.H264,
+            AudioCodec = AudioCodec.Aac,
+            VideoBitrateKbps = 6000,
+            AudioBitrateKbps = 128
+        };
+
+        var args = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4");
+
+        args.Should().Contain("-c:v").And.Contain("libx264");
+    }
+
+    [Fact]
+    public void Build_MaxThreadsSet_AddsThreadsFlag()
+    {
+        var encoding = new EncodingSettings
+        {
+            Container = ContainerFormat.Mp4,
+            VideoCodec = VideoCodec.H264,
+            AudioCodec = AudioCodec.Aac,
+            VideoBitrateKbps = 6000,
+            AudioBitrateKbps = 128,
+            MaxThreads = 4
+        };
+
+        var args = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4");
+
+        args.Should().ContainInOrder("-threads", "4");
+    }
+
+    [Fact]
+    public void Build_MaxThreadsNull_OmitsThreadsFlag()
+    {
+        var encoding = new EncodingSettings
+        {
+            Container = ContainerFormat.Mp4,
+            VideoCodec = VideoCodec.H264,
+            AudioCodec = AudioCodec.Aac,
+            VideoBitrateKbps = 6000,
+            AudioBitrateKbps = 128
+        };
+
+        var args = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4");
+
+        args.Should().NotContain("-threads");
+    }
 }

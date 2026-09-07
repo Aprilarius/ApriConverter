@@ -16,7 +16,7 @@ public static class FFmpegArgumentBuilder
         }
 
         args.Add("-c:v");
-        args.Add(MapVideoCodec(encoding.VideoCodec));
+        args.Add(encoding.HardwareAccel is HardwareEncoderKind hw ? HardwareEncoderNames.For(hw) : MapVideoCodec(encoding.VideoCodec));
 
         if (encoding.VideoCodec != VideoCodec.Copy)
         {
@@ -28,6 +28,12 @@ public static class FFmpegArgumentBuilder
         {
             args.Add("-r");
             args.Add(fps.ToString(CultureInfo.InvariantCulture));
+        }
+
+        if (encoding.MaxThreads is int maxThreads)
+        {
+            args.Add("-threads");
+            args.Add(maxThreads.ToString(CultureInfo.InvariantCulture));
         }
 
         args.Add("-c:a");
