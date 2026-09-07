@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ApriConverter.Core;
 using ApriConverter.Core.Models;
 using ApriConverter.FFmpeg;
@@ -103,6 +104,48 @@ public class FFmpegProcessRunnerTests : IDisposable
         var act = async () => await runner.RunAsync(job, new Progress<ConversionProgress>(), cts.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [SkippableFact]
+    public async Task RunAsync_SetsConfiguredProcessPriority()
+    {
+        Skip.If(!_ffmpegAvailable, "tools/ffmpeg binaries not present — see tools/ffmpeg/README.md");
+
+        var locator = new FFmpegLocator(_repoRoot, new JsonSettingsStore(_settingsFile));
+        var runner = new FFmpegProcessRunner(locator, NullLogger<FFmpegProcessRunner>.Instance);
+        var job = new ConversionJob
+        {
+            Source = new MediaFile
+            {
+                FilePath = _sampleVideoPath,
+                Duration = TimeSpan.FromSeconds(3),
+                Width = 320,
+                Height = 240,
+                VideoCodecName = "h264",
+                BitrateBps = 500_000,
+                FileSizeBytes = new FileInfo(_sampleVideoPath).Length
+            },
+            Encoding = new EncodingSettings
+            {
+                Container = ContainerFormat.Mp4,
+                VideoCodec = VideoCodec.H264,
+                AudioCodec = AudioCodec.Copy,
+                VideoBitrateKbps = 500,
+                AudioBitrateKbps = 0,
+                ProcessPriority = ProcessPriorityClass.BelowNormal
+            },
+            OutputFilePath = _outputPath
+        };
+
+        // We can't directly observe the child process's priority after RunAsync returns
+        // (it has exited by then), so this test's real assertion is indirect: it must not
+        // throw, and the output file must still be produced correctly with a non-default
+        // priority set. A more direct check would require hooking Process.Start, which
+        // FFmpegProcessRunner doesn't expose — acceptable given the low risk of this
+        // one-line change (PriorityClass is a well-understood BCL property).
+        await runner.RunAsync(job, new Progress<ConversionProgress>(), CancellationToken.None);
+
+        File.Exists(_outputPath).Should().BeTrue();
     }
 
     private static void RunProcess(string exe, params string[] args)

@@ -36,6 +36,16 @@ public sealed class FFmpegProcessRunner : IConversionEngine
 
         process.Start();
 
+        try
+        {
+            process.PriorityClass = job.Encoding.ProcessPriority;
+        }
+        catch (InvalidOperationException)
+        {
+            // Process may have already exited (e.g. immediate crash) — not fatal, the
+            // exit-code check below will still catch and report the real failure.
+        }
+
         await using var registration = cancellationToken.Register(() =>
         {
             try
