@@ -36,4 +36,43 @@ public class SizeEstimatorTests
         var act = () => SizeEstimator.EstimateBytes(TimeSpan.FromSeconds(-1), 5000, 128);
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
+
+    [Fact]
+    public void CalculateBitrateForTargetSize_TypicalCase_ReturnsExpectedBitrate()
+    {
+        // 25 MB target, 60s duration, 128 kbps audio.
+        // totalKbpsBudget = 25*1024*1024*8/1000/60/1.02 = 3,425.84 kbps (approx)
+        // videoBitrate = 3425.84 - 128 = 3,297.84 (rounded to 3298)
+        var result = SizeEstimator.CalculateBitrateForTargetSize(TimeSpan.FromSeconds(60), 25L * 1024 * 1024, 128);
+
+        result.Should().BeCloseTo(3298, 5);
+    }
+
+    [Fact]
+    public void CalculateBitrateForTargetSize_RoundTripsWithEstimateBytes_ApproximatelyMatchesTarget()
+    {
+        var duration = TimeSpan.FromMinutes(2);
+        const long targetSizeBytes = 50L * 1024 * 1024;
+        const int audioBitrateKbps = 128;
+
+        var videoBitrateKbps = SizeEstimator.CalculateBitrateForTargetSize(duration, targetSizeBytes, audioBitrateKbps);
+        var estimatedBytes = SizeEstimator.EstimateBytes(duration, videoBitrateKbps, audioBitrateKbps);
+
+        estimatedBytes.Should().BeCloseTo(targetSizeBytes, (ulong)(targetSizeBytes / 100)); // within 1%
+    }
+
+    [Fact]
+    public void CalculateBitrateForTargetSize_VeryLowTargetSize_ClampsToMinimumBitrate()
+    {
+        var result = SizeEstimator.CalculateBitrateForTargetSize(TimeSpan.FromMinutes(10), 1024, 128);
+
+        result.Should().Be(100);
+    }
+
+    [Fact]
+    public void CalculateBitrateForTargetSize_ZeroDuration_Throws()
+    {
+        var act = () => SizeEstimator.CalculateBitrateForTargetSize(TimeSpan.Zero, 25L * 1024 * 1024, 128);
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
 }
