@@ -155,6 +155,18 @@ public class FFmpegFilterGraphBuilderTests
     }
 
     [Fact]
+    public void Build_SubtitlePathWithEqualsSign_EscapesIt()
+    {
+        // Unescaped '=' makes ffmpeg's option parser treat everything after it as a "key=value"
+        // option instead of part of the path — a perfectly legal Windows path like this one
+        // would otherwise make the whole job fail with a generic "option not found" error.
+        var edit = new EditSettings { SubtitleFilePath = "C:\\Media\\cut=final\\subs.srt" };
+
+        FFmpegFilterGraphBuilder.Build(edit, 1920, 1080).Should()
+            .Be("subtitles=C\\:/Media/cut\\=final/subs.srt");
+    }
+
+    [Fact]
     public void Build_WatermarkPathWithApostrophe_EscapesIt()
     {
         var edit = new EditSettings { Watermark = new WatermarkSettings { ImagePath = "C:\\Logos\\bob's logo.png", Scale = 0.1, MarginPx = 16 } };

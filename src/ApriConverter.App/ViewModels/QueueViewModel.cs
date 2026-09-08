@@ -25,7 +25,11 @@ public partial class QueueViewModel : ObservableObject
     private readonly Dictionary<Guid, ConversionJob> _jobsById = new();
     private int _maxConcurrency = 1;
     private int _maxSimultaneousGpuJobs = 1;
-    private bool _isQueuePaused;
+    /// <summary>True from "Pause all" until "Resume all"/the queue naturally drains — drives
+    /// which of the two buttons the Progress screen shows (previously "Pause all" was a one-way
+    /// door: nothing in the UI ever bound ResumeJobCommand, so once paused, every job sat stuck
+    /// forever with its progress lost and no visible way to continue).</summary>
+    [ObservableProperty] private bool _isQueuePaused;
 
     public ObservableCollection<JobItemViewModel> Items { get; } = new();
 
@@ -128,7 +132,7 @@ public partial class QueueViewModel : ObservableObject
     [RelayCommand]
     public async Task StartQueueAsync()
     {
-        _isQueuePaused = false;
+        IsQueuePaused = false;
         while (_runningJobs.Count < _maxConcurrency)
         {
             var job = SelectNextRunnableJob();
@@ -174,7 +178,7 @@ public partial class QueueViewModel : ObservableObject
             AudioBitrateKbps = liveSettings.AudioBitrateKbps,
             Fps = liveSettings.Fps
         };
-        job.OutputFilePath = BuildOutputPath(job.Source, job.Encoding);
+        job.OutputFilePath = BuildOutputPath(job.Source, job.Encoding, job.Id);
 
         job.Status = JobStatus.Running;
         var cts = new CancellationTokenSource();
@@ -197,7 +201,12 @@ public partial class QueueViewModel : ObservableObject
         {
             await _engine.RunAsync(job, progress, cts.Token);
             job.Status = JobStatus.Completed;
-            if (_settingsStore?.Load().DeleteOriginalsAfterConversion == true)
+            // Defense in depth: BuildOutputPath already guarantees the output path never equals
+            // the source path, but never delete the "original" if the two paths somehow do match
+            // (e.g. a future bug in that guarantee) — that would delete the just-written result.
+            var deleteOriginalsRequested = _settingsStore?.Load().DeleteOriginalsAfterConversion == true;
+            var outputIsSource = string.Equals(SafeFullPath(job.Source.FilePath), SafeFullPath(job.OutputFilePath), StringComparison.OrdinalIgnoreCase);
+            if (deleteOriginalsRequested && !outputIsSource)
             {
                 try { File.Delete(job.Source.FilePath); }
                 catch (IOException) { /* best-effort — not fatal if the source is still locked */ }
@@ -208,6 +217,13 @@ public partial class QueueViewModel : ObservableObject
         {
             if (job.Status != JobStatus.Paused)
                 job.Status = JobStatus.Cancelled;
+            // The ffmpeg process was killed mid-write (both Cancel and Pause route here — Pause
+            // always restarts a job from scratch, there is no partial-resume) — whatever it wrote
+            // is truncated and unplayable. Leaving it in place under the exact name a later
+            // successful run might otherwise reuse is worse than deleting it now.
+            try { if (File.Exists(job.OutputFilePath)) File.Delete(job.OutputFilePath); }
+            catch (IOException) { /* best-effort — not fatal if still locked */ }
+            catch (UnauthorizedAccessException) { /* best-effort */ }
         }
         catch (FFmpegConversionException ex)
         {
@@ -251,7 +267,7 @@ public partial class QueueViewModel : ObservableObject
                 RecalculateOverallProgress();
                 if (job.Status is JobStatus.Completed or JobStatus.Failed)
                     JobFinished?.Invoke(this, itemVm);
-                if (!_isQueuePaused) await StartQueueAsync();
+                if (!IsQueuePaused) await StartQueueAsync();
                 if (_runningJobs.Count == 0 && _settingsStore?.Load().NotifyWhenBatchFinishes == true)
                     _notifyBatchFinished("Пакетная конвертация завершена.");
             }
@@ -312,7 +328,7 @@ public partial class QueueViewModel : ObservableObject
     [RelayCommand]
     public void PauseAll()
     {
-        _isQueuePaused = true;
+        IsQueuePaused = true;
         foreach (var jobId in _runningJobs.Keys.ToList())
             PauseJob(jobId);
     }
@@ -327,7 +343,29 @@ public partial class QueueViewModel : ObservableObject
         Items.First(i => i.JobId == jobId).RefreshFromJob();
     }
 
-    private string BuildOutputPath(MediaFile source, EncodingSettings encoding)
+    /// <summary>Requeues every Paused job (from scratch — there is no partial-resume, see
+    /// ResumeJob's own remarks) and restarts the queue. Pairs with PauseAll to make "Pause all"
+    /// a real, recoverable action instead of a dead end.</summary>
+    [RelayCommand]
+    public async Task ResumeAllAsync()
+    {
+        foreach (var job in _queue.Jobs.Where(j => j.Status == JobStatus.Paused).ToList())
+            ResumeJob(job.Id);
+        IsQueuePaused = false;
+        await StartQueueAsync();
+    }
+
+    /// <summary>Builds a unique output path for this job — never the source file's own path,
+    /// never a path already occupied by a file on disk, and never a path already claimed by
+    /// another job in this queue (which may not have written its file yet). Without this,
+    /// "&lt;name&gt;_converted&lt;ext&gt;" collisions were silently possible: re-adding a file
+    /// the app itself already produced (output folder == input folder is the common default),
+    /// or two same-named sources from different folders, would make ffmpeg's unconditional -y
+    /// overwrite one job's output with another's — or, with "Delete originals" on, delete the
+    /// very file that was just written. jobId excludes the CALLING job's own previous path from
+    /// the collision check (RunJobAsync recomputes this on every run, so a job must not be
+    /// treated as colliding with itself).</summary>
+    private string BuildOutputPath(MediaFile source, EncodingSettings encoding, Guid? jobId = null)
     {
         var fileName = Path.GetFileNameWithoutExtension(source.FilePath);
         var extension = encoding.Container switch
@@ -341,6 +379,37 @@ public partial class QueueViewModel : ObservableObject
             ContainerFormat.Wmv => ".wmv",
             _ => ".mp4"
         };
-        return Path.Combine(_jobDefaults.OutputFolder, $"{fileName}_converted{extension}");
+
+        var sourceFullPath = SafeFullPath(source.FilePath);
+        var suffix = string.Empty;
+        for (var attempt = 0; ; attempt++)
+        {
+            var candidate = Path.Combine(_jobDefaults.OutputFolder, $"{fileName}_converted{suffix}{extension}");
+            if (!IsOutputPathTaken(candidate, sourceFullPath, jobId))
+                return candidate;
+            suffix = $" ({attempt + 1})";
+        }
+    }
+
+    private bool IsOutputPathTaken(string candidate, string sourceFullPath, Guid? jobId)
+    {
+        var candidateFullPath = SafeFullPath(candidate);
+        if (string.Equals(candidateFullPath, sourceFullPath, StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (File.Exists(candidate))
+            return true;
+        foreach (var job in _jobsById.Values)
+        {
+            if (jobId is Guid id && job.Id == id) continue;
+            if (string.Equals(SafeFullPath(job.OutputFilePath), candidateFullPath, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    private static string SafeFullPath(string path)
+    {
+        try { return Path.GetFullPath(path); }
+        catch (Exception ex) when (ex is ArgumentException or PathTooLongException or NotSupportedException) { return path; }
     }
 }

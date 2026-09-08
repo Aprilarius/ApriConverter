@@ -178,7 +178,12 @@ public static class FFmpegFilterGraphBuilder
         var sb = new System.Text.StringBuilder(normalized.Length + 8);
         foreach (var c in normalized)
         {
-            if (c is ':' or '\'' or ',' or ';' or '[' or ']' or '\\') sb.Append('\\');
+            // '=' must be escaped too: ffmpeg's option parser decides named-vs-positional by
+            // looking for an unescaped '=' in a token, so an unescaped '=' inside a path (e.g.
+            // "C:\Media\cut=final\logo.png") makes movie=/subtitles= parse everything after it
+            // as an unrelated "key=value" option instead of part of the path, and the job fails
+            // with a generic "option not found" error.
+            if (c is ':' or '\'' or ',' or ';' or '[' or ']' or '\\' or '=') sb.Append('\\');
             sb.Append(c);
         }
         return sb.ToString();

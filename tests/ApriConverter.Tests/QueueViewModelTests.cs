@@ -762,4 +762,139 @@ public class QueueViewModelTests
         engine.GateFor(vm.Items[0].JobId).TrySetResult();
         await startTask;
     }
+
+    [Fact]
+    public async Task AddFileAsync_OutputWouldEqualSourcePath_PicksADifferentOutputPath()
+    {
+        // FakeMediaProbe/FakeConversionEngine's naming convention ("<name>_converted<ext>") means
+        // re-adding a file the app itself already produced from the SAME folder the output goes
+        // to (the common default — output folder starts equal to wherever the user's files live)
+        // would otherwise make the computed output path identical to the source path.
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = "C:\\Output" };
+        var vm = new QueueViewModel(new FakeMediaProbe(), new FakeConversionEngine(), outputSettings);
+
+        await vm.AddFileCommand.ExecuteAsync("C:\\Output\\clip_converted.mp4");
+
+        var job = vm.GetJob(vm.Items[0].JobId)!;
+        job.OutputFilePath.Should().NotBe(job.Source.FilePath, "overwriting the source with its own output is silent data loss");
+    }
+
+    [Fact]
+    public async Task AddFileAsync_TwoSourcesWithSameBaseNameDifferentFolders_GetDistinctOutputPaths()
+    {
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = "C:\\Output" };
+        var vm = new QueueViewModel(new FakeMediaProbe(), new FakeConversionEngine(), outputSettings);
+
+        await vm.AddFileCommand.ExecuteAsync("C:\\A\\holiday.mov");
+        await vm.AddFileCommand.ExecuteAsync("C:\\B\\holiday.mp4");
+
+        var firstOutput = vm.GetJob(vm.Items[0].JobId)!.OutputFilePath;
+        var secondOutput = vm.GetJob(vm.Items[1].JobId)!.OutputFilePath;
+        firstOutput.Should().NotBe(secondOutput, "the second job must not silently overwrite the first job's completed output");
+    }
+
+    [Fact]
+    public async Task AddFileAsync_OutputPathAlreadyExistsOnDisk_PicksADifferentOutputPath()
+    {
+        var outputFolder = Path.Combine(Path.GetTempPath(), $"apriconverter-collision-test-{Guid.NewGuid()}");
+        Directory.CreateDirectory(outputFolder);
+        var existingOutputPath = Path.Combine(outputFolder, "video_converted.mp4");
+        File.WriteAllBytes(existingOutputPath, new byte[] { 1 });
+        try
+        {
+            var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = outputFolder };
+            var vm = new QueueViewModel(new FakeMediaProbe(), new FakeConversionEngine(), outputSettings);
+
+            await vm.AddFileCommand.ExecuteAsync("C:\\video.mp4");
+
+            var job = vm.GetJob(vm.Items[0].JobId)!;
+            job.OutputFilePath.Should().NotBe(existingOutputPath);
+            job.OutputFilePath.Should().Be(Path.Combine(outputFolder, "video_converted (1).mp4"));
+        }
+        finally
+        {
+            Directory.Delete(outputFolder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task RunJobAsync_ResyncDoesNotTreatAJobAsCollidingWithItself()
+    {
+        // The resync in RunJobAsync recomputes the output path for the SAME job on every run —
+        // without excluding the job's own previous path from the collision check, it would keep
+        // appending a new " (N)" suffix on every resync instead of keeping a stable path.
+        var vm = MakeViewModel();
+        await vm.AddFileCommand.ExecuteAsync("C:\\video.mp4");
+        var jobId = vm.Items[0].JobId;
+        var pathAfterAdd = vm.GetJob(jobId)!.OutputFilePath;
+
+        await vm.StartQueueCommand.ExecuteAsync(null);
+        await WaitForTerminalStatusAsync(vm.Items[0]);
+
+        vm.GetJob(jobId)!.OutputFilePath.Should().Be(pathAfterAdd);
+    }
+
+    [Fact]
+    public async Task RunJobAsync_Cancelled_DeletesThePartialOutputFile()
+    {
+        var outputFolder = Path.Combine(Path.GetTempPath(), $"apriconverter-cancel-partial-test-{Guid.NewGuid()}");
+        Directory.CreateDirectory(outputFolder);
+        try
+        {
+            var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = outputFolder };
+            var engine = new ControllableFakeConversionEngine();
+            var vm = new QueueViewModel(new FakeMediaProbe(), engine, outputSettings);
+            await vm.AddFileCommand.ExecuteAsync("C:\\video.mp4");
+            var jobId = vm.Items[0].JobId;
+
+            var startTask = vm.StartQueueCommand.ExecuteAsync(null);
+            await Task.Delay(20); // let RunJobAsync's synchronous prologue (incl. the resync) run
+            var outputPath = vm.GetJob(jobId)!.OutputFilePath; // the path AFTER resync, matching what a real run would actually write to
+            File.WriteAllBytes(outputPath, new byte[] { 1, 2, 3 }); // simulates ffmpeg's partial write
+
+            vm.CancelJobCommand.Execute(jobId);
+            engine.GateFor(jobId).TrySetCanceled();
+            await startTask;
+            // CancelJob sets Status=Cancelled SYNCHRONOUSLY (before cts.Cancel() even runs), so
+            // WaitForTerminalStatusAsync's "status is no longer Running/Queued" check would pass
+            // immediately — before RunJobAsync's async catch block actually gets to delete the
+            // file. Give that async cleanup a moment to actually run.
+            await Task.Delay(50);
+
+            File.Exists(outputPath).Should().BeFalse();
+        }
+        finally
+        {
+            Directory.Delete(outputFolder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ResumeAllAsync_MovesEveryPausedJobOutOfPausedStatusAndClearsIsQueuePaused()
+    {
+        // Before this fix, "Pause all" was a one-way door: nothing in the UI ever bound
+        // ResumeJobCommand, so every paused job sat stuck forever. This proves the queue-level
+        // ResumeAllAsync actually gets every paused job moving again (the fake conversion
+        // engine's gate is keyed by job Guid and stays canceled once tripped, so a full second
+        // successful run isn't observable through it here — the property under test is that
+        // nothing is left in Paused status and the queue-paused flag clears, not which exact
+        // status the resumed run lands in).
+        var engine = new ControllableFakeConversionEngine();
+        var vm = MakeViewModel(engine);
+        await vm.AddFileCommand.ExecuteAsync("C:\\video.mp4");
+        var jobId = vm.Items[0].JobId;
+        var startTask = vm.StartQueueCommand.ExecuteAsync(null);
+        await Task.Delay(20);
+        vm.PauseAllCommand.Execute(null);
+        engine.GateFor(jobId).TrySetCanceled();
+        await startTask;
+        await Task.Delay(20);
+        vm.Items[0].Status.Should().Be(JobStatus.Paused);
+        vm.IsQueuePaused.Should().BeTrue();
+
+        await vm.ResumeAllCommand.ExecuteAsync(null);
+
+        vm.IsQueuePaused.Should().BeFalse();
+        vm.Items[0].Status.Should().NotBe(JobStatus.Paused);
+    }
 }

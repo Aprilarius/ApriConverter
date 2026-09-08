@@ -42,6 +42,21 @@ public class FFprobeServiceTests
         mediaFile.IsCorrupted.Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData("Infinity")]
+    [InlineData("NaN")]
+    [InlineData("-1.0")]
+    [InlineData("99999999999999999999999999")]
+    public void ParseProbeJson_NonFiniteOrOutOfRangeDuration_ReturnsCorruptedMediaFileInsteadOfThrowing(string duration)
+    {
+        var json = $$"""{ "streams": [ { "codec_type": "video", "codec_name": "h264", "width": 1920, "height": 1080 } ], "format": { "duration": "{{duration}}" } }""";
+
+        var act = () => FFprobeService.ParseProbeJson("C:\\weird.mp4", json);
+
+        act.Should().NotThrow();
+        act().IsCorrupted.Should().BeTrue();
+    }
+
     [Fact]
     public void ParseProbeJson_MultipleAudioStreams_CountsAllOfThemInAudioTrackCount()
     {

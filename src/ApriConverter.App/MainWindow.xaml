@@ -310,7 +310,11 @@
 
                             <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
                                 <Button Content="Pause all" Style="{StaticResource BtnSecondaryStyle}" Foreground="{DynamicResource Neutral100Brush}" BorderBrush="{DynamicResource Neutral600Brush}" Margin="0,0,10,0"
-                                        Command="{Binding Queue.PauseAllCommand}"/>
+                                        Command="{Binding Queue.PauseAllCommand}"
+                                        Visibility="{Binding Queue.IsQueuePaused, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                                <Button Content="Resume all" Style="{StaticResource BtnSecondaryStyle}" Foreground="{DynamicResource Neutral100Brush}" BorderBrush="{DynamicResource Neutral600Brush}" Margin="0,0,10,0"
+                                        Command="{Binding Queue.ResumeAllCommand}"
+                                        Visibility="{Binding Queue.IsQueuePaused, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                 <Button Content="Finish &amp; view history" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding Navigation.NavigateToCommand}" CommandParameter="History"/>
                             </StackPanel>
                         </Grid>
@@ -475,7 +479,11 @@
                             </ScrollViewer>
                             <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
                                 <Button Content="Приостановить всё" Style="{StaticResource BtnSecondaryStyle}" Foreground="{DynamicResource Neutral100Brush}" BorderBrush="{DynamicResource Neutral600Brush}" Margin="0,0,10,0"
-                                        Command="{Binding CompressQueue.PauseAllCommand}"/>
+                                        Command="{Binding CompressQueue.PauseAllCommand}"
+                                        Visibility="{Binding CompressQueue.IsQueuePaused, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                                <Button Content="Возобновить всё" Style="{StaticResource BtnSecondaryStyle}" Foreground="{DynamicResource Neutral100Brush}" BorderBrush="{DynamicResource Neutral600Brush}" Margin="0,0,10,0"
+                                        Command="{Binding CompressQueue.ResumeAllCommand}"
+                                        Visibility="{Binding CompressQueue.IsQueuePaused, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                 <Button Content="Завершить и открыть историю" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding Navigation.NavigateToCommand}" CommandParameter="History"/>
                             </StackPanel>
                         </Grid>
