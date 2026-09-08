@@ -35,10 +35,41 @@ file sealed class FakeConversionEngine : IConversionEngine
         progress.Report(new ConversionProgress(50, TimeSpan.FromSeconds(10), 30, 1.0, TimeSpan.FromSeconds(10)));
         await Task.Delay(1, cancellationToken);
         if (ThrowOtherException is not null)
-            throw ThrowOtherException;
+        {
+            // Throw-once: cleared before throwing so an auto-advanced next job (started by
+            // QueueViewModel's own finally block, racing ahead of any test-code cleanup) doesn't
+            // inherit the same one-shot failure meant only for this job.
+            var exception = ThrowOtherException;
+            ThrowOtherException = null;
+            throw exception;
+        }
         if (ThrowConversionError)
             throw new FFmpegConversionException("Invalid data found when processing input");
         progress.Report(new ConversionProgress(100, TimeSpan.FromSeconds(20), 30, 1.0, TimeSpan.Zero));
+    }
+}
+
+file sealed class ControllableFakeConversionEngine : IConversionEngine
+{
+    private readonly Dictionary<Guid, TaskCompletionSource> _gates = new();
+    public List<ConversionJob> StartedJobs { get; } = new();
+
+    public TaskCompletionSource GateFor(Guid jobId)
+    {
+        if (!_gates.TryGetValue(jobId, out var tcs))
+        {
+            tcs = new TaskCompletionSource();
+            _gates[jobId] = tcs;
+        }
+        return tcs;
+    }
+
+    public async Task RunAsync(ConversionJob job, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
+    {
+        StartedJobs.Add(job);
+        var gate = GateFor(job.Id);
+        using var registration = cancellationToken.Register(() => gate.TrySetCanceled(cancellationToken));
+        await gate.Task;
     }
 }
 
@@ -57,6 +88,16 @@ public class QueueViewModelTests
         return (vm, outputSettings);
     }
 
+    /// <summary>StartQueueCommand now fires jobs off without waiting for them to finish (that's
+    /// the whole point of parallel scheduling), so tests against the non-controllable
+    /// FakeConversionEngine — which resolves on its own after a short internal delay — must poll
+    /// briefly for the terminal status instead of assuming ExecuteAsync itself blocks until done.</summary>
+    private static async Task WaitForTerminalStatusAsync(JobItemViewModel item)
+    {
+        for (var i = 0; i < 100 && item.Status is JobStatus.Running or JobStatus.Queued; i++)
+            await Task.Delay(10);
+    }
+
     [Fact]
     public async Task AddFileAsync_ProbesFileAndAddsQueuedItem()
     {
@@ -70,25 +111,27 @@ public class QueueViewModelTests
     }
 
     [Fact]
-    public async Task StartNextAsync_SuccessfulConversion_EndsInCompletedWithFullProgress()
+    public async Task StartQueueAsync_SuccessfulConversion_EndsInCompletedWithFullProgress()
     {
         var vm = MakeViewModel();
         await vm.AddFileCommand.ExecuteAsync("C:\\video.mp4");
 
-        await vm.StartNextCommand.ExecuteAsync(null);
+        await vm.StartQueueCommand.ExecuteAsync(null);
+        await WaitForTerminalStatusAsync(vm.Items[0]);
 
         vm.Items[0].Status.Should().Be(JobStatus.Completed);
         vm.Items[0].ProgressPercent.Should().Be(100);
     }
 
     [Fact]
-    public async Task StartNextAsync_FailedConversion_SetsFailedStatusWithTranslatedMessage()
+    public async Task StartQueueAsync_FailedConversion_SetsFailedStatusWithTranslatedMessage()
     {
         var engine = new FakeConversionEngine { ThrowConversionError = true };
         var vm = MakeViewModel(engine);
         await vm.AddFileCommand.ExecuteAsync("C:\\video.mp4");
 
-        await vm.StartNextCommand.ExecuteAsync(null);
+        await vm.StartQueueCommand.ExecuteAsync(null);
+        await WaitForTerminalStatusAsync(vm.Items[0]);
 
         vm.Items[0].Status.Should().Be(JobStatus.Failed);
         vm.Items[0].ErrorMessage.Should().Be("Файл повреждён или формат не поддерживается.");
@@ -112,9 +155,9 @@ public class QueueViewModelTests
         var vm = MakeViewModel();
         await vm.AddFileCommand.ExecuteAsync("C:\\video.mp4");
         var jobId = vm.Items[0].JobId;
-        // Simulate StartNextAsync having transitioned the job to Running without
+        // Simulate StartQueueAsync having transitioned the job to Running without
         // waiting for the fake engine's completion, by pausing mid-flight instead:
-        var startTask = vm.StartNextCommand.ExecuteAsync(null);
+        var startTask = vm.StartQueueCommand.ExecuteAsync(null);
         vm.PauseJobCommand.Execute(jobId);
         await startTask;
 
@@ -149,28 +192,30 @@ public class QueueViewModelTests
     }
 
     [Fact]
-    public async Task StartNextAsync_EngineThrowsUnhandledException_MarksJobFailedAndDoesNotDeadlockQueue()
+    public async Task StartQueueAsync_EngineThrowsUnhandledException_MarksJobFailedAndDoesNotDeadlockQueue()
     {
         var engine = new FakeConversionEngine { ThrowOtherException = new InvalidOperationException("boom") };
         var (vm, _) = MakeViewModelWithSettings(engine);
         await vm.AddFileCommand.ExecuteAsync("C:\\video1.mp4");
         await vm.AddFileCommand.ExecuteAsync("C:\\video2.mp4");
 
-        await vm.StartNextCommand.ExecuteAsync(null);
+        await vm.StartQueueCommand.ExecuteAsync(null);
+        await WaitForTerminalStatusAsync(vm.Items[0]);
 
         vm.Items[0].Status.Should().Be(JobStatus.Failed);
         vm.Items[0].ErrorMessage.Should().NotBeNullOrEmpty();
 
-        // The queue must not be stuck thinking a job is still Running — a second
-        // job should be able to start right after.
-        engine.ThrowOtherException = null;
-        await vm.StartNextCommand.ExecuteAsync(null);
-
+        // The queue must not be stuck thinking a job is still Running — auto-advance (the
+        // finally block's own recursive StartQueueAsync call) should already have started the
+        // second job on its own, with no further action from the test. FakeConversionEngine's
+        // ThrowOtherException is throw-once (cleared at the moment it's thrown), so this second
+        // job does not inherit the first job's one-shot failure and succeeds.
+        await WaitForTerminalStatusAsync(vm.Items[1]);
         vm.Items[1].Status.Should().Be(JobStatus.Completed);
     }
 
     [Fact]
-    public async Task StartNextAsync_UsesLiveOutputSettingsAtStartTime_NotAddTimeSnapshot()
+    public async Task StartQueueAsync_UsesLiveOutputSettingsAtStartTime_NotAddTimeSnapshot()
     {
         var engine = new FakeConversionEngine();
         var (vm, outputSettings) = MakeViewModelWithSettings(engine);
@@ -179,9 +224,140 @@ public class QueueViewModelTests
         // Change settings after the job was queued but before Start is pressed.
         outputSettings.VideoBitrateKbps = 9999;
 
-        await vm.StartNextCommand.ExecuteAsync(null);
+        await vm.StartQueueCommand.ExecuteAsync(null);
 
         engine.RanJobs.Should().ContainSingle();
         engine.RanJobs[0].Encoding.VideoBitrateKbps.Should().Be(9999);
+    }
+
+    [Fact]
+    public async Task StartQueueAsync_ConcurrencyTwo_StartsTwoJobsSimultaneously()
+    {
+        var engine = new ControllableFakeConversionEngine();
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All) { OutputFolder = "C:\\Output" };
+        var vm = new QueueViewModel(new FakeMediaProbe(), engine, outputSettings);
+        vm.Configure(maxConcurrency: 2, maxSimultaneousGpuJobs: 1);
+        await vm.AddFileCommand.ExecuteAsync("C:\\a.mp4");
+        await vm.AddFileCommand.ExecuteAsync("C:\\b.mp4");
+        await vm.AddFileCommand.ExecuteAsync("C:\\c.mp4");
+
+        var startTask = vm.StartQueueCommand.ExecuteAsync(null);
+        await Task.Delay(20); // let the synchronous prefix of both jobs run
+
+        engine.StartedJobs.Should().HaveCount(2);
+        vm.Items.Count(i => i.Status == JobStatus.Running).Should().Be(2);
+        vm.Items.Count(i => i.Status == JobStatus.Queued).Should().Be(1);
+
+        // Clean up: release both started jobs so the test doesn't hang.
+        foreach (var job in engine.StartedJobs.ToList())
+            engine.GateFor(job.Id).TrySetResult();
+        await startTask;
+    }
+
+    [Fact]
+    public async Task StartQueueAsync_JobFinishes_AutomaticallyStartsNextQueuedJob()
+    {
+        var engine = new ControllableFakeConversionEngine();
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All) { OutputFolder = "C:\\Output" };
+        var vm = new QueueViewModel(new FakeMediaProbe(), engine, outputSettings);
+        vm.Configure(maxConcurrency: 1, maxSimultaneousGpuJobs: 1);
+        await vm.AddFileCommand.ExecuteAsync("C:\\a.mp4");
+        await vm.AddFileCommand.ExecuteAsync("C:\\b.mp4");
+
+        var startTask = vm.StartQueueCommand.ExecuteAsync(null);
+        await Task.Delay(20);
+        engine.StartedJobs.Should().HaveCount(1);
+
+        engine.GateFor(engine.StartedJobs[0].Id).TrySetResult();
+        await Task.Delay(20); // let the finally-block's auto-advance run
+
+        engine.StartedJobs.Should().HaveCount(2);
+        vm.Items[0].Status.Should().Be(JobStatus.Completed);
+        vm.Items[1].Status.Should().Be(JobStatus.Running);
+
+        engine.GateFor(engine.StartedJobs[1].Id).TrySetResult();
+        await startTask;
+    }
+
+    [Fact]
+    public async Task StartQueueAsync_GpuJobLimitReached_SkipsToNextCpuJob()
+    {
+        var engine = new ControllableFakeConversionEngine();
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All)
+        {
+            OutputFolder = "C:\\Output",
+            HardwareAccel = HardwareEncoderKind.NvencH264
+        };
+        var vm = new QueueViewModel(new FakeMediaProbe(), engine, outputSettings);
+        vm.Configure(maxConcurrency: 2, maxSimultaneousGpuJobs: 1);
+        await vm.AddFileCommand.ExecuteAsync("C:\\gpu-a.mp4"); // added while HardwareAccel is set -> GPU job
+        outputSettings.HardwareAccel = null;
+        await vm.AddFileCommand.ExecuteAsync("C:\\cpu-b.mp4"); // added after clearing -> CPU job
+        outputSettings.HardwareAccel = HardwareEncoderKind.NvencH264;
+        await vm.AddFileCommand.ExecuteAsync("C:\\gpu-c.mp4"); // GPU job again
+
+        var startTask = vm.StartQueueCommand.ExecuteAsync(null);
+        await Task.Delay(20);
+
+        // With maxConcurrency=2 but maxSimultaneousGpuJobs=1: exactly one GPU job (gpu-a)
+        // and the one CPU job (cpu-b) should be running — gpu-c must wait, even though a
+        // concurrency slot is technically free, because the GPU slot isn't.
+        vm.Items[0].Status.Should().Be(JobStatus.Running); // gpu-a
+        vm.Items[1].Status.Should().Be(JobStatus.Running); // cpu-b
+        vm.Items[2].Status.Should().Be(JobStatus.Queued);  // gpu-c, waiting for a GPU slot
+
+        foreach (var job in engine.StartedJobs.ToList())
+            engine.GateFor(job.Id).TrySetResult();
+        await startTask;
+    }
+
+    [Fact]
+    public async Task RunJobAsync_LivePanelHardwareAccelChangedAfterAdd_DoesNotOverrideJobsOriginalChoice()
+    {
+        // Regression test for the re-materialization/GPU-limit conflict found during this
+        // plan's self-review: a job added as "CPU" must still run as "CPU" even if the live
+        // settings panel now says "GPU" by the time it actually starts — otherwise the GPU
+        // concurrency limit could be silently exceeded. Bitrate, meanwhile, SHOULD still pick
+        // up live changes (that's the Phase 1 behavior this must not regress).
+        var engine = new ControllableFakeConversionEngine();
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All) { OutputFolder = "C:\\Output" };
+        var vm = new QueueViewModel(new FakeMediaProbe(), engine, outputSettings);
+        vm.Configure(maxConcurrency: 1, maxSimultaneousGpuJobs: 1);
+        await vm.AddFileCommand.ExecuteAsync("C:\\a.mp4"); // added with HardwareAccel = null (default)
+
+        outputSettings.HardwareAccel = HardwareEncoderKind.NvencH264; // changed AFTER add, before start
+        outputSettings.VideoBitrateKbps = 9999; // also changed after add — this one SHOULD apply
+
+        var startTask = vm.StartQueueCommand.ExecuteAsync(null);
+        await Task.Delay(20);
+
+        engine.StartedJobs.Should().ContainSingle();
+        engine.StartedJobs[0].Encoding.HardwareAccel.Should().BeNull("the job was scheduled as CPU and must not silently become a GPU job at run time");
+        engine.StartedJobs[0].Encoding.VideoBitrateKbps.Should().Be(9999, "non-scheduling fields still pick up live settings changes, per the Phase 1 fix");
+
+        engine.GateFor(engine.StartedJobs[0].Id).TrySetResult();
+        await startTask;
+    }
+
+    [Fact]
+    public async Task CancelJob_OneOfSeveralRunningJobs_CancelsOnlyThatJob()
+    {
+        var engine = new ControllableFakeConversionEngine();
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All) { OutputFolder = "C:\\Output" };
+        var vm = new QueueViewModel(new FakeMediaProbe(), engine, outputSettings);
+        vm.Configure(maxConcurrency: 2, maxSimultaneousGpuJobs: 1);
+        await vm.AddFileCommand.ExecuteAsync("C:\\a.mp4");
+        await vm.AddFileCommand.ExecuteAsync("C:\\b.mp4");
+        var startTask = vm.StartQueueCommand.ExecuteAsync(null);
+        await Task.Delay(20);
+
+        vm.CancelJobCommand.Execute(vm.Items[0].JobId);
+        await Task.Delay(20);
+
+        vm.Items[0].Status.Should().Be(JobStatus.Cancelled);
+        vm.Items[1].Status.Should().Be(JobStatus.Running); // untouched
+
+        engine.GateFor(vm.Items[1].JobId).TrySetResult();
+        await startTask;
     }
 }

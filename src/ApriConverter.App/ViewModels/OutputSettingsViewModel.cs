@@ -24,6 +24,7 @@ public partial class OutputSettingsViewModel : ObservableObject
     [ObservableProperty] private string _outputFolder = string.Empty;
     [ObservableProperty] private TimeSpan _sourceDuration;
     [ObservableProperty] private long _estimatedSizeBytes;
+    [ObservableProperty] private HardwareEncoderKind? _hardwareAccel;
 
     public IReadOnlyList<Preset> Presets { get; }
 
@@ -77,6 +78,7 @@ public partial class OutputSettingsViewModel : ObservableObject
         Height = Height,
         VideoBitrateKbps = VideoBitrateKbps,
         AudioBitrateKbps = AudioBitrateKbps,
-        Fps = Fps
+        Fps = Fps,
+        HardwareAccel = HardwareAccel
     };
 }
