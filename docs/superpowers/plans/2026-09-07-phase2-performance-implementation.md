@@ -2513,11 +2513,11 @@ Register it in `src/ApriConverter.App/Themes/Controls.xaml` alongside the other 
 
 - [ ] **Step 5: Fix every test that constructs `MainViewModel` directly**
 
-Adding the `Benchmark` constructor parameter in Step 3 breaks every test that constructs `MainViewModel` with the old 7-argument shape. Two files do this:
+Adding the `IHardwareBenchmarkService benchmarkService` constructor parameter in Step 3 breaks every test that constructs `MainViewModel` with the old 7-argument shape. Two files do this:
 - `tests/ApriConverter.Tests/MainViewModelTests.cs` — its `MakeViewModel` helper.
 - `tests/ApriConverter.Tests/SettingsViewModelTests.cs` — its `Make()` helper (Task 12).
 
-In both files, add a minimal file-scoped fake so a `BenchmarkViewModel` can be constructed without touching real FFmpeg:
+In both files, add a minimal file-scoped fake so the constructor argument can be supplied without touching real FFmpeg:
 ```csharp
 file sealed class ThrowingHardwareBenchmarkService : IHardwareBenchmarkService
 {
@@ -2527,11 +2527,11 @@ file sealed class ThrowingHardwareBenchmarkService : IHardwareBenchmarkService
 ```
 (Add `using ApriConverter.Core.Abstractions;` and `using ApriConverter.Core.Models;` to each file if not already present — both are likely already imported since these files already reference other Core abstractions/models.)
 
-Then, in each file's helper method that builds a `MainViewModel`, construct a `BenchmarkViewModel` and pass it as the new argument in the correct constructor position (after `history`, before `settingsStore`/`store` — match Step 3's parameter order exactly):
+Then, in each file's helper method that builds a `MainViewModel`, pass `new ThrowingHardwareBenchmarkService()` directly as the new `benchmarkService` argument, in the position Step 3 specifies (after `history`, before `settingsStore`/`store`):
 ```csharp
-var benchmark = new BenchmarkViewModel(new ThrowingHardwareBenchmarkService(), /* settingsViewModel placeholder — see note below */ null!);
+new MainViewModel(navigation, queue, outputSettings, hardwareInfo, history, new ThrowingHardwareBenchmarkService(), store, themeService)
 ```
-Note: `BenchmarkViewModel`'s constructor also takes a `SettingsViewModel`, which doesn't exist until *after* `MainViewModel` is constructed (Task 12's design has `MainViewModel` build its own `SettingsViewModel` internally). Since these tests never call `Benchmark.ApplyRecommendationCommand` (the only place `BenchmarkViewModel` touches its `SettingsViewModel` reference), passing `null!` for that argument in test setup is safe and deliberate — document this with a one-line comment at the `null!` call site: `// SettingsViewModel isn't needed unless ApplyRecommendationCommand runs, which these tests don't exercise.`
+No `BenchmarkViewModel` construction is needed in test code at all — `MainViewModel`'s own constructor builds `Benchmark` internally (Step 3), using its own `Settings` right after building it. `IHardwareBenchmarkService` has no dependency on `SettingsViewModel`, so there is no `null!`/placeholder problem here — match each file's actual existing parameter order and names for `navigation`/`queue`/`outputSettings`/`hardwareInfo`/`history`/`store`/`themeService` (they may differ slightly by file; keep whatever those files already use, just insert the new argument in the right position).
 
 - [ ] **Step 6: Build to verify the XAML parses and the full suite compiles and passes**
 
