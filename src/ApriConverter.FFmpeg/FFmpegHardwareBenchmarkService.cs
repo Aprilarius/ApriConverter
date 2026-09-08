@@ -1,0 +1,75 @@
+using System.Diagnostics;
+using ApriConverter.Core;
+using ApriConverter.Core.Abstractions;
+using ApriConverter.Core.Exceptions;
+using ApriConverter.Core.Models;
+
+namespace ApriConverter.FFmpeg;
+
+public sealed class FFmpegHardwareBenchmarkService : IHardwareBenchmarkService
+{
+    private const double ClipDurationSeconds = 3.0;
+
+    private readonly IFFmpegLocator _locator;
+    private readonly IHardwareEncoderProbe _encoderProbe;
+    private readonly IHardwareInfoProvider _hardwareInfoProvider;
+
+    public FFmpegHardwareBenchmarkService(IFFmpegLocator locator, IHardwareEncoderProbe encoderProbe, IHardwareInfoProvider hardwareInfoProvider)
+    {
+        _locator = locator;
+        _encoderProbe = encoderProbe;
+        _hardwareInfoProvider = hardwareInfoProvider;
+    }
+
+    public async Task<BenchmarkReport> RunAsync(IProgress<string> statusProgress, CancellationToken cancellationToken = default)
+    {
+        var paths = _locator.Locate() ?? throw new FFmpegNotFoundException();
+        var results = new List<BenchmarkResult>();
+
+        statusProgress.Report("Тестируем CPU (libx264)…");
+        var softwareSpeed = await MeasureEncoderSpeedAsync(paths.FFmpegExePath, "libx264", cancellationToken);
+        if (softwareSpeed is double swSpeed)
+            results.Add(new BenchmarkResult("CPU (libx264)", swSpeed));
+
+        var availableHardware = await _encoderProbe.DetectAvailableEncodersAsync(cancellationToken);
+        foreach (var kind in availableHardware)
+        {
+            statusProgress.Report($"Тестируем {kind}…");
+            var speed = await MeasureEncoderSpeedAsync(paths.FFmpegExePath, HardwareEncoderNames.For(kind), cancellationToken);
+            if (speed is double hwSpeed)
+                results.Add(new BenchmarkResult(kind.ToString(), hwSpeed));
+        }
+
+        var hardwareInfo = _hardwareInfoProvider.GetHardwareInfo();
+        var recommended = BenchmarkRecommendation.RecommendedConcurrency(hardwareInfo.LogicalProcessorCount, availableHardware.Count > 0);
+
+        return new BenchmarkReport(results, recommended);
+    }
+
+    private static async Task<double?> MeasureEncoderSpeedAsync(string ffmpegExePath, string encoderName, CancellationToken cancellationToken)
+    {
+        var psi = new ProcessStartInfo(ffmpegExePath)
+        {
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        foreach (var arg in new[] { "-f", "lavfi", "-i", $"testsrc=duration={ClipDurationSeconds}:size=1280x720:rate=30", "-c:v", encoderName, "-f", "null", "-" })
+            psi.ArgumentList.Add(arg);
+
+        var stopwatch = Stopwatch.StartNew();
+        using var process = Process.Start(psi);
+        if (process is null) return null;
+
+        var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
+        var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+        await Task.WhenAll(stdoutTask, stderrTask);
+        await process.WaitForExitAsync(cancellationToken);
+        stopwatch.Stop();
+
+        if (process.ExitCode != 0) return null;
+        var elapsedSeconds = stopwatch.Elapsed.TotalSeconds;
+        return elapsedSeconds > 0 ? ClipDurationSeconds / elapsedSeconds : null;
+    }
+}
