@@ -36,6 +36,7 @@ public partial class App : Application
                 services.AddSingleton<IMediaProbe, FFprobeService>();
                 services.AddSingleton<IConversionEngine, FFmpegProcessRunner>();
                 services.AddSingleton<IHardwareInfoProvider, WmiHardwareInfoProvider>();
+                services.AddSingleton<HardwareCapabilities>();
                 services.AddSingleton<IThemeService, ThemeService>();
                 services.AddSingleton(BuiltInPresets.All);
                 services.AddSingleton<NavigationViewModel>();

@@ -23,7 +23,7 @@ public class MainViewModelTests : IDisposable
         settingsStore = new JsonSettingsStore(_settingsFile);
         themeService = new FakeThemeService();
         var navigation = new NavigationViewModel();
-        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All);
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), settingsStore);
         var queue = new QueueViewModel(new FakeMediaProbeForMainViewModelTests(), new FakeConversionEngineForMainViewModelTests(), outputSettings);
         var hardwareInfo = new HardwareInfoViewModel(new FakeHardwareInfoProviderForMainViewModelTests());
         var history = new HistoryViewModel();

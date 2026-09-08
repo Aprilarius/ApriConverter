@@ -1,4 +1,5 @@
 using ApriConverter.Core;
+using ApriConverter.Core.Abstractions;
 using ApriConverter.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -8,6 +9,10 @@ namespace ApriConverter.App.ViewModels;
 
 public partial class OutputSettingsViewModel : ObservableObject
 {
+    private readonly HardwareCapabilities _hardwareCapabilities;
+    private readonly ISettingsStore _settingsStore;
+    private bool _isRecalculating;
+
     /// <summary>Backs the "Output settings" modal (the format-picker dialog from the design
     /// handoff) — opened from the Convert/Queue screen, closed by Cancel or Apply.</summary>
     [ObservableProperty] private bool _isDialogOpen;
@@ -24,13 +29,23 @@ public partial class OutputSettingsViewModel : ObservableObject
     [ObservableProperty] private string _outputFolder = string.Empty;
     [ObservableProperty] private TimeSpan _sourceDuration;
     [ObservableProperty] private long _estimatedSizeBytes;
+
+    /// <summary>When true, VideoBitrateKbps is computed from TargetSizeMb instead of being
+    /// set directly by the user (the bitrate slider is hidden in the dialog in this mode).</summary>
+    [ObservableProperty] private bool _targetSizeMode;
+    [ObservableProperty] private int _targetSizeMb = 25;
+
     [ObservableProperty] private HardwareEncoderKind? _hardwareAccel;
+    [ObservableProperty] private int? _maxThreads;
+    [ObservableProperty] private System.Diagnostics.ProcessPriorityClass _processPriority = System.Diagnostics.ProcessPriorityClass.Normal;
 
     public IReadOnlyList<Preset> Presets { get; }
 
-    public OutputSettingsViewModel(IReadOnlyList<Preset> presets)
+    public OutputSettingsViewModel(IReadOnlyList<Preset> presets, HardwareCapabilities hardwareCapabilities, ISettingsStore settingsStore)
     {
         Presets = presets;
+        _hardwareCapabilities = hardwareCapabilities;
+        _settingsStore = settingsStore;
     }
 
     partial void OnSelectedPresetChanged(Preset? value)
@@ -49,10 +64,39 @@ public partial class OutputSettingsViewModel : ObservableObject
     partial void OnVideoBitrateKbpsChanged(int value) => RecalculateEstimate();
     partial void OnAudioBitrateKbpsChanged(int value) => RecalculateEstimate();
     partial void OnSourceDurationChanged(TimeSpan value) => RecalculateEstimate();
+    partial void OnTargetSizeModeChanged(bool value) => RecalculateEstimate();
+    partial void OnTargetSizeMbChanged(int value) => RecalculateEstimate();
+    partial void OnVideoCodecChanged(VideoCodec value) => RefreshHardwareAccel();
 
     private void RecalculateEstimate()
     {
-        EstimatedSizeBytes = SizeEstimator.EstimateBytes(SourceDuration, VideoBitrateKbps, AudioBitrateKbps);
+        if (_isRecalculating) return;
+        _isRecalculating = true;
+        try
+        {
+            if (TargetSizeMode)
+            {
+                VideoBitrateKbps = SizeEstimator.CalculateBitrateForTargetSize(SourceDuration, (long)TargetSizeMb * 1024 * 1024, AudioBitrateKbps);
+                EstimatedSizeBytes = (long)TargetSizeMb * 1024 * 1024;
+            }
+            else
+            {
+                EstimatedSizeBytes = SizeEstimator.EstimateBytes(SourceDuration, VideoBitrateKbps, AudioBitrateKbps);
+            }
+        }
+        finally
+        {
+            _isRecalculating = false;
+        }
+    }
+
+    /// <summary>Re-derives HardwareAccel from current settings + detected capabilities. Call
+    /// after hardware detection completes at startup, and after Settings are saved (the GPU
+    /// toggle or preferred vendor may have changed).</summary>
+    public void RefreshHardwareAccel()
+    {
+        var settings = _settingsStore.Load();
+        HardwareAccel = HardwareAccelSelector.Select(VideoCodec, settings.GpuAcceleration, settings.PreferredHardwareAccel, _hardwareCapabilities.AvailableEncoders);
     }
 
     [RelayCommand]
@@ -79,6 +123,8 @@ public partial class OutputSettingsViewModel : ObservableObject
         VideoBitrateKbps = VideoBitrateKbps,
         AudioBitrateKbps = AudioBitrateKbps,
         Fps = Fps,
-        HardwareAccel = HardwareAccel
+        HardwareAccel = HardwareAccel,
+        MaxThreads = MaxThreads,
+        ProcessPriority = ProcessPriority
     };
 }

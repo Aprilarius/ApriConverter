@@ -8,6 +8,13 @@ using Xunit;
 
 namespace ApriConverter.Tests;
 
+file sealed class FakeSettingsStoreForQueueViewModelTests : ISettingsStore
+{
+    public AppSettings CurrentSettings { get; set; } = new();
+    public AppSettings Load() => CurrentSettings;
+    public void Save(AppSettings settings) => CurrentSettings = settings;
+}
+
 file sealed class FakeMediaProbe : IMediaProbe
 {
     public Task<MediaFile> ProbeAsync(string filePath, CancellationToken cancellationToken = default) =>
@@ -77,13 +84,13 @@ public class QueueViewModelTests
 {
     private static QueueViewModel MakeViewModel(IConversionEngine? engine = null)
     {
-        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All) { OutputFolder = "C:\\Output" };
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = "C:\\Output" };
         return new QueueViewModel(new FakeMediaProbe(), engine ?? new FakeConversionEngine(), outputSettings);
     }
 
     private static (QueueViewModel Vm, OutputSettingsViewModel OutputSettings) MakeViewModelWithSettings(IConversionEngine? engine = null)
     {
-        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All) { OutputFolder = "C:\\Output" };
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = "C:\\Output" };
         var vm = new QueueViewModel(new FakeMediaProbe(), engine ?? new FakeConversionEngine(), outputSettings);
         return (vm, outputSettings);
     }
@@ -234,7 +241,7 @@ public class QueueViewModelTests
     public async Task StartQueueAsync_ConcurrencyTwo_StartsTwoJobsSimultaneously()
     {
         var engine = new ControllableFakeConversionEngine();
-        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All) { OutputFolder = "C:\\Output" };
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = "C:\\Output" };
         var vm = new QueueViewModel(new FakeMediaProbe(), engine, outputSettings);
         vm.Configure(maxConcurrency: 2, maxSimultaneousGpuJobs: 1);
         await vm.AddFileCommand.ExecuteAsync("C:\\a.mp4");
@@ -258,7 +265,7 @@ public class QueueViewModelTests
     public async Task StartQueueAsync_JobFinishes_AutomaticallyStartsNextQueuedJob()
     {
         var engine = new ControllableFakeConversionEngine();
-        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All) { OutputFolder = "C:\\Output" };
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = "C:\\Output" };
         var vm = new QueueViewModel(new FakeMediaProbe(), engine, outputSettings);
         vm.Configure(maxConcurrency: 1, maxSimultaneousGpuJobs: 1);
         await vm.AddFileCommand.ExecuteAsync("C:\\a.mp4");
@@ -283,7 +290,7 @@ public class QueueViewModelTests
     public async Task StartQueueAsync_GpuJobLimitReached_SkipsToNextCpuJob()
     {
         var engine = new ControllableFakeConversionEngine();
-        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All)
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests())
         {
             OutputFolder = "C:\\Output",
             HardwareAccel = HardwareEncoderKind.NvencH264
@@ -320,7 +327,7 @@ public class QueueViewModelTests
         // concurrency limit could be silently exceeded. Bitrate, meanwhile, SHOULD still pick
         // up live changes (that's the Phase 1 behavior this must not regress).
         var engine = new ControllableFakeConversionEngine();
-        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All) { OutputFolder = "C:\\Output" };
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = "C:\\Output" };
         var vm = new QueueViewModel(new FakeMediaProbe(), engine, outputSettings);
         vm.Configure(maxConcurrency: 1, maxSimultaneousGpuJobs: 1);
         await vm.AddFileCommand.ExecuteAsync("C:\\a.mp4"); // added with HardwareAccel = null (default)
@@ -343,7 +350,7 @@ public class QueueViewModelTests
     public async Task CancelJob_OneOfSeveralRunningJobs_CancelsOnlyThatJob()
     {
         var engine = new ControllableFakeConversionEngine();
-        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All) { OutputFolder = "C:\\Output" };
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = "C:\\Output" };
         var vm = new QueueViewModel(new FakeMediaProbe(), engine, outputSettings);
         vm.Configure(maxConcurrency: 2, maxSimultaneousGpuJobs: 1);
         await vm.AddFileCommand.ExecuteAsync("C:\\a.mp4");
