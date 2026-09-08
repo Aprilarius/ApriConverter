@@ -218,6 +218,37 @@ public class OutputSettingsViewModelTests
         vm.MaxThreads.Should().BeNull();
     }
 
+    [Theory]
+    [InlineData(VideoCodec.H264, true)]
+    [InlineData(VideoCodec.H265, true)]
+    [InlineData(VideoCodec.Vp9, true)]
+    [InlineData(VideoCodec.Av1, true)]
+    [InlineData(VideoCodec.Copy, false)]
+    public void IsBitrateSliderEnabled_ReflectsWhetherVideoCodecIsCopy(VideoCodec codec, bool expected)
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests())
+        {
+            VideoCodec = codec
+        };
+
+        vm.IsBitrateSliderEnabled.Should().Be(expected);
+    }
+
+    [Fact]
+    public void IsBitrateSliderEnabled_RaisesPropertyChanged_WhenVideoCodecChanges()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests())
+        {
+            VideoCodec = VideoCodec.H264
+        };
+        var raised = new List<string?>();
+        vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        vm.VideoCodec = VideoCodec.Copy;
+
+        raised.Should().Contain(nameof(OutputSettingsViewModel.IsBitrateSliderEnabled));
+    }
+
     [Fact]
     public void TargetSizeMode_ZeroSourceDuration_DoesNotThrow()
     {

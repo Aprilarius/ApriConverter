@@ -801,16 +801,25 @@
                             </Border>
 
                             <Grid Margin="0,0,0,16" Visibility="{Binding OutputSettings.TargetSizeMode, Converter={StaticResource InverseBoolToVisibilityConverter}}">
-                                <TextBlock FontFamily="{DynamicResource BodyFontFamily}" FontSize="13" Foreground="{DynamicResource OnSurfaceBrush}">
-                                    <Run Text="Битрейт видео (из пресета): "/>
-                                    <Run Text="{Binding OutputSettings.VideoBitrateKbps, Mode=OneWay}"/>
-                                    <Run Text=" кбит/с"/>
-                                </TextBlock>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource FieldLabelStyle}">
+                                        <Run Text="Битрейт видео: "/>
+                                        <Run Text="{Binding OutputSettings.VideoBitrateKbps, Mode=OneWay}"/>
+                                        <Run Text=" кбит/с"/>
+                                    </TextBlock>
+                                    <Slider Minimum="500" Maximum="25000" TickFrequency="100" IsSnapToTickEnabled="True"
+                                            Value="{Binding OutputSettings.VideoBitrateKbps}"
+                                            IsEnabled="{Binding OutputSettings.IsBitrateSliderEnabled}"/>
+                                    <TextBlock Text="Копирование потока (Copy) — без перекодирования, битрейт не задаётся" Style="{StaticResource BodyMutedStyle}" FontSize="12" Margin="0,4,0,0"
+                                               Visibility="{Binding OutputSettings.IsBitrateSliderEnabled, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                                </StackPanel>
                             </Grid>
                             <Grid Margin="0,0,0,16" Visibility="{Binding OutputSettings.TargetSizeMode, Converter={StaticResource BoolToVisibilityConverter}}">
                                 <StackPanel>
                                     <TextBlock Text="Целевой размер (МБ)" Style="{StaticResource FieldLabelStyle}"/>
                                     <TextBox Text="{Binding OutputSettings.TargetSizeMb, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,4"/>
+                                    <Slider Minimum="1" Maximum="2000" TickFrequency="1" IsSnapToTickEnabled="True"
+                                            Value="{Binding OutputSettings.TargetSizeMb}" Margin="0,0,0,4"/>
                                     <TextBlock Style="{StaticResource BodyMutedStyle}" FontSize="12">
                                         <Run Text="Расчётный битрейт видео: "/>
                                         <Run Text="{Binding OutputSettings.VideoBitrateKbps, Mode=OneWay}"/>
@@ -818,6 +827,13 @@
                                     </TextBlock>
                                 </StackPanel>
                             </Grid>
+
+                            <Border Background="{DynamicResource Accent100Brush}" Padding="12" Margin="0,0,0,16">
+                                <TextBlock FontFamily="{DynamicResource HeadingFontFamily}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource Accent700Brush}">
+                                    <Run Text="Примерный размер файла: "/>
+                                    <Run Text="{Binding OutputSettings.EstimatedSizeBytes, Mode=OneWay, Converter={StaticResource BytesToSizeConverter}}"/>
+                                </TextBlock>
+                            </Border>
 
                             <TextBlock Text="Пресет качества" Style="{StaticResource FieldLabelStyle}"/>
                             <ItemsControl ItemsSource="{Binding OutputSettings.Presets}" Margin="0,0,0,16">

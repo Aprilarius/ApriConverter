@@ -73,7 +73,15 @@ public partial class OutputSettingsViewModel : ObservableObject
     partial void OnSourceDurationChanged(TimeSpan value) => RecalculateEstimate();
     partial void OnTargetSizeModeChanged(bool value) => RecalculateEstimate();
     partial void OnTargetSizeMbChanged(int value) => RecalculateEstimate();
-    partial void OnVideoCodecChanged(VideoCodec value) => RefreshHardwareAccel();
+    partial void OnVideoCodecChanged(VideoCodec value)
+    {
+        RefreshHardwareAccel();
+        OnPropertyChanged(nameof(IsBitrateSliderEnabled));
+    }
+
+    /// <summary>False when VideoCodec is Copy — the stream is passed through unre-encoded, so a
+    /// bitrate has no effect and the slider in the Output settings dialog is disabled.</summary>
+    public bool IsBitrateSliderEnabled => VideoCodec != VideoCodec.Copy;
 
     private void RecalculateEstimate()
     {
