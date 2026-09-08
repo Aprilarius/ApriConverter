@@ -1,6 +1,9 @@
+using System.IO;
 using ApriConverter.App.Abstractions;
 using ApriConverter.Core.Abstractions;
+using ApriConverter.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace ApriConverter.App.ViewModels;
 
@@ -15,6 +18,9 @@ public partial class MainViewModel : ObservableObject
     public BenchmarkViewModel Benchmark { get; }
 
     private readonly IThemeService _themeService;
+    private readonly IThumbnailService _thumbnailService;
+
+    [ObservableProperty] private EditViewModel? _editor;
 
     public MainViewModel(
         NavigationViewModel navigation,
@@ -23,6 +29,7 @@ public partial class MainViewModel : ObservableObject
         HardwareInfoViewModel hardwareInfo,
         HistoryViewModel history,
         IHardwareBenchmarkService benchmarkService,
+        IThumbnailService thumbnailService,
         ISettingsStore settingsStore,
         IThemeService themeService)
     {
@@ -32,6 +39,7 @@ public partial class MainViewModel : ObservableObject
         HardwareInfo = hardwareInfo;
         History = history;
         _themeService = themeService;
+        _thumbnailService = thumbnailService;
 
         History.TrackQueue(Queue);
 
@@ -46,4 +54,26 @@ public partial class MainViewModel : ObservableObject
     }
 
     public void ApplyTheme(string themeName) => _themeService.ApplyTheme(themeName);
+
+    [RelayCommand]
+    private void OpenEditor(Guid jobId)
+    {
+        var job = Queue.GetJob(jobId);
+        if (job is null) return;
+
+        Editor = new EditViewModel(jobId, job.Source, job.Edit, _thumbnailService,
+            edit => Queue.SetJobEdit(jobId, edit),
+            () =>
+            {
+                Navigation.CurrentSection = AppSection.Convert;
+                if (Editor?.PreviewImagePath is string previewPath && File.Exists(previewPath))
+                {
+                    try { File.Delete(previewPath); }
+                    catch (IOException) { /* best-effort cleanup — not fatal if the file is still locked */ }
+                }
+                Editor = null;
+            });
+        Navigation.CurrentSection = AppSection.Edit;
+        _ = Editor.LoadPreviewCommand.ExecuteAsync(null);
+    }
 }

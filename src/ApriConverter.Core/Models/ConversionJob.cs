@@ -12,4 +12,5 @@ public sealed class ConversionJob
     public double ProgressPercent { get; set; }
     public TimeSpan? Eta { get; set; }
     public string? ErrorMessage { get; set; }
+    public EditSettings? Edit { get; set; }
 }

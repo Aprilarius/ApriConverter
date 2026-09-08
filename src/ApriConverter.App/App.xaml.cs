@@ -39,6 +39,7 @@ public partial class App : Application
                 services.AddSingleton<HardwareCapabilities>();
                 services.AddSingleton<IHardwareEncoderProbe, FFmpegHardwareEncoderProbe>();
                 services.AddSingleton<IHardwareBenchmarkService, FFmpegHardwareBenchmarkService>();
+                services.AddSingleton<IThumbnailService, FFmpegThumbnailService>();
                 services.AddSingleton<IThemeService, ThemeService>();
                 services.AddSingleton(BuiltInPresets.All);
                 services.AddSingleton<NavigationViewModel>();

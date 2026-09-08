@@ -21,6 +21,7 @@ public class FFprobeServiceTests
         mediaFile.AudioCodecName.Should().Be("aac");
         mediaFile.BitrateBps.Should().Be(1_327_000);
         mediaFile.FileSizeBytes.Should().Be(2_048_000);
+        mediaFile.AudioTrackCount.Should().Be(1);
     }
 
     [Fact]
@@ -39,5 +40,34 @@ public class FFprobeServiceTests
         var mediaFile = FFprobeService.ParseProbeJson("C:\\broken.mp4", "not json at all");
 
         mediaFile.IsCorrupted.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ParseProbeJson_MultipleAudioStreams_CountsAllOfThemInAudioTrackCount()
+    {
+        var json = """
+        {
+          "streams": [
+            { "codec_type": "video", "codec_name": "h264", "width": 1920, "height": 1080 },
+            { "codec_type": "audio", "codec_name": "aac" },
+            { "codec_type": "audio", "codec_name": "mp3" }
+          ],
+          "format": { "duration": "10.0", "size": "1000", "bit_rate": "500000" }
+        }
+        """;
+
+        var mediaFile = FFprobeService.ParseProbeJson("C:\\video.mp4", json);
+
+        mediaFile.AudioTrackCount.Should().Be(2);
+    }
+
+    [Fact]
+    public void ParseProbeJson_NoAudioStream_AudioTrackCountIsZero()
+    {
+        var json = """{ "streams": [ { "codec_type": "video", "codec_name": "h264", "width": 640, "height": 480 } ], "format": { "duration": "1.0", "size": "1", "bit_rate": "1" } }""";
+
+        var mediaFile = FFprobeService.ParseProbeJson("C:\\silent.mp4", json);
+
+        mediaFile.AudioTrackCount.Should().Be(0);
     }
 }

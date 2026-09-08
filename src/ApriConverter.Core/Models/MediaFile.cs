@@ -8,6 +8,7 @@ public sealed record MediaFile
     public required int Height { get; init; }
     public required string VideoCodecName { get; init; }
     public string? AudioCodecName { get; init; }
+    public int AudioTrackCount { get; init; }
     public required long BitrateBps { get; init; }
     public required long FileSizeBytes { get; init; }
     public bool IsCorrupted { get; init; }

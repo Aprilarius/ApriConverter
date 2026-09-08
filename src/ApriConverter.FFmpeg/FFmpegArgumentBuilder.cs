@@ -5,14 +5,59 @@ namespace ApriConverter.FFmpeg;
 
 public static class FFmpegArgumentBuilder
 {
-    public static IReadOnlyList<string> Build(string inputFilePath, EncodingSettings encoding, string outputFilePath)
+    public static IReadOnlyList<string> Build(string inputFilePath, EncodingSettings encoding, string outputFilePath, EditSettings? edit = null, int sourceWidth = 0, int sourceHeight = 0)
     {
-        var args = new List<string> { "-y", "-i", inputFilePath };
+        var args = new List<string> { "-y" };
 
-        if (encoding.Width is int w && encoding.Height is int h)
+        if (edit?.TrimStart is TimeSpan trimStart)
+        {
+            args.Add("-ss");
+            args.Add(trimStart.ToString(@"hh\:mm\:ss\.fff", CultureInfo.InvariantCulture));
+        }
+
+        args.Add("-i");
+        args.Add(inputFilePath);
+
+        var hasReplacementAudio = edit?.MuteAudio != true && edit?.ReplacementAudioPath is not null;
+        if (hasReplacementAudio)
+        {
+            args.Add("-i");
+            args.Add(edit!.ReplacementAudioPath);
+        }
+
+        if (edit?.TrimEnd is TimeSpan trimEnd)
+        {
+            var duration = edit.TrimStart is TimeSpan startForDuration ? trimEnd - startForDuration : trimEnd;
+            if (duration > TimeSpan.Zero)
+            {
+                args.Add("-t");
+                args.Add(duration.TotalSeconds.ToString(CultureInfo.InvariantCulture));
+            }
+        }
+
+        var editFilterChain = FFmpegFilterGraphBuilder.Build(edit, sourceWidth, sourceHeight);
+        var finalVideoFilter = CombineWithOutputScale(editFilterChain, encoding.Width, encoding.Height, edit?.Watermark is not null);
+        if (finalVideoFilter is not null && encoding.VideoCodec == VideoCodec.Copy)
+            throw new InvalidOperationException("Нельзя применить видеофильтры (обрезка, кадрирование, водяной знак, фильтры) при копировании видеопотока без перекодирования — выберите другой видеокодек.");
+        if (finalVideoFilter is not null)
         {
             args.Add("-vf");
-            args.Add($"scale={w}:{h}");
+            args.Add(finalVideoFilter);
+        }
+
+        if (hasReplacementAudio)
+        {
+            args.Add("-map");
+            args.Add("0:v:0");
+            args.Add("-map");
+            args.Add("1:a:0");
+        }
+        else if (edit?.MuteAudio != true && edit?.AudioTrackIndex is int audioTrackIndex)
+        {
+            args.Add("-map");
+            args.Add("0:v:0");
+            args.Add("-map");
+            args.Add($"0:a:{audioTrackIndex}");
         }
 
         args.Add("-c:v");
@@ -36,17 +81,44 @@ public static class FFmpegArgumentBuilder
             args.Add(maxThreads.ToString(CultureInfo.InvariantCulture));
         }
 
-        args.Add("-c:a");
-        args.Add(MapAudioCodec(encoding.AudioCodec));
-
-        if (encoding.AudioCodec != AudioCodec.Copy)
+        if (edit?.MuteAudio == true)
         {
-            args.Add("-b:a");
-            args.Add($"{encoding.AudioBitrateKbps}k");
+            args.Add("-an");
+        }
+        else
+        {
+            args.Add("-c:a");
+            args.Add(MapAudioCodec(encoding.AudioCodec));
+
+            if (encoding.AudioCodec != AudioCodec.Copy)
+            {
+                args.Add("-b:a");
+                args.Add($"{encoding.AudioBitrateKbps}k");
+            }
         }
 
         args.Add(outputFilePath);
         return args;
+    }
+
+    private static string? CombineWithOutputScale(string? editFilterChain, int? outputWidth, int? outputHeight, bool hasExplicitLabels)
+    {
+        if (outputWidth is not int w || outputHeight is not int h)
+            return editFilterChain;
+
+        var scale = FormattableString.Invariant($"scale={w}:{h}");
+        if (editFilterChain is null)
+            return scale;
+
+        if (hasExplicitLabels)
+        {
+            // Explicit-label graph (watermark path) — retarget the final label to [prescale]
+            // and append the output-resolution scale as the graph's new terminal step.
+            var withoutFinalLabel = editFilterChain.Replace("[out]", "[prescale]");
+            return $"{withoutFinalLabel};[prescale]{scale}[out]";
+        }
+
+        return $"{editFilterChain},{scale}";
     }
 
     private static string MapVideoCodec(VideoCodec codec) => codec switch

@@ -148,6 +148,61 @@ public class FFmpegProcessRunnerTests : IDisposable
         File.Exists(_outputPath).Should().BeTrue();
     }
 
+    [SkippableFact]
+    public async Task RunAsync_JobWithTrim_ProducesOutputOfExpectedShorterDuration()
+    {
+        Skip.If(!_ffmpegAvailable, "tools/ffmpeg binaries not present — see tools/ffmpeg/README.md");
+
+        var locator = new FFmpegLocator(_repoRoot, new JsonSettingsStore(_settingsFile));
+        var runner = new FFmpegProcessRunner(locator, NullLogger<FFmpegProcessRunner>.Instance);
+        var probe = new FFprobeService(locator);
+        var job = new ConversionJob
+        {
+            Source = new MediaFile
+            {
+                FilePath = _sampleVideoPath, Duration = TimeSpan.FromSeconds(5), Width = 320, Height = 240,
+                VideoCodecName = "h264", BitrateBps = 500_000, FileSizeBytes = new FileInfo(_sampleVideoPath).Length
+            },
+            Encoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Copy, VideoBitrateKbps = 500, AudioBitrateKbps = 0 },
+            OutputFilePath = _outputPath,
+            Edit = new EditSettings { TrimStart = TimeSpan.FromSeconds(1), TrimEnd = TimeSpan.FromSeconds(3) }
+        };
+
+        await runner.RunAsync(job, new Progress<ConversionProgress>(), CancellationToken.None);
+        var outputInfo = await probe.ProbeAsync(_outputPath);
+
+        outputInfo.IsCorrupted.Should().BeFalse();
+        outputInfo.Duration.TotalSeconds.Should().BeApproximately(2.0, 0.5, "TrimStart=1s, TrimEnd=3s should produce a ~2s output");
+    }
+
+    [SkippableFact]
+    public async Task RunAsync_JobWithCrop_ProducesOutputOfExpectedResolution()
+    {
+        Skip.If(!_ffmpegAvailable, "tools/ffmpeg binaries not present — see tools/ffmpeg/README.md");
+
+        var locator = new FFmpegLocator(_repoRoot, new JsonSettingsStore(_settingsFile));
+        var runner = new FFmpegProcessRunner(locator, NullLogger<FFmpegProcessRunner>.Instance);
+        var probe = new FFprobeService(locator);
+        var job = new ConversionJob
+        {
+            Source = new MediaFile
+            {
+                FilePath = _sampleVideoPath, Duration = TimeSpan.FromSeconds(3), Width = 320, Height = 240,
+                VideoCodecName = "h264", BitrateBps = 500_000, FileSizeBytes = new FileInfo(_sampleVideoPath).Length
+            },
+            Encoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Copy, VideoBitrateKbps = 500, AudioBitrateKbps = 0 },
+            OutputFilePath = _outputPath,
+            Edit = new EditSettings { Crop = new CropRect(0, 0, 160, 120) }
+        };
+
+        await runner.RunAsync(job, new Progress<ConversionProgress>(), CancellationToken.None);
+        var outputInfo = await probe.ProbeAsync(_outputPath);
+
+        outputInfo.IsCorrupted.Should().BeFalse();
+        outputInfo.Width.Should().Be(160);
+        outputInfo.Height.Should().Be(120);
+    }
+
     private static void RunProcess(string exe, params string[] args)
     {
         var psi = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false, RedirectStandardError = true };

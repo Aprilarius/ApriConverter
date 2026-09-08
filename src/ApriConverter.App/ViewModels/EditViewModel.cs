@@ -1,0 +1,273 @@
+using System.IO;
+using System.Linq;
+using ApriConverter.Core.Abstractions;
+using ApriConverter.Core.Models;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Win32;
+
+namespace ApriConverter.App.ViewModels;
+
+/// <summary>Backs the "Редактировать" screen for one queued file. Constructed on demand by
+/// MainViewModel.OpenEditor (not DI-registered — mirrors SettingsViewModel/BenchmarkViewModel's
+/// manual-construction pattern) and discarded once the user leaves the screen.</summary>
+public partial class EditViewModel : ObservableObject
+{
+    private const double PreviewDisplayWidth = 480.0;
+    private const double WatermarkBadgeWidth = 40.0;
+    private const double WatermarkBadgeHeight = 28.0;
+    private const double WatermarkMarginDisplayPx = 8.0;
+
+    private readonly IThumbnailService _thumbnailService;
+    private readonly Action<EditSettings?> _onSave;
+    private readonly Action _onCancel;
+
+    public Guid JobId { get; }
+    public MediaFile Source { get; }
+
+    [ObservableProperty] private string? _previewImagePath;
+    [ObservableProperty] private bool _isLoadingPreview;
+
+    [ObservableProperty] private bool _trimEnabled;
+    [ObservableProperty] private TimeSpan _trimStart;
+    [ObservableProperty] private TimeSpan _trimEnd;
+
+    [ObservableProperty] private bool _cropEnabled;
+    [ObservableProperty] private int _cropX;
+    [ObservableProperty] private int _cropY;
+    [ObservableProperty] private int _cropWidth;
+    [ObservableProperty] private int _cropHeight;
+
+    [ObservableProperty] private bool _watermarkEnabled;
+    [ObservableProperty] private string? _watermarkImagePath;
+    [ObservableProperty] private WatermarkPosition _watermarkPosition = WatermarkPosition.BottomRight;
+    [ObservableProperty] private double _watermarkScalePercent = 15;
+    [ObservableProperty] private double _watermarkOpacityPercent = 100;
+
+    [ObservableProperty] private bool _subtitlesEnabled;
+    [ObservableProperty] private string? _subtitleFilePath;
+
+    public int AudioTrackCount { get; }
+    [ObservableProperty] private int? _audioTrackIndex;
+    [ObservableProperty] private bool _muteAudio;
+    [ObservableProperty] private string? _replacementAudioPath;
+
+    [ObservableProperty] private double _brightnessPercent;
+    [ObservableProperty] private double _contrastPercent;
+    [ObservableProperty] private double _saturationPercent;
+    [ObservableProperty] private RotationDegrees _rotation = RotationDegrees.None;
+    [ObservableProperty] private bool _flipHorizontal;
+    [ObservableProperty] private bool _flipVertical;
+
+    public bool CanSave => !TrimEnabled || TrimStart < TrimEnd;
+
+    public bool CropExceedsSourceBounds => CropEnabled &&
+        (CropX < 0 || CropY < 0 || CropX + CropWidth > Source.Width || CropY + CropHeight > Source.Height);
+
+    public IReadOnlyList<int?> AudioTrackOptions =>
+        Enumerable.Range(0, Math.Max(AudioTrackCount, 1)).Select(i => (int?)i).Prepend(null).ToList();
+
+    public bool HasMultipleAudioTracks => AudioTrackCount > 1;
+
+    public double PreviewDisplayHeight => Source.Width > 0 ? PreviewDisplayWidth * Source.Height / Source.Width : 270.0;
+    private double DisplayScale => Source.Width > 0 ? PreviewDisplayWidth / Source.Width : 1.0;
+
+    public double CropOverlayLeft => CropX * DisplayScale;
+    public double CropOverlayTop => CropY * DisplayScale;
+    public double CropOverlayWidth => CropWidth * DisplayScale;
+    public double CropOverlayHeight => CropHeight * DisplayScale;
+
+    public double WatermarkOverlayLeft => WatermarkPosition switch
+    {
+        WatermarkPosition.TopLeft or WatermarkPosition.BottomLeft => WatermarkMarginDisplayPx,
+        WatermarkPosition.TopRight or WatermarkPosition.BottomRight => PreviewDisplayWidth - WatermarkBadgeWidth - WatermarkMarginDisplayPx,
+        WatermarkPosition.Center => (PreviewDisplayWidth - WatermarkBadgeWidth) / 2.0,
+        _ => 0
+    };
+
+    public double WatermarkOverlayTop => WatermarkPosition switch
+    {
+        WatermarkPosition.TopLeft or WatermarkPosition.TopRight => WatermarkMarginDisplayPx,
+        WatermarkPosition.BottomLeft or WatermarkPosition.BottomRight => PreviewDisplayHeight - WatermarkBadgeHeight - WatermarkMarginDisplayPx,
+        WatermarkPosition.Center => (PreviewDisplayHeight - WatermarkBadgeHeight) / 2.0,
+        _ => 0
+    };
+
+    partial void OnTrimEnabledChanged(bool value) => RaiseCanSaveChanged();
+    partial void OnTrimStartChanged(TimeSpan value) => RaiseCanSaveChanged();
+    partial void OnTrimEndChanged(TimeSpan value) => RaiseCanSaveChanged();
+
+    private void RaiseCanSaveChanged()
+    {
+        OnPropertyChanged(nameof(CanSave));
+        SaveCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnCropXChanged(int value) => RaiseCropOverlayChanged();
+    partial void OnCropYChanged(int value) => RaiseCropOverlayChanged();
+    partial void OnCropWidthChanged(int value) => RaiseCropOverlayChanged();
+    partial void OnCropHeightChanged(int value) => RaiseCropOverlayChanged();
+
+    partial void OnWatermarkPositionChanged(WatermarkPosition value)
+    {
+        OnPropertyChanged(nameof(WatermarkOverlayLeft));
+        OnPropertyChanged(nameof(WatermarkOverlayTop));
+    }
+
+    private void RaiseCropOverlayChanged()
+    {
+        OnPropertyChanged(nameof(CropOverlayLeft));
+        OnPropertyChanged(nameof(CropOverlayTop));
+        OnPropertyChanged(nameof(CropOverlayWidth));
+        OnPropertyChanged(nameof(CropOverlayHeight));
+        OnPropertyChanged(nameof(CropExceedsSourceBounds));
+    }
+
+    partial void OnCropEnabledChanged(bool value) => OnPropertyChanged(nameof(CropExceedsSourceBounds));
+
+    public EditViewModel(Guid jobId, MediaFile source, EditSettings? initialEdit, IThumbnailService thumbnailService, Action<EditSettings?> onSave, Action onCancel)
+    {
+        JobId = jobId;
+        Source = source;
+        AudioTrackCount = source.AudioTrackCount;
+        _thumbnailService = thumbnailService;
+        _onSave = onSave;
+        _onCancel = onCancel;
+
+        CropWidth = source.Width;
+        CropHeight = source.Height;
+        TrimEnd = source.Duration;
+
+        if (initialEdit is EditSettings edit)
+            LoadFrom(edit);
+    }
+
+    private void LoadFrom(EditSettings edit)
+    {
+        if (edit.TrimStart is TimeSpan ts) { TrimEnabled = true; TrimStart = ts; }
+        if (edit.TrimEnd is TimeSpan te) { TrimEnabled = true; TrimEnd = te; }
+        if (edit.Crop is CropRect crop)
+        {
+            CropEnabled = true;
+            CropX = crop.X;
+            CropY = crop.Y;
+            CropWidth = crop.Width;
+            CropHeight = crop.Height;
+        }
+        if (edit.Watermark is WatermarkSettings watermark)
+        {
+            WatermarkEnabled = true;
+            WatermarkImagePath = watermark.ImagePath;
+            WatermarkPosition = watermark.Position;
+            WatermarkScalePercent = watermark.Scale * 100;
+            WatermarkOpacityPercent = watermark.Opacity * 100;
+        }
+        if (edit.SubtitleFilePath is string srt) { SubtitlesEnabled = true; SubtitleFilePath = srt; }
+        AudioTrackIndex = edit.AudioTrackIndex;
+        MuteAudio = edit.MuteAudio;
+        ReplacementAudioPath = edit.ReplacementAudioPath;
+        BrightnessPercent = edit.Brightness * 100;
+        ContrastPercent = edit.Contrast * 100;
+        SaturationPercent = edit.Saturation * 100;
+        Rotation = edit.Rotation;
+        FlipHorizontal = edit.FlipHorizontal;
+        FlipVertical = edit.FlipVertical;
+    }
+
+    [RelayCommand]
+    private async Task LoadPreviewAsync()
+    {
+        IsLoadingPreview = true;
+        try
+        {
+            var path = Path.Combine(Path.GetTempPath(), $"apriconverter-preview-{JobId}.jpg");
+            var previewAt = Source.Duration > TimeSpan.Zero ? TimeSpan.FromSeconds(Source.Duration.TotalSeconds * 0.1) : TimeSpan.Zero;
+            await _thumbnailService.GenerateThumbnailAsync(Source.FilePath, previewAt, path);
+            PreviewImagePath = path;
+        }
+        catch (Exception)
+        {
+            PreviewImagePath = null;
+        }
+        finally
+        {
+            IsLoadingPreview = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanSave))]
+    private void Save()
+    {
+        _onSave(BuildEditSettings());
+        _onCancel();
+    }
+
+    [RelayCommand]
+    private void Cancel() => _onCancel();
+
+    [RelayCommand]
+    private void Reset()
+    {
+        TrimEnabled = false; TrimStart = TimeSpan.Zero; TrimEnd = Source.Duration;
+        CropEnabled = false; CropX = 0; CropY = 0; CropWidth = Source.Width; CropHeight = Source.Height;
+        WatermarkEnabled = false; WatermarkImagePath = null; WatermarkPosition = WatermarkPosition.BottomRight;
+        WatermarkScalePercent = 15; WatermarkOpacityPercent = 100;
+        SubtitlesEnabled = false; SubtitleFilePath = null;
+        AudioTrackIndex = null; MuteAudio = false; ReplacementAudioPath = null;
+        BrightnessPercent = 0; ContrastPercent = 0; SaturationPercent = 0;
+        Rotation = RotationDegrees.None; FlipHorizontal = false; FlipVertical = false;
+    }
+
+    [RelayCommand]
+    private void BrowseWatermarkImage()
+    {
+        var dialog = new OpenFileDialog { Filter = "Изображения|*.png;*.jpg;*.jpeg" };
+        if (dialog.ShowDialog() == true) WatermarkImagePath = dialog.FileName;
+    }
+
+    [RelayCommand]
+    private void BrowseSubtitleFile()
+    {
+        var dialog = new OpenFileDialog { Filter = "Субтитры|*.srt" };
+        if (dialog.ShowDialog() == true) SubtitleFilePath = dialog.FileName;
+    }
+
+    [RelayCommand]
+    private void BrowseReplacementAudio()
+    {
+        var dialog = new OpenFileDialog { Filter = "Аудиофайлы|*.mp3;*.aac;*.wav;*.flac;*.m4a" };
+        if (dialog.ShowDialog() == true) ReplacementAudioPath = dialog.FileName;
+    }
+
+    private EditSettings? BuildEditSettings()
+    {
+        var hasAnyEdit = TrimEnabled || CropEnabled
+            || (WatermarkEnabled && WatermarkImagePath is not null)
+            || (SubtitlesEnabled && SubtitleFilePath is not null)
+            || AudioTrackIndex is not null || MuteAudio || ReplacementAudioPath is not null
+            || BrightnessPercent != 0 || ContrastPercent != 0 || SaturationPercent != 0
+            || Rotation != RotationDegrees.None || FlipHorizontal || FlipVertical;
+
+        if (!hasAnyEdit) return null;
+
+        return new EditSettings
+        {
+            TrimStart = TrimEnabled ? TrimStart : null,
+            TrimEnd = TrimEnabled ? TrimEnd : null,
+            Crop = CropEnabled ? new CropRect(CropX, CropY, CropWidth, CropHeight) : null,
+            Watermark = WatermarkEnabled && WatermarkImagePath is not null
+                ? new WatermarkSettings { ImagePath = WatermarkImagePath, Position = WatermarkPosition, Scale = WatermarkScalePercent / 100.0, Opacity = WatermarkOpacityPercent / 100.0 }
+                : null,
+            SubtitleFilePath = SubtitlesEnabled ? SubtitleFilePath : null,
+            AudioTrackIndex = AudioTrackIndex,
+            MuteAudio = MuteAudio,
+            ReplacementAudioPath = ReplacementAudioPath,
+            Brightness = BrightnessPercent / 100.0,
+            Contrast = ContrastPercent / 100.0,
+            Saturation = SaturationPercent / 100.0,
+            Rotation = Rotation,
+            FlipHorizontal = FlipHorizontal,
+            FlipVertical = FlipVertical
+        };
+    }
+}

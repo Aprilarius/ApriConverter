@@ -140,4 +140,169 @@ public class FFmpegArgumentBuilderTests
 
         args.Should().NotContain("-threads");
     }
+
+    [Fact]
+    public void Build_NoEditSettings_ProducesIdenticalArgsToPhase1And2()
+    {
+        var encoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 };
+
+        var withoutEdit = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4");
+        var withNullEdit = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4", edit: null, sourceWidth: 1920, sourceHeight: 1080);
+
+        withNullEdit.Should().Equal(withoutEdit);
+    }
+
+    [Fact]
+    public void Build_EditWithCropOnly_AddsVfCropBeforeCodecArgs()
+    {
+        var encoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 };
+        var edit = new EditSettings { Crop = new CropRect(0, 0, 1280, 720) };
+
+        var args = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4", edit, 1920, 1080);
+
+        args.Should().ContainInOrder("-vf", "crop=1280:720:0:0");
+    }
+
+    [Fact]
+    public void Build_EditCropWithOutputResolutionSet_AppendsScaleAfterCropInSameVfValue()
+    {
+        var encoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Aac, Width = 640, Height = 360, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 };
+        var edit = new EditSettings { Crop = new CropRect(0, 0, 1280, 720) };
+
+        var args = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4", edit, 1920, 1080);
+        var vfIndex = args.ToList().IndexOf("-vf");
+
+        args[vfIndex + 1].Should().Be("crop=1280:720:0:0,scale=640:360");
+    }
+
+    [Fact]
+    public void Build_WatermarkWithOutputResolutionSet_InsertsScaleBeforeFinalOutLabel()
+    {
+        var encoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Aac, Width = 640, Height = 360, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 };
+        var edit = new EditSettings { Watermark = new WatermarkSettings { ImagePath = "C:\\logo.png", Scale = 0.1, MarginPx = 16 } };
+
+        var args = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4", edit, 1920, 1080);
+        var vfIndex = args.ToList().IndexOf("-vf");
+
+        args[vfIndex + 1].Should().Be(
+            "movie=C\\:/logo.png,scale=192:-1[wm];[in][wm]overlay=main_w-overlay_w-16:main_h-overlay_h-16[prescale];[prescale]scale=640:360[out]");
+    }
+
+    [Fact]
+    public void Build_NoEditAndNoOutputResolution_OmitsVfEntirely()
+    {
+        var encoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 };
+
+        var args = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4");
+
+        args.Should().NotContain("-vf");
+    }
+
+    [Fact]
+    public void Build_TrimStartOnly_AddsSsBeforeInput()
+    {
+        var encoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 };
+        var edit = new EditSettings { TrimStart = TimeSpan.FromSeconds(5) };
+
+        var args = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4", edit, 1920, 1080);
+
+        args.Should().ContainInOrder("-ss", "00:00:05.000", "-i", "in.mp4");
+        args.Should().NotContain("-t");
+    }
+
+    [Fact]
+    public void Build_TrimStartAndEnd_AddsSsBeforeInputAndComputedDurationAfter()
+    {
+        var encoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 };
+        var edit = new EditSettings { TrimStart = TimeSpan.FromSeconds(5), TrimEnd = TimeSpan.FromSeconds(15) };
+
+        var args = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4", edit, 1920, 1080);
+        var tIndex = args.ToList().IndexOf("-t");
+
+        args.Should().ContainInOrder("-ss", "00:00:05.000", "-i", "in.mp4");
+        tIndex.Should().BeGreaterThan(-1);
+        args[tIndex + 1].Should().Be("10");
+    }
+
+    [Fact]
+    public void Build_TrimEndOnly_AddsDurationWithoutSs()
+    {
+        var encoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 };
+        var edit = new EditSettings { TrimEnd = TimeSpan.FromSeconds(8) };
+
+        var args = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4", edit, 1920, 1080);
+
+        args.Should().NotContain("-ss");
+        args.Should().ContainInOrder("-t", "8");
+    }
+
+    [Fact]
+    public void Build_MuteAudio_AddsAnInsteadOfCodecArgs()
+    {
+        var encoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 };
+        var edit = new EditSettings { MuteAudio = true };
+
+        var args = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4", edit, 1920, 1080);
+
+        args.Should().Contain("-an");
+        args.Should().NotContain("-c:a");
+    }
+
+    [Fact]
+    public void Build_AudioTrackIndexSet_AddsExplicitVideoAndAudioMap()
+    {
+        var encoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 };
+        var edit = new EditSettings { AudioTrackIndex = 2 };
+
+        var args = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4", edit, 1920, 1080);
+
+        args.Should().ContainInOrder("-map", "0:v:0", "-map", "0:a:2");
+    }
+
+    [Fact]
+    public void Build_ReplacementAudioPath_AddsSecondInputAndMapsFromIt()
+    {
+        var encoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 };
+        var edit = new EditSettings { ReplacementAudioPath = "C:\\music.mp3" };
+
+        var args = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4", edit, 1920, 1080);
+
+        args.Should().ContainInOrder("-i", "in.mp4", "-i", "C:\\music.mp3");
+        args.Should().ContainInOrder("-map", "0:v:0", "-map", "1:a:0");
+    }
+
+    [Fact]
+    public void Build_MuteAudioWithReplacementPathAlsoSet_DoesNotOpenSecondInputOrMap()
+    {
+        var encoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 };
+        var edit = new EditSettings { MuteAudio = true, ReplacementAudioPath = "C:\\music.mp3" };
+
+        var args = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4", edit, 1920, 1080);
+
+        args.Should().NotContain("C:\\music.mp3");
+        args.Should().NotContain("-map");
+        args.Should().Contain("-an");
+    }
+
+    [Fact]
+    public void Build_TrimEndBeforeTrimStart_OmitsTArgumentInsteadOfEmittingNegativeDuration()
+    {
+        var encoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 };
+        var edit = new EditSettings { TrimStart = TimeSpan.FromSeconds(20), TrimEnd = TimeSpan.FromSeconds(10) };
+
+        var args = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4", edit, 1920, 1080);
+
+        args.Should().NotContain("-t");
+    }
+
+    [Fact]
+    public void Build_VideoCopyWithEditFilters_ThrowsInsteadOfProducingAnInvalidFfmpegCommand()
+    {
+        var encoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.Copy, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 };
+        var edit = new EditSettings { Crop = new CropRect(0, 0, 640, 480) };
+
+        var act = () => FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4", edit, 1920, 1080);
+
+        act.Should().Throw<InvalidOperationException>();
+    }
 }

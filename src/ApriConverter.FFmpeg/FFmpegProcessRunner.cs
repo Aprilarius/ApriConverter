@@ -21,7 +21,7 @@ public sealed class FFmpegProcessRunner : IConversionEngine
     public async Task RunAsync(ConversionJob job, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
     {
         var paths = _locator.Locate() ?? throw new FFmpegNotFoundException();
-        var args = FFmpegArgumentBuilder.Build(job.Source.FilePath, job.Encoding, job.OutputFilePath);
+        var args = FFmpegArgumentBuilder.Build(job.Source.FilePath, job.Encoding, job.OutputFilePath, job.Edit, job.Source.Width, job.Source.Height);
 
         var psi = new ProcessStartInfo(paths.FFmpegExePath)
         {
