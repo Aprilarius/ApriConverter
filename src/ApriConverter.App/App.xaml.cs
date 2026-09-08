@@ -37,6 +37,8 @@ public partial class App : Application
                 services.AddSingleton<IConversionEngine, FFmpegProcessRunner>();
                 services.AddSingleton<IHardwareInfoProvider, WmiHardwareInfoProvider>();
                 services.AddSingleton<HardwareCapabilities>();
+                services.AddSingleton<IHardwareEncoderProbe, FFmpegHardwareEncoderProbe>();
+                services.AddSingleton<IHardwareBenchmarkService, FFmpegHardwareBenchmarkService>();
                 services.AddSingleton<IThemeService, ThemeService>();
                 services.AddSingleton(BuiltInPresets.All);
                 services.AddSingleton<NavigationViewModel>();
@@ -62,8 +64,33 @@ public partial class App : Application
         System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo(settings.Language);
         Host.Services.GetRequiredService<IThemeService>().ApplyTheme(settings.Theme);
 
+        var queue = Host.Services.GetRequiredService<QueueViewModel>();
+        queue.Configure(settings.SimultaneousConversions, settings.MaxSimultaneousGpuJobs);
+
         var mainWindow = Host.Services.GetRequiredService<MainWindow>();
         mainWindow.Show();
+
+        // Hardware-encoder detection runs a handful of ~1s trial encodes — do it off the UI
+        // thread and after the window is already visible, so first launch never feels stuck.
+        _ = DetectHardwareCapabilitiesAsync();
+    }
+
+    private async Task DetectHardwareCapabilitiesAsync()
+    {
+        var capabilities = Host.Services.GetRequiredService<HardwareCapabilities>();
+        var probe = Host.Services.GetRequiredService<IHardwareEncoderProbe>();
+        try
+        {
+            await capabilities.DetectAsync(probe);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Hardware encoder detection failed — continuing with software encoding only");
+            return;
+        }
+
+        var outputSettings = Host.Services.GetRequiredService<OutputSettingsViewModel>();
+        outputSettings.RefreshHardwareAccel();
     }
 
     protected override async void OnExit(ExitEventArgs e)

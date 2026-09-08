@@ -79,6 +79,8 @@ public partial class SettingsViewModel : ObservableObject
         _settingsStore.Save(settings);
 
         _mainViewModel.ApplyTheme(Appearance);
+        _mainViewModel.Queue.Configure(SimultaneousConversions, MaxSimultaneousGpuJobs);
+        _mainViewModel.OutputSettings.RefreshHardwareAccel();
 
         JustSaved = true;
 
