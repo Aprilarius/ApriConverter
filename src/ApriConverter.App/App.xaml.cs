@@ -52,6 +52,14 @@ public partial class App : Application
                     sp.GetService<ILogger<QueueViewModel>>(),
                     sp.GetRequiredService<ISettingsStore>(),
                     message => MessageBox.Show(message, "ApriConverter", MessageBoxButton.OK, MessageBoxImage.Information)));
+                services.AddSingleton<CompressionSettingsViewModel>();
+                services.AddSingleton(sp => new CompressQueueViewModel(
+                    sp.GetRequiredService<IMediaProbe>(),
+                    sp.GetRequiredService<IConversionEngine>(),
+                    sp.GetRequiredService<CompressionSettingsViewModel>(),
+                    sp.GetService<ILogger<QueueViewModel>>(),
+                    sp.GetRequiredService<ISettingsStore>(),
+                    message => MessageBox.Show(message, "ApriConverter", MessageBoxButton.OK, MessageBoxImage.Information)));
                 services.AddSingleton<HardwareInfoViewModel>();
                 services.AddSingleton<HistoryViewModel>();
                 services.AddSingleton<MainViewModel>();
@@ -74,6 +82,12 @@ public partial class App : Application
 
         var queue = Host.Services.GetRequiredService<QueueViewModel>();
         queue.Configure(settings.SimultaneousConversions, settings.MaxSimultaneousGpuJobs);
+
+        var compressQueue = Host.Services.GetRequiredService<CompressQueueViewModel>();
+        compressQueue.Configure(settings.SimultaneousConversions, settings.MaxSimultaneousGpuJobs);
+
+        var compressionSettings = Host.Services.GetRequiredService<CompressionSettingsViewModel>();
+        compressionSettings.RefreshFromSettings();
 
         var outputSettings = Host.Services.GetRequiredService<OutputSettingsViewModel>();
         outputSettings.RefreshHardwareAccel();

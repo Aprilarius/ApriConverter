@@ -16,6 +16,8 @@ public partial class MainViewModel : ObservableObject
     public HistoryViewModel History { get; }
     public SettingsViewModel Settings { get; }
     public BenchmarkViewModel Benchmark { get; }
+    public CompressionSettingsViewModel CompressionSettings { get; }
+    public QueueViewModel CompressQueue { get; }
 
     private readonly IThemeService _themeService;
     private readonly IThumbnailService _thumbnailService;
@@ -31,7 +33,9 @@ public partial class MainViewModel : ObservableObject
         IHardwareBenchmarkService benchmarkService,
         IThumbnailService thumbnailService,
         ISettingsStore settingsStore,
-        IThemeService themeService)
+        IThemeService themeService,
+        CompressionSettingsViewModel compressionSettings,
+        CompressQueueViewModel compressQueue)
     {
         Navigation = navigation;
         Queue = queue;
@@ -40,12 +44,16 @@ public partial class MainViewModel : ObservableObject
         History = history;
         _themeService = themeService;
         _thumbnailService = thumbnailService;
+        CompressionSettings = compressionSettings;
+        CompressQueue = compressQueue;
 
         History.TrackQueue(Queue);
+        History.TrackQueue(CompressQueue);
 
         var settings = settingsStore.Load();
         OutputSettings.OutputFolder = settings.DefaultOutputFolder
             ?? Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+        CompressionSettings.OutputFolder = OutputSettings.OutputFolder;
 
         // SettingsViewModel needs a back-reference to call ApplyTheme on save — constructed
         // here rather than injected via DI so the dependency direction stays one-way.

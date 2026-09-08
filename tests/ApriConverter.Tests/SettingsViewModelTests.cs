@@ -37,7 +37,9 @@ public class SettingsViewModelTests : IDisposable
         var queue = new QueueViewModel(new ThrowingMediaProbe(), new ThrowingConversionEngine(), outputSettings);
         var hardwareInfo = new HardwareInfoViewModel(new FixedHardwareInfoProvider());
         var history = new HistoryViewModel();
-        var mainViewModel = new MainViewModel(navigation, queue, outputSettings, hardwareInfo, history, new ThrowingHardwareBenchmarkService(), new ThrowingThumbnailServiceForSettingsViewModelTests(), store, new FakeThemeServiceForSettingsTests());
+        var compressionSettings = new CompressionSettingsViewModel(new HardwareCapabilities(), store);
+        var compressQueue = new CompressQueueViewModel(new ThrowingMediaProbe(), new ThrowingConversionEngine(), compressionSettings);
+        var mainViewModel = new MainViewModel(navigation, queue, outputSettings, hardwareInfo, history, new ThrowingHardwareBenchmarkService(), new ThrowingThumbnailServiceForSettingsViewModelTests(), store, new FakeThemeServiceForSettingsTests(), compressionSettings, compressQueue);
         return (mainViewModel.Settings, store);
     }
 

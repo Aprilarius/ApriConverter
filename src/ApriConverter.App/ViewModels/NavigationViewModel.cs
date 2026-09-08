@@ -6,6 +6,7 @@ namespace ApriConverter.App.ViewModels;
 public enum AppSection
 {
     Convert,
+    Compress,
     History,
     Settings,
     Edit
@@ -18,6 +19,7 @@ public partial class NavigationViewModel : ObservableObject
     [ObservableProperty] private AppSection _currentSection = AppSection.Convert;
 
     public bool IsConvertActive => CurrentSection == AppSection.Convert;
+    public bool IsCompressActive => CurrentSection == AppSection.Compress;
     public bool IsHistoryActive => CurrentSection == AppSection.History;
     public bool IsSettingsActive => CurrentSection == AppSection.Settings;
     public bool IsEditActive => CurrentSection == AppSection.Edit;
@@ -25,6 +27,7 @@ public partial class NavigationViewModel : ObservableObject
     partial void OnCurrentSectionChanged(AppSection value)
     {
         OnPropertyChanged(nameof(IsConvertActive));
+        OnPropertyChanged(nameof(IsCompressActive));
         OnPropertyChanged(nameof(IsHistoryActive));
         OnPropertyChanged(nameof(IsSettingsActive));
         OnPropertyChanged(nameof(IsEditActive));

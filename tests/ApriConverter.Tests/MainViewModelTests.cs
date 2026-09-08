@@ -33,7 +33,9 @@ public class MainViewModelTests : IDisposable
         var queue = new QueueViewModel(mediaProbe ?? new FakeMediaProbeForMainViewModelTests(), new FakeConversionEngineForMainViewModelTests(), outputSettings);
         var hardwareInfo = new HardwareInfoViewModel(new FakeHardwareInfoProviderForMainViewModelTests());
         var history = new HistoryViewModel();
-        return new MainViewModel(navigation, queue, outputSettings, hardwareInfo, history, new ThrowingHardwareBenchmarkService(), new ThrowingThumbnailServiceForMainViewModelTests(), settingsStore, themeService);
+        var compressionSettings = new CompressionSettingsViewModel(new HardwareCapabilities(), settingsStore);
+        var compressQueue = new CompressQueueViewModel(mediaProbe ?? new FakeMediaProbeForMainViewModelTests(), new FakeConversionEngineForMainViewModelTests(), compressionSettings);
+        return new MainViewModel(navigation, queue, outputSettings, hardwareInfo, history, new ThrowingHardwareBenchmarkService(), new ThrowingThumbnailServiceForMainViewModelTests(), settingsStore, themeService, compressionSettings, compressQueue);
     }
 
     [Fact]
