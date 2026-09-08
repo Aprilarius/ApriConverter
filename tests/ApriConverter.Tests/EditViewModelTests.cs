@@ -29,15 +29,16 @@ public class EditViewModelTests
     };
 
     [Fact]
-    public void Constructor_NoInitialEdit_DefaultsCropToFullFrameAndTrimEndToDuration()
+    public void Constructor_NoInitialEdit_DefaultsCropToFullFrameAndEmptyTrimSegments()
     {
         var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { });
 
         vm.CropWidth.Should().Be(1920);
         vm.CropHeight.Should().Be(1080);
-        vm.TrimEnd.Should().Be(TimeSpan.FromSeconds(60));
         vm.CropEnabled.Should().BeFalse();
-        vm.TrimEnabled.Should().BeFalse();
+        vm.TrimSegments.Should().BeEmpty();
+        vm.HasTrimSegments.Should().BeFalse();
+        vm.SpeedFactor.Should().Be(1.0);
     }
 
     [Fact]
@@ -45,20 +46,22 @@ public class EditViewModelTests
     {
         var edit = new EditSettings
         {
-            TrimStart = TimeSpan.FromSeconds(2), TrimEnd = TimeSpan.FromSeconds(30),
+            TrimSegments = new[] { new TrimSegment(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(30)) },
             Crop = new CropRect(10, 20, 800, 600),
             Watermark = new WatermarkSettings { ImagePath = "C:\\logo.png", Position = WatermarkPosition.TopLeft, Scale = 0.25, Opacity = 0.5 },
             SubtitleFilePath = "C:\\subs.srt",
             AudioTrackIndex = 1, MuteAudio = false, ReplacementAudioPath = "C:\\music.mp3",
             Brightness = 0.2, Contrast = -0.1, Saturation = 0.3,
-            Rotation = RotationDegrees.Rotate90, FlipHorizontal = true
+            Rotation = RotationDegrees.Rotate90, FlipHorizontal = true,
+            SpeedFactor = 1.5
         };
 
         var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), edit, new FakeThumbnailService(), _ => { }, () => { });
 
-        vm.TrimEnabled.Should().BeTrue();
-        vm.TrimStart.Should().Be(TimeSpan.FromSeconds(2));
-        vm.TrimEnd.Should().Be(TimeSpan.FromSeconds(30));
+        vm.TrimSegments.Should().HaveCount(1);
+        vm.TrimSegments[0].Start.Should().Be(TimeSpan.FromSeconds(2));
+        vm.TrimSegments[0].End.Should().Be(TimeSpan.FromSeconds(30));
+        vm.HasTrimSegments.Should().BeTrue();
         vm.CropEnabled.Should().BeTrue();
         vm.CropX.Should().Be(10);
         vm.WatermarkEnabled.Should().BeTrue();
@@ -75,10 +78,11 @@ public class EditViewModelTests
         vm.SaturationPercent.Should().Be(30);
         vm.Rotation.Should().Be(RotationDegrees.Rotate90);
         vm.FlipHorizontal.Should().BeTrue();
+        vm.SpeedFactor.Should().Be(1.5);
     }
 
     [Fact]
-    public void CanSave_TrimDisabled_IsTrue()
+    public void CanSave_NoSegments_IsTrue()
     {
         var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { });
 
@@ -86,45 +90,117 @@ public class EditViewModelTests
     }
 
     [Fact]
-    public void CanSave_TrimEnabledWithStartBeforeEnd_IsTrue()
+    public void CanSave_AllSegmentsValid_IsTrue()
     {
-        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { })
-        {
-            TrimEnabled = true,
-            TrimStart = TimeSpan.FromSeconds(5),
-            TrimEnd = TimeSpan.FromSeconds(10)
-        };
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { });
+        vm.AddSegmentCommand.Execute(null);
+        vm.TrimSegments[0].Start = TimeSpan.FromSeconds(5);
+        vm.TrimSegments[0].End = TimeSpan.FromSeconds(10);
 
         vm.CanSave.Should().BeTrue();
     }
 
     [Fact]
-    public void CanSave_TrimEnabledWithStartAtOrAfterEnd_IsFalse()
+    public void CanSave_AnySegmentInvalid_IsFalse()
     {
-        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { })
-        {
-            TrimEnabled = true,
-            TrimStart = TimeSpan.FromSeconds(20),
-            TrimEnd = TimeSpan.FromSeconds(10)
-        };
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { });
+        vm.AddSegmentCommand.Execute(null);
+        vm.TrimSegments[0].Start = TimeSpan.FromSeconds(20);
+        vm.TrimSegments[0].End = TimeSpan.FromSeconds(10);
 
         vm.CanSave.Should().BeFalse();
     }
 
     [Fact]
-    public void SaveCommand_CanExecute_ReflectsCanSaveAfterTrimRangeBecomesInvalid()
+    public void SaveCommand_CanExecute_ReflectsCanSaveAfterASegmentBecomesInvalid()
     {
-        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { })
-        {
-            TrimEnabled = true,
-            TrimStart = TimeSpan.FromSeconds(5),
-            TrimEnd = TimeSpan.FromSeconds(10)
-        };
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { });
+        vm.AddSegmentCommand.Execute(null);
+        vm.TrimSegments[0].Start = TimeSpan.FromSeconds(5);
+        vm.TrimSegments[0].End = TimeSpan.FromSeconds(10);
         vm.SaveCommand.CanExecute(null).Should().BeTrue();
 
-        vm.TrimStart = TimeSpan.FromSeconds(20);
+        vm.TrimSegments[0].Start = TimeSpan.FromSeconds(20);
 
-        vm.SaveCommand.CanExecute(null).Should().BeFalse("SaveCommand.NotifyCanExecuteChanged() must actually be called, not just CanSave's own PropertyChanged");
+        vm.SaveCommand.CanExecute(null).Should().BeFalse("SaveCommand.NotifyCanExecuteChanged() must fire from a segment's own PropertyChanged, not just the collection changing");
+    }
+
+    [Fact]
+    public void AddSegmentCommand_FirstSegment_DefaultsToZeroThroughSourceDuration()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { });
+
+        vm.AddSegmentCommand.Execute(null);
+
+        vm.TrimSegments.Should().HaveCount(1);
+        vm.TrimSegments[0].Start.Should().Be(TimeSpan.Zero);
+        vm.TrimSegments[0].End.Should().Be(TimeSpan.FromSeconds(60));
+        vm.HasTrimSegments.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AddSegmentCommand_SecondSegment_DefaultsStartToPreviousSegmentsEnd()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { });
+        vm.AddSegmentCommand.Execute(null);
+        vm.TrimSegments[0].End = TimeSpan.FromSeconds(20);
+
+        vm.AddSegmentCommand.Execute(null);
+
+        vm.TrimSegments.Should().HaveCount(2);
+        vm.TrimSegments[1].Start.Should().Be(TimeSpan.FromSeconds(20));
+        vm.TrimSegments[1].End.Should().Be(TimeSpan.FromSeconds(60));
+    }
+
+    [Fact]
+    public void RemoveSegmentCommand_RemovesTheGivenSegmentAndClearsHasTrimSegments()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { });
+        vm.AddSegmentCommand.Execute(null);
+        var segment = vm.TrimSegments[0];
+
+        vm.RemoveSegmentCommand.Execute(segment);
+
+        vm.TrimSegments.Should().BeEmpty();
+        vm.HasTrimSegments.Should().BeFalse();
+    }
+
+    [Fact]
+    public void SaveCommand_WithSegments_PassesEditSettingsWithTrimSegmentsSet()
+    {
+        EditSettings? saved = null;
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), e => saved = e, () => { });
+        vm.AddSegmentCommand.Execute(null);
+        vm.TrimSegments[0].Start = TimeSpan.FromSeconds(5);
+        vm.TrimSegments[0].End = TimeSpan.FromSeconds(10);
+
+        vm.SaveCommand.Execute(null);
+
+        saved.Should().NotBeNull();
+        saved!.TrimSegments.Should().Equal(new TrimSegment(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
+    public void SpeedFactor_DefaultsToOne()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { });
+
+        vm.SpeedFactor.Should().Be(1.0);
+    }
+
+    [Fact]
+    public void SaveCommand_SpeedFactorChanged_PassesEditSettingsWithSpeedFactorSet()
+    {
+        EditSettings? saved = null;
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), e => saved = e, () => { })
+        {
+            SpeedFactor = 1.5
+        };
+
+        vm.SaveCommand.Execute(null);
+
+        saved.Should().NotBeNull();
+        saved!.SpeedFactor.Should().Be(1.5);
     }
 
     [Fact]
@@ -182,7 +258,12 @@ public class EditViewModelTests
     [Fact]
     public void ResetCommand_AfterLoadingAnEdit_RevertsAllTogglesToOff()
     {
-        var edit = new EditSettings { Crop = new CropRect(1, 1, 100, 100), MuteAudio = true };
+        var edit = new EditSettings
+        {
+            Crop = new CropRect(1, 1, 100, 100), MuteAudio = true,
+            TrimSegments = new[] { new TrimSegment(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)) },
+            SpeedFactor = 1.5,
+        };
         var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), edit, new FakeThumbnailService(), _ => { }, () => { });
 
         vm.ResetCommand.Execute(null);
@@ -191,6 +272,8 @@ public class EditViewModelTests
         vm.MuteAudio.Should().BeFalse();
         vm.CropWidth.Should().Be(1920);
         vm.CropHeight.Should().Be(1080);
+        vm.TrimSegments.Should().BeEmpty();
+        vm.SpeedFactor.Should().Be(1.0);
     }
 
     [Fact]

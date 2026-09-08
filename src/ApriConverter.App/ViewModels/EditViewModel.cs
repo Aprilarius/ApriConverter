@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using ApriConverter.Core.Abstractions;
@@ -28,9 +29,8 @@ public partial class EditViewModel : ObservableObject
     [ObservableProperty] private string? _previewImagePath;
     [ObservableProperty] private bool _isLoadingPreview;
 
-    [ObservableProperty] private bool _trimEnabled;
-    [ObservableProperty] private TimeSpan _trimStart;
-    [ObservableProperty] private TimeSpan _trimEnd;
+    public ObservableCollection<TrimSegmentViewModel> TrimSegments { get; } = new();
+    [ObservableProperty] private double _speedFactor = 1.0;
 
     [ObservableProperty] private bool _cropEnabled;
     [ObservableProperty] private int _cropX;
@@ -59,7 +59,9 @@ public partial class EditViewModel : ObservableObject
     [ObservableProperty] private bool _flipHorizontal;
     [ObservableProperty] private bool _flipVertical;
 
-    public bool CanSave => !TrimEnabled || TrimStart < TrimEnd;
+    public bool CanSave => TrimSegments.All(s => s.Start < s.End);
+
+    public bool HasTrimSegments => TrimSegments.Count > 0;
 
     public bool CropExceedsSourceBounds => CropEnabled &&
         (CropX < 0 || CropY < 0 || CropX + CropWidth > Source.Width || CropY + CropHeight > Source.Height);
@@ -92,10 +94,6 @@ public partial class EditViewModel : ObservableObject
         WatermarkPosition.Center => (PreviewDisplayHeight - WatermarkBadgeHeight) / 2.0,
         _ => 0
     };
-
-    partial void OnTrimEnabledChanged(bool value) => RaiseCanSaveChanged();
-    partial void OnTrimStartChanged(TimeSpan value) => RaiseCanSaveChanged();
-    partial void OnTrimEndChanged(TimeSpan value) => RaiseCanSaveChanged();
 
     private void RaiseCanSaveChanged()
     {
@@ -136,7 +134,12 @@ public partial class EditViewModel : ObservableObject
 
         CropWidth = source.Width;
         CropHeight = source.Height;
-        TrimEnd = source.Duration;
+
+        TrimSegments.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(HasTrimSegments));
+            RaiseCanSaveChanged();
+        };
 
         if (initialEdit is EditSettings edit)
             LoadFrom(edit);
@@ -144,8 +147,8 @@ public partial class EditViewModel : ObservableObject
 
     private void LoadFrom(EditSettings edit)
     {
-        if (edit.TrimStart is TimeSpan ts) { TrimEnabled = true; TrimStart = ts; }
-        if (edit.TrimEnd is TimeSpan te) { TrimEnabled = true; TrimEnd = te; }
+        foreach (var segment in edit.TrimSegments)
+            AddSegmentViewModel(segment.Start, segment.End);
         if (edit.Crop is CropRect crop)
         {
             CropEnabled = true;
@@ -172,6 +175,14 @@ public partial class EditViewModel : ObservableObject
         Rotation = edit.Rotation;
         FlipHorizontal = edit.FlipHorizontal;
         FlipVertical = edit.FlipVertical;
+        SpeedFactor = edit.SpeedFactor;
+    }
+
+    private void AddSegmentViewModel(TimeSpan start, TimeSpan end)
+    {
+        var segment = new TrimSegmentViewModel { Start = start, End = end };
+        segment.PropertyChanged += (_, _) => RaiseCanSaveChanged();
+        TrimSegments.Add(segment);
     }
 
     [RelayCommand]
@@ -206,9 +217,20 @@ public partial class EditViewModel : ObservableObject
     private void Cancel() => _onCancel();
 
     [RelayCommand]
+    private void AddSegment()
+    {
+        var start = TrimSegments.Count > 0 ? TrimSegments[^1].End : TimeSpan.Zero;
+        AddSegmentViewModel(start, Source.Duration);
+    }
+
+    [RelayCommand]
+    private void RemoveSegment(TrimSegmentViewModel segment) => TrimSegments.Remove(segment);
+
+    [RelayCommand]
     private void Reset()
     {
-        TrimEnabled = false; TrimStart = TimeSpan.Zero; TrimEnd = Source.Duration;
+        TrimSegments.Clear();
+        SpeedFactor = 1.0;
         CropEnabled = false; CropX = 0; CropY = 0; CropWidth = Source.Width; CropHeight = Source.Height;
         WatermarkEnabled = false; WatermarkImagePath = null; WatermarkPosition = WatermarkPosition.BottomRight;
         WatermarkScalePercent = 15; WatermarkOpacityPercent = 100;
@@ -241,19 +263,19 @@ public partial class EditViewModel : ObservableObject
 
     private EditSettings? BuildEditSettings()
     {
-        var hasAnyEdit = TrimEnabled || CropEnabled
+        var hasAnyEdit = TrimSegments.Count > 0 || CropEnabled
             || (WatermarkEnabled && WatermarkImagePath is not null)
             || (SubtitlesEnabled && SubtitleFilePath is not null)
             || AudioTrackIndex is not null || MuteAudio || ReplacementAudioPath is not null
             || BrightnessPercent != 0 || ContrastPercent != 0 || SaturationPercent != 0
-            || Rotation != RotationDegrees.None || FlipHorizontal || FlipVertical;
+            || Rotation != RotationDegrees.None || FlipHorizontal || FlipVertical
+            || SpeedFactor != 1.0;
 
         if (!hasAnyEdit) return null;
 
         return new EditSettings
         {
-            TrimStart = TrimEnabled ? TrimStart : null,
-            TrimEnd = TrimEnabled ? TrimEnd : null,
+            TrimSegments = TrimSegments.Select(s => new TrimSegment(s.Start, s.End)).ToList(),
             Crop = CropEnabled ? new CropRect(CropX, CropY, CropWidth, CropHeight) : null,
             Watermark = WatermarkEnabled && WatermarkImagePath is not null
                 ? new WatermarkSettings { ImagePath = WatermarkImagePath, Position = WatermarkPosition, Scale = WatermarkScalePercent / 100.0, Opacity = WatermarkOpacityPercent / 100.0 }
@@ -267,7 +289,14 @@ public partial class EditViewModel : ObservableObject
             Saturation = SaturationPercent / 100.0,
             Rotation = Rotation,
             FlipHorizontal = FlipHorizontal,
-            FlipVertical = FlipVertical
+            FlipVertical = FlipVertical,
+            SpeedFactor = SpeedFactor
         };
     }
+}
+
+public partial class TrimSegmentViewModel : ObservableObject
+{
+    [ObservableProperty] private TimeSpan _start;
+    [ObservableProperty] private TimeSpan _end;
 }
