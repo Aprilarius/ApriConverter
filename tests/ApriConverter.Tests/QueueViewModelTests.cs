@@ -433,4 +433,55 @@ public class QueueViewModelTests
 
         await startTask; // both original jobs' cancellation lets the awaited task complete
     }
+
+    [Fact]
+    public async Task GetJob_ExistingJobId_ReturnsTheJob()
+    {
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = "C:\\Output" };
+        var vm = new QueueViewModel(new FakeMediaProbe(), new FakeConversionEngine(), outputSettings);
+        await vm.AddFileCommand.ExecuteAsync("C:\\a.mp4");
+
+        var job = vm.GetJob(vm.Items[0].JobId);
+
+        job.Should().NotBeNull();
+        job!.Source.FilePath.Should().Be("C:\\a.mp4");
+    }
+
+    [Fact]
+    public async Task GetJob_UnknownJobId_ReturnsNull()
+    {
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = "C:\\Output" };
+        var vm = new QueueViewModel(new FakeMediaProbe(), new FakeConversionEngine(), outputSettings);
+
+        vm.GetJob(Guid.NewGuid()).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task SetJobEdit_ExistingJob_UpdatesJobAndRefreshesItemViewModel()
+    {
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = "C:\\Output" };
+        var vm = new QueueViewModel(new FakeMediaProbe(), new FakeConversionEngine(), outputSettings);
+        await vm.AddFileCommand.ExecuteAsync("C:\\a.mp4");
+        var jobId = vm.Items[0].JobId;
+        var edit = new EditSettings { MuteAudio = true };
+
+        vm.SetJobEdit(jobId, edit);
+
+        vm.GetJob(jobId)!.Edit.Should().Be(edit);
+        vm.Items[0].HasEdit.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task SetJobEdit_NullEdit_ClearsHasEdit()
+    {
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = "C:\\Output" };
+        var vm = new QueueViewModel(new FakeMediaProbe(), new FakeConversionEngine(), outputSettings);
+        await vm.AddFileCommand.ExecuteAsync("C:\\a.mp4");
+        var jobId = vm.Items[0].JobId;
+        vm.SetJobEdit(jobId, new EditSettings { MuteAudio = true });
+
+        vm.SetJobEdit(jobId, null);
+
+        vm.Items[0].HasEdit.Should().BeFalse();
+    }
 }

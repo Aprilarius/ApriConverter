@@ -69,6 +69,15 @@ public partial class QueueViewModel : ObservableObject
         _maxSimultaneousGpuJobs = Math.Max(1, maxSimultaneousGpuJobs);
     }
 
+    public ConversionJob? GetJob(Guid jobId) => _jobsById.TryGetValue(jobId, out var job) ? job : null;
+
+    public void SetJobEdit(Guid jobId, EditSettings? edit)
+    {
+        if (!_jobsById.TryGetValue(jobId, out var job)) return;
+        job.Edit = edit;
+        Items.First(i => i.JobId == jobId).RefreshFromJob();
+    }
+
     [RelayCommand]
     public async Task AddFileAsync(string filePath)
     {

@@ -28,6 +28,7 @@ public partial class JobItemViewModel : ObservableObject
     [ObservableProperty] private double _progressPercent;
     [ObservableProperty] private TimeSpan? _eta;
     [ObservableProperty] private string? _errorMessage;
+    [ObservableProperty] private bool _hasEdit;
 
     public JobItemViewModel(ConversionJob job)
     {
@@ -41,5 +42,6 @@ public partial class JobItemViewModel : ObservableObject
         ProgressPercent = _job.ProgressPercent;
         Eta = _job.Eta;
         ErrorMessage = _job.ErrorMessage;
+        HasEdit = _job.Edit is not null;
     }
 }
