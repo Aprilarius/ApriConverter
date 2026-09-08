@@ -19,6 +19,12 @@ file sealed class ThrowingHardwareBenchmarkService : IHardwareBenchmarkService
         throw new NotSupportedException("Not exercised in this test file");
 }
 
+file sealed class ThrowingThumbnailServiceForSettingsViewModelTests : IThumbnailService
+{
+    public Task GenerateThumbnailAsync(string sourceFilePath, TimeSpan atTime, string outputImagePath, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Not exercised in SettingsViewModel tests");
+}
+
 public class SettingsViewModelTests : IDisposable
 {
     private readonly string _settingsFile = Path.Combine(Path.GetTempPath(), $"apriconverter-settings-vm-{Guid.NewGuid()}.json");
@@ -31,7 +37,7 @@ public class SettingsViewModelTests : IDisposable
         var queue = new QueueViewModel(new ThrowingMediaProbe(), new ThrowingConversionEngine(), outputSettings);
         var hardwareInfo = new HardwareInfoViewModel(new FixedHardwareInfoProvider());
         var history = new HistoryViewModel();
-        var mainViewModel = new MainViewModel(navigation, queue, outputSettings, hardwareInfo, history, new ThrowingHardwareBenchmarkService(), store, new FakeThemeServiceForSettingsTests());
+        var mainViewModel = new MainViewModel(navigation, queue, outputSettings, hardwareInfo, history, new ThrowingHardwareBenchmarkService(), new ThrowingThumbnailServiceForSettingsViewModelTests(), store, new FakeThemeServiceForSettingsTests());
         return (mainViewModel.Settings, store);
     }
 

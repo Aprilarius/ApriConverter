@@ -7,7 +7,8 @@ public enum AppSection
 {
     Convert,
     History,
-    Settings
+    Settings,
+    Edit
 }
 
 /// <summary>Drives which top-level section the sidebar shows. Convert itself has its own
@@ -19,12 +20,14 @@ public partial class NavigationViewModel : ObservableObject
     public bool IsConvertActive => CurrentSection == AppSection.Convert;
     public bool IsHistoryActive => CurrentSection == AppSection.History;
     public bool IsSettingsActive => CurrentSection == AppSection.Settings;
+    public bool IsEditActive => CurrentSection == AppSection.Edit;
 
     partial void OnCurrentSectionChanged(AppSection value)
     {
         OnPropertyChanged(nameof(IsConvertActive));
         OnPropertyChanged(nameof(IsHistoryActive));
         OnPropertyChanged(nameof(IsSettingsActive));
+        OnPropertyChanged(nameof(IsEditActive));
     }
 
     [RelayCommand]
