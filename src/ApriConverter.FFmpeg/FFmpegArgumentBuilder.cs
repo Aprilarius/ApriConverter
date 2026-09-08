@@ -18,22 +18,27 @@ public static class FFmpegArgumentBuilder
         args.Add("-i");
         args.Add(inputFilePath);
 
-        var hasReplacementAudio = edit?.ReplacementAudioPath is not null;
-        if (edit?.ReplacementAudioPath is string replacementAudioPath)
+        var hasReplacementAudio = edit?.MuteAudio != true && edit?.ReplacementAudioPath is not null;
+        if (hasReplacementAudio)
         {
             args.Add("-i");
-            args.Add(replacementAudioPath);
+            args.Add(edit!.ReplacementAudioPath);
         }
 
         if (edit?.TrimEnd is TimeSpan trimEnd)
         {
             var duration = edit.TrimStart is TimeSpan startForDuration ? trimEnd - startForDuration : trimEnd;
-            args.Add("-t");
-            args.Add(duration.TotalSeconds.ToString(CultureInfo.InvariantCulture));
+            if (duration > TimeSpan.Zero)
+            {
+                args.Add("-t");
+                args.Add(duration.TotalSeconds.ToString(CultureInfo.InvariantCulture));
+            }
         }
 
         var editFilterChain = FFmpegFilterGraphBuilder.Build(edit, sourceWidth, sourceHeight);
-        var finalVideoFilter = CombineWithOutputScale(editFilterChain, encoding.Width, encoding.Height);
+        var finalVideoFilter = CombineWithOutputScale(editFilterChain, encoding.Width, encoding.Height, edit?.Watermark is not null);
+        if (finalVideoFilter is not null && encoding.VideoCodec == VideoCodec.Copy)
+            throw new InvalidOperationException("Нельзя применить видеофильтры (обрезка, кадрирование, водяной знак, фильтры) при копировании видеопотока без перекодирования — выберите другой видеокодек.");
         if (finalVideoFilter is not null)
         {
             args.Add("-vf");
@@ -47,7 +52,7 @@ public static class FFmpegArgumentBuilder
             args.Add("-map");
             args.Add("1:a:0");
         }
-        else if (edit?.AudioTrackIndex is int audioTrackIndex)
+        else if (edit?.MuteAudio != true && edit?.AudioTrackIndex is int audioTrackIndex)
         {
             args.Add("-map");
             args.Add("0:v:0");
@@ -96,7 +101,7 @@ public static class FFmpegArgumentBuilder
         return args;
     }
 
-    private static string? CombineWithOutputScale(string? editFilterChain, int? outputWidth, int? outputHeight)
+    private static string? CombineWithOutputScale(string? editFilterChain, int? outputWidth, int? outputHeight, bool hasExplicitLabels)
     {
         if (outputWidth is not int w || outputHeight is not int h)
             return editFilterChain;
@@ -105,7 +110,7 @@ public static class FFmpegArgumentBuilder
         if (editFilterChain is null)
             return scale;
 
-        if (editFilterChain.Contains("[out]"))
+        if (hasExplicitLabels)
         {
             // Explicit-label graph (watermark path) — retarget the final label to [prescale]
             // and append the output-resolution scale as the graph's new terminal step.

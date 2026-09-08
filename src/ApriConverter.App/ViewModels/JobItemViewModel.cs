@@ -25,6 +25,11 @@ public partial class JobItemViewModel : ObservableObject
     }
 
     [ObservableProperty] private JobStatus _status;
+
+    public bool CanEdit => Status == JobStatus.Queued;
+
+    partial void OnStatusChanged(JobStatus value) => OnPropertyChanged(nameof(CanEdit));
+
     [ObservableProperty] private double _progressPercent;
     [ObservableProperty] private TimeSpan? _eta;
     [ObservableProperty] private string? _errorMessage;

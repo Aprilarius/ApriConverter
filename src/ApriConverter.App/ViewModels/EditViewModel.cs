@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using ApriConverter.Core.Abstractions;
 using ApriConverter.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -60,6 +61,14 @@ public partial class EditViewModel : ObservableObject
 
     public bool CanSave => !TrimEnabled || TrimStart < TrimEnd;
 
+    public bool CropExceedsSourceBounds => CropEnabled &&
+        (CropX < 0 || CropY < 0 || CropX + CropWidth > Source.Width || CropY + CropHeight > Source.Height);
+
+    public IReadOnlyList<int?> AudioTrackOptions =>
+        Enumerable.Range(0, Math.Max(AudioTrackCount, 1)).Select(i => (int?)i).Prepend(null).ToList();
+
+    public bool HasMultipleAudioTracks => AudioTrackCount > 1;
+
     public double PreviewDisplayHeight => Source.Width > 0 ? PreviewDisplayWidth * Source.Height / Source.Width : 270.0;
     private double DisplayScale => Source.Width > 0 ? PreviewDisplayWidth / Source.Width : 1.0;
 
@@ -111,7 +120,10 @@ public partial class EditViewModel : ObservableObject
         OnPropertyChanged(nameof(CropOverlayTop));
         OnPropertyChanged(nameof(CropOverlayWidth));
         OnPropertyChanged(nameof(CropOverlayHeight));
+        OnPropertyChanged(nameof(CropExceedsSourceBounds));
     }
+
+    partial void OnCropEnabledChanged(bool value) => OnPropertyChanged(nameof(CropExceedsSourceBounds));
 
     public EditViewModel(Guid jobId, MediaFile source, EditSettings? initialEdit, IThumbnailService thumbnailService, Action<EditSettings?> onSave, Action onCancel)
     {
@@ -229,7 +241,9 @@ public partial class EditViewModel : ObservableObject
 
     private EditSettings? BuildEditSettings()
     {
-        var hasAnyEdit = TrimEnabled || CropEnabled || WatermarkEnabled || SubtitlesEnabled
+        var hasAnyEdit = TrimEnabled || CropEnabled
+            || (WatermarkEnabled && WatermarkImagePath is not null)
+            || (SubtitlesEnabled && SubtitleFilePath is not null)
             || AudioTrackIndex is not null || MuteAudio || ReplacementAudioPath is not null
             || BrightnessPercent != 0 || ContrastPercent != 0 || SaturationPercent != 0
             || Rotation != RotationDegrees.None || FlipHorizontal || FlipVertical;

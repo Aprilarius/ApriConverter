@@ -207,11 +207,21 @@
                                                 <Button Grid.Column="4" Style="{StaticResource BtnIconStyle}"
                                                         Command="{Binding DataContext.OpenEditorCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding JobId}"
+                                                        IsEnabled="{Binding CanEdit}"
                                                         ToolTip="Редактировать">
-                                                    <Path Width="14" Height="14" Stretch="Uniform"
-                                                          Stroke="{Binding HasEdit, Converter={StaticResource BoolToAccentOrNeutralBrushConverter}}"
-                                                          StrokeThickness="2"
-                                                          Data="M17 3 A2.83,2.83 0 0 1 21 7 L8 20 L3 21 L4 16 Z"/>
+                                                    <Path Width="14" Height="14" Stretch="Uniform" StrokeThickness="2"
+                                                          Data="M17 3 A2.83,2.83 0 0 1 21 7 L8 20 L3 21 L4 16 Z">
+                                                        <Path.Style>
+                                                            <Style TargetType="Path">
+                                                                <Setter Property="Stroke" Value="{DynamicResource Neutral600Brush}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding HasEdit}" Value="True">
+                                                                        <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Path.Style>
+                                                    </Path>
                                                 </Button>
                                                 <Button Grid.Column="5" Style="{StaticResource BtnIconStyle}"
                                                         Command="{Binding DataContext.Queue.CancelJobCommand, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -561,7 +571,7 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="Редактировать" Style="{StaticResource H1Style}"/>
+                        <TextBlock Text="Edit" Style="{StaticResource H1Style}"/>
                         <StackPanel Grid.Column="1" Orientation="Horizontal">
                             <Button Content="Сбросить" Style="{StaticResource BtnSecondaryStyle}" Margin="0,0,10,0" Command="{Binding Editor.ResetCommand}"/>
                             <Button Content="Отмена" Style="{StaticResource BtnSecondaryStyle}" Margin="0,0,10,0" Command="{Binding Editor.CancelCommand}"/>
@@ -639,6 +649,8 @@
                                             <StackPanel Grid.Column="4"><TextBlock Text="Ширина" Style="{StaticResource FieldLabelStyle}"/><TextBox Text="{Binding Editor.CropWidth}"/></StackPanel>
                                             <StackPanel Grid.Column="6"><TextBlock Text="Высота" Style="{StaticResource FieldLabelStyle}"/><TextBox Text="{Binding Editor.CropHeight}"/></StackPanel>
                                         </Grid>
+                                        <TextBlock Text="Значения будут обрезаны по границам кадра при конвертации" Foreground="{DynamicResource AccentBrush}" FontSize="12" Margin="0,6,0,0"
+                                                   Visibility="{Binding Editor.CropExceedsSourceBounds, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                     </StackPanel>
                                 </Expander>
 
@@ -672,7 +684,7 @@
 
                                 <Expander Header="Субтитры" IsExpanded="{Binding Editor.SubtitlesEnabled, Mode=OneWay}" Margin="0,0,0,12">
                                     <StackPanel Margin="0,12,0,0">
-                                        <CheckBox Content="Вжигать субтитры в видео" IsChecked="{Binding Editor.SubtitlesEnabled}" Margin="0,0,0,8"/>
+                                        <CheckBox Content="Встроить субтитры в видео" IsChecked="{Binding Editor.SubtitlesEnabled}" Margin="0,0,0,8"/>
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
@@ -687,8 +699,16 @@
                                 <Expander Header="Аудио" Margin="0,0,0,12">
                                     <StackPanel Margin="0,12,0,0">
                                         <TextBlock Text="{Binding Editor.AudioTrackCount, StringFormat='Найдено аудиодорожек: {0}'}" Style="{StaticResource BodyMutedStyle}" Margin="0,0,0,8"/>
-                                        <TextBlock Text="Номер дорожки (пусто = по умолчанию)" Style="{StaticResource FieldLabelStyle}"/>
-                                        <TextBox Text="{Binding Editor.AudioTrackIndex, TargetNullValue=''}" Margin="0,0,0,8"/>
+                                        <StackPanel Visibility="{Binding Editor.HasMultipleAudioTracks, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <TextBlock Text="Аудиодорожка" Style="{StaticResource FieldLabelStyle}"/>
+                                            <ComboBox ItemsSource="{Binding Editor.AudioTrackOptions}" SelectedItem="{Binding Editor.AudioTrackIndex}" Margin="0,0,0,8">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding Converter={StaticResource AudioTrackIndexLabelConverter}}"/>
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                        </StackPanel>
                                         <CheckBox Content="Без звука" IsChecked="{Binding Editor.MuteAudio}" Margin="0,0,0,8"/>
                                         <Grid IsEnabled="{Binding Editor.MuteAudio, Converter={StaticResource InverseBoolConverter}}">
                                             <Grid.ColumnDefinitions>

@@ -1,3 +1,4 @@
+using System.IO;
 using ApriConverter.App.Abstractions;
 using ApriConverter.Core.Abstractions;
 using ApriConverter.Core.Models;
@@ -62,7 +63,16 @@ public partial class MainViewModel : ObservableObject
 
         Editor = new EditViewModel(jobId, job.Source, job.Edit, _thumbnailService,
             edit => Queue.SetJobEdit(jobId, edit),
-            () => Navigation.CurrentSection = AppSection.Convert);
+            () =>
+            {
+                Navigation.CurrentSection = AppSection.Convert;
+                if (Editor?.PreviewImagePath is string previewPath && File.Exists(previewPath))
+                {
+                    try { File.Delete(previewPath); }
+                    catch (IOException) { /* best-effort cleanup — not fatal if the file is still locked */ }
+                }
+                Editor = null;
+            });
         Navigation.CurrentSection = AppSection.Edit;
         _ = Editor.LoadPreviewCommand.ExecuteAsync(null);
     }

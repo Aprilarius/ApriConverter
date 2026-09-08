@@ -15,7 +15,7 @@
     <conv:RotationDegreesEqualsConverter x:Key="RotationDegreesEqualsConverter"/>
     <conv:InverseBoolConverter x:Key="InverseBoolConverter"/>
     <conv:PresetSelectedBorderConverter x:Key="PresetSelectedBorderConverter"/>
-    <conv:BoolToAccentOrNeutralBrushConverter x:Key="BoolToAccentOrNeutralBrushConverter"/>
+    <conv:AudioTrackIndexLabelConverter x:Key="AudioTrackIndexLabelConverter"/>
     <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
 
     <!-- ==================== .hr — a strong 2px rule ==================== -->
@@ -415,5 +415,19 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <Style TargetType="Expander">
+        <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}"/>
+        <Setter Property="FontFamily" Value="{DynamicResource BodyFontFamily}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        <Setter Property="Padding" Value="0,8"/>
+    </Style>
+
+    <Style TargetType="Slider">
+        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="Height" Value="24"/>
     </Style>
 </ResourceDictionary>

@@ -246,4 +246,56 @@ public class EditViewModelTests
         vm.CropOverlayWidth.Should().Be(200);
         vm.CropOverlayHeight.Should().Be(100);
     }
+
+    [Fact]
+    public void CropExceedsSourceBounds_CropWithinFrame_IsFalse()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { })
+        {
+            CropEnabled = true, CropX = 0, CropY = 0, CropWidth = 1920, CropHeight = 1080
+        };
+
+        vm.CropExceedsSourceBounds.Should().BeFalse();
+    }
+
+    [Fact]
+    public void CropExceedsSourceBounds_CropPastRightEdge_IsTrue()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { })
+        {
+            CropEnabled = true, CropX = 1800, CropY = 0, CropWidth = 500, CropHeight = 500
+        };
+
+        vm.CropExceedsSourceBounds.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AudioTrackOptions_ThreeTracks_ContainsNullPlusZeroOneTwo()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(audioTrackCount: 3), null, new FakeThumbnailService(), _ => { }, () => { });
+
+        vm.AudioTrackOptions.Should().Equal(new int?[] { null, 0, 1, 2 });
+    }
+
+    [Fact]
+    public void HasMultipleAudioTracks_OneTrack_IsFalse()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(audioTrackCount: 1), null, new FakeThumbnailService(), _ => { }, () => { });
+
+        vm.HasMultipleAudioTracks.Should().BeFalse();
+    }
+
+    [Fact]
+    public void SaveCommand_WatermarkEnabledButNoImageChosen_PassesNullEditSettings()
+    {
+        EditSettings? saved = new EditSettings();
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), e => saved = e, () => { })
+        {
+            WatermarkEnabled = true // no WatermarkImagePath set
+        };
+
+        vm.SaveCommand.Execute(null);
+
+        saved.Should().BeNull("enabling watermark without choosing a file should not count as a real edit");
+    }
 }

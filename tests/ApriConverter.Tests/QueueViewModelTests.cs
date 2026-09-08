@@ -484,4 +484,23 @@ public class QueueViewModelTests
 
         vm.Items[0].HasEdit.Should().BeFalse();
     }
+
+    [Fact]
+    public async Task JobItemViewModel_CanEdit_FalseOnceJobIsRunning()
+    {
+        var engine = new ControllableFakeConversionEngine();
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = "C:\\Output" };
+        var vm = new QueueViewModel(new FakeMediaProbe(), engine, outputSettings);
+        vm.Configure(maxConcurrency: 1, maxSimultaneousGpuJobs: 1);
+        await vm.AddFileCommand.ExecuteAsync("C:\\a.mp4");
+        vm.Items[0].CanEdit.Should().BeTrue();
+
+        var startTask = vm.StartQueueCommand.ExecuteAsync(null);
+        await Task.Delay(20);
+
+        vm.Items[0].CanEdit.Should().BeFalse();
+
+        engine.GateFor(vm.Items[0].JobId).TrySetResult();
+        await startTask;
+    }
 }

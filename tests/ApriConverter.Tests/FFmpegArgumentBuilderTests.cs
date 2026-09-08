@@ -270,4 +270,39 @@ public class FFmpegArgumentBuilderTests
         args.Should().ContainInOrder("-i", "in.mp4", "-i", "C:\\music.mp3");
         args.Should().ContainInOrder("-map", "0:v:0", "-map", "1:a:0");
     }
+
+    [Fact]
+    public void Build_MuteAudioWithReplacementPathAlsoSet_DoesNotOpenSecondInputOrMap()
+    {
+        var encoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 };
+        var edit = new EditSettings { MuteAudio = true, ReplacementAudioPath = "C:\\music.mp3" };
+
+        var args = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4", edit, 1920, 1080);
+
+        args.Should().NotContain("C:\\music.mp3");
+        args.Should().NotContain("-map");
+        args.Should().Contain("-an");
+    }
+
+    [Fact]
+    public void Build_TrimEndBeforeTrimStart_OmitsTArgumentInsteadOfEmittingNegativeDuration()
+    {
+        var encoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 };
+        var edit = new EditSettings { TrimStart = TimeSpan.FromSeconds(20), TrimEnd = TimeSpan.FromSeconds(10) };
+
+        var args = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4", edit, 1920, 1080);
+
+        args.Should().NotContain("-t");
+    }
+
+    [Fact]
+    public void Build_VideoCopyWithEditFilters_ThrowsInsteadOfProducingAnInvalidFfmpegCommand()
+    {
+        var encoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.Copy, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 };
+        var edit = new EditSettings { Crop = new CropRect(0, 0, 640, 480) };
+
+        var act = () => FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4", edit, 1920, 1080);
+
+        act.Should().Throw<InvalidOperationException>();
+    }
 }
