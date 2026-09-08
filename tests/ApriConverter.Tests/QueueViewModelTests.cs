@@ -56,6 +56,13 @@ file sealed class FakeConversionEngine : IConversionEngine
     }
 }
 
+// NOTE: these parallel-scheduling tests run under xUnit, which has no SynchronizationContext —
+// continuations here execute on thread-pool threads, not serialized onto a single UI thread the
+// way the real WPF app guarantees. These tests correctly pin the SCHEDULING LOGIC (concurrency
+// limits, GPU-slot accounting, auto-advance), but they do not exercise — and cannot prove —
+// the production thread-safety argument, which rests on FFmpegProcessRunner never calling
+// ConfigureAwait(false) (verified separately during Task 10's review). Treat these as logic
+// tests, not concurrency-safety tests.
 file sealed class ControllableFakeConversionEngine : IConversionEngine
 {
     private readonly Dictionary<Guid, TaskCompletionSource> _gates = new();

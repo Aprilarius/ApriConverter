@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using ApriConverter.Core;
 using ApriConverter.Core.Abstractions;
 using ApriConverter.Core.Exceptions;
@@ -13,12 +14,14 @@ public sealed class FFmpegHardwareBenchmarkService : IHardwareBenchmarkService
     private readonly IFFmpegLocator _locator;
     private readonly IHardwareEncoderProbe _encoderProbe;
     private readonly IHardwareInfoProvider _hardwareInfoProvider;
+    private readonly HardwareCapabilities _hardwareCapabilities;
 
-    public FFmpegHardwareBenchmarkService(IFFmpegLocator locator, IHardwareEncoderProbe encoderProbe, IHardwareInfoProvider hardwareInfoProvider)
+    public FFmpegHardwareBenchmarkService(IFFmpegLocator locator, IHardwareEncoderProbe encoderProbe, IHardwareInfoProvider hardwareInfoProvider, HardwareCapabilities hardwareCapabilities)
     {
         _locator = locator;
         _encoderProbe = encoderProbe;
         _hardwareInfoProvider = hardwareInfoProvider;
+        _hardwareCapabilities = hardwareCapabilities;
     }
 
     public async Task<BenchmarkReport> RunAsync(IProgress<string> statusProgress, CancellationToken cancellationToken = default)
@@ -31,7 +34,9 @@ public sealed class FFmpegHardwareBenchmarkService : IHardwareBenchmarkService
         if (softwareSpeed is double swSpeed)
             results.Add(new BenchmarkResult("CPU (libx264)", swSpeed));
 
-        var availableHardware = await _encoderProbe.DetectAvailableEncodersAsync(cancellationToken);
+        var availableHardware = _hardwareCapabilities.AvailableEncoders.Count > 0
+            ? _hardwareCapabilities.AvailableEncoders
+            : await _encoderProbe.DetectAvailableEncodersAsync(cancellationToken);
         foreach (var kind in availableHardware)
         {
             statusProgress.Report($"Тестируем {kind}…");
@@ -55,7 +60,7 @@ public sealed class FFmpegHardwareBenchmarkService : IHardwareBenchmarkService
             UseShellExecute = false,
             CreateNoWindow = true
         };
-        foreach (var arg in new[] { "-f", "lavfi", "-i", $"testsrc=duration={ClipDurationSeconds}:size=1280x720:rate=30", "-c:v", encoderName, "-f", "null", "-" })
+        foreach (var arg in new[] { "-f", "lavfi", "-i", $"testsrc=duration={ClipDurationSeconds.ToString(CultureInfo.InvariantCulture)}:size=1280x720:rate=30", "-c:v", encoderName, "-f", "null", "-" })
             psi.ArgumentList.Add(arg);
 
         var stopwatch = Stopwatch.StartNew();

@@ -82,6 +82,9 @@ public partial class App : Application
     {
         var capabilities = Host.Services.GetRequiredService<HardwareCapabilities>();
         var probe = Host.Services.GetRequiredService<IHardwareEncoderProbe>();
+        var outputSettings = Host.Services.GetRequiredService<OutputSettingsViewModel>();
+        capabilities.Detected += (_, _) => outputSettings.RefreshHardwareAccel();
+
         try
         {
             await capabilities.DetectAsync(probe);
@@ -89,11 +92,7 @@ public partial class App : Application
         catch (Exception ex)
         {
             Log.Warning(ex, "Hardware encoder detection failed — continuing with software encoding only");
-            return;
         }
-
-        var outputSettings = Host.Services.GetRequiredService<OutputSettingsViewModel>();
-        outputSettings.RefreshHardwareAccel();
     }
 
     protected override async void OnExit(ExitEventArgs e)

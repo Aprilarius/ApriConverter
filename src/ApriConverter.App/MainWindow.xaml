@@ -82,7 +82,7 @@
                     </StackPanel>
                     <Border VerticalAlignment="Bottom" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="16,12,16,0">
                         <Border Background="Transparent" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" Padding="10,3" HorizontalAlignment="Left">
-                            <TextBlock Text="v0.1.0 · Phase 1" FontSize="10" Foreground="{DynamicResource AccentBrush}"/>
+                            <TextBlock Text="v0.2.0 · Phase 2" FontSize="10" Foreground="{DynamicResource AccentBrush}"/>
                         </Border>
                     </Border>
                 </Grid>
@@ -377,13 +377,13 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock Text="GPU acceleration" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource OnSurfaceBrush}"/>
-                                <TextBlock Text="Use hardware encoding when available" Style="{StaticResource BodyMutedStyle}" FontSize="12.5"/>
+                                <TextBlock Text="Аппаратное ускорение" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource OnSurfaceBrush}"/>
+                                <TextBlock Text="Использовать аппаратное кодирование, когда доступно" Style="{StaticResource BodyMutedStyle}" FontSize="12.5"/>
                             </StackPanel>
                             <Border Grid.Column="1" Style="{StaticResource SegContainerStyle}" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal">
-                                    <RadioButton Content="On" GroupName="gpu" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Settings.GpuAcceleration}"/>
-                                    <RadioButton Content="Off" GroupName="gpu" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.GpuAcceleration, Converter={StaticResource InverseBoolConverter}}"/>
+                                    <RadioButton Content="Вкл" GroupName="gpu" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Settings.GpuAcceleration}"/>
+                                    <RadioButton Content="Выкл" GroupName="gpu" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.GpuAcceleration, Converter={StaticResource InverseBoolConverter}}"/>
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -395,16 +395,19 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock Text="Simultaneous conversions" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource OnSurfaceBrush}"/>
-                                <TextBlock Text="Higher values use more CPU/GPU at once" Style="{StaticResource BodyMutedStyle}" FontSize="12.5"/>
+                                <TextBlock Text="Одновременные конвертации" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource OnSurfaceBrush}"/>
+                                <TextBlock Text="Больше значение — больше нагрузка на CPU/GPU одновременно" Style="{StaticResource BodyMutedStyle}" FontSize="12.5"/>
                             </StackPanel>
-                            <Border Grid.Column="1" Style="{StaticResource SegContainerStyle}" VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Content="1" GroupName="conc" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Settings.SimultaneousConversions, Converter={StaticResource IntEqualsConverter}, ConverterParameter=1}"/>
-                                    <RadioButton Content="2" GroupName="conc" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.SimultaneousConversions, Converter={StaticResource IntEqualsConverter}, ConverterParameter=2}"/>
-                                    <RadioButton Content="4" GroupName="conc" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.SimultaneousConversions, Converter={StaticResource IntEqualsConverter}, ConverterParameter=4}"/>
-                                </StackPanel>
-                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <Border Style="{StaticResource SegContainerStyle}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Content="1" GroupName="conc" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Settings.SimultaneousConversions, Converter={StaticResource IntEqualsConverter}, ConverterParameter=1}"/>
+                                        <RadioButton Content="2" GroupName="conc" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.SimultaneousConversions, Converter={StaticResource IntEqualsConverter}, ConverterParameter=2}"/>
+                                        <RadioButton Content="4" GroupName="conc" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.SimultaneousConversions, Converter={StaticResource IntEqualsConverter}, ConverterParameter=4}"/>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="{Binding Settings.SimultaneousConversions, StringFormat='Текущее значение: {0}'}" Style="{StaticResource BodyMutedStyle}" FontSize="11" Margin="0,4,0,0" HorizontalAlignment="Right"/>
+                            </StackPanel>
                         </Grid>
                         <Border Style="{StaticResource HrStyle}" Height="1" Margin="0,0,0,16"/>
 
@@ -496,8 +499,8 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock Text="Delete originals after conversion" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource OnSurfaceBrush}"/>
-                                <TextBlock Text="Source files move to the Recycle Bin" Style="{StaticResource BodyMutedStyle}" FontSize="12.5"/>
+                                <TextBlock Text="Удалять исходники после конвертации" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource OnSurfaceBrush}"/>
+                                <TextBlock Text="Исходные файлы переносятся в корзину" Style="{StaticResource BodyMutedStyle}" FontSize="12.5"/>
                             </StackPanel>
                             <Border Grid.Column="1" Style="{StaticResource SegContainerStyle}" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal">
@@ -512,8 +515,8 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock Text="Notify when a batch finishes" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource OnSurfaceBrush}"/>
-                                <TextBlock Text="Show a Windows notification" Style="{StaticResource BodyMutedStyle}" FontSize="12.5"/>
+                                <TextBlock Text="Уведомлять по завершении пакета" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource OnSurfaceBrush}"/>
+                                <TextBlock Text="Показывать уведомление Windows" Style="{StaticResource BodyMutedStyle}" FontSize="12.5"/>
                             </StackPanel>
                             <Border Grid.Column="1" Style="{StaticResource SegContainerStyle}" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal">
@@ -529,7 +532,7 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="ApriConverter 0.1.0 (Phase 1) · Windows" Style="{StaticResource BodyMutedStyle}" FontSize="12" VerticalAlignment="Center"/>
+                            <TextBlock Text="ApriConverter 0.2.0 (Phase 2) · Windows" Style="{StaticResource BodyMutedStyle}" FontSize="12" VerticalAlignment="Center"/>
                             <Button Grid.Column="1" Content="Save changes" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding Settings.SaveCommand}"/>
                         </Grid>
                     </StackPanel>
@@ -540,15 +543,15 @@
                     <Border Background="{DynamicResource SurfaceBrush}" Width="520" MaxHeight="620" Padding="24" Effect="{DynamicResource ShadowLg}">
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-                                <Button Content="Cancel" Style="{StaticResource BtnSecondaryStyle}" Margin="0,0,10,0" Command="{Binding OutputSettings.CloseDialogCommand}"/>
-                                <Button Content="Apply" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding OutputSettings.CloseDialogCommand}"/>
+                                <Button Content="Отмена" Style="{StaticResource BtnSecondaryStyle}" Margin="0,0,10,0" Command="{Binding OutputSettings.CloseDialogCommand}"/>
+                                <Button Content="Применить" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding OutputSettings.CloseDialogCommand}"/>
                             </StackPanel>
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel>
-                            <TextBlock Text="Output settings" FontFamily="{DynamicResource HeadingFontFamily}" FontWeight="ExtraBold" FontSize="20" Margin="0,0,0,16"
+                            <TextBlock Text="Настройки вывода" FontFamily="{DynamicResource HeadingFontFamily}" FontWeight="ExtraBold" FontSize="20" Margin="0,0,0,16"
                                        Foreground="{DynamicResource OnSurfaceBrush}"/>
 
-                            <TextBlock Text="Output format" Style="{StaticResource FieldLabelStyle}"/>
+                            <TextBlock Text="Формат вывода" Style="{StaticResource FieldLabelStyle}"/>
                             <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,0,0,16">
                                 <StackPanel Orientation="Horizontal">
                                     <RadioButton Content="MP4" GroupName="fmt" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding OutputSettings.Container, Converter={StaticResource ContainerEqualsConverter}, ConverterParameter=Mp4}"/>
@@ -585,7 +588,7 @@
                                 </StackPanel>
                             </Grid>
 
-                            <TextBlock Text="Quality preset" Style="{StaticResource FieldLabelStyle}"/>
+                            <TextBlock Text="Пресет качества" Style="{StaticResource FieldLabelStyle}"/>
                             <ItemsControl ItemsSource="{Binding OutputSettings.Presets}" Margin="0,0,0,16">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
@@ -610,14 +613,14 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <TextBlock Text="Save to" Style="{StaticResource FieldLabelStyle}"/>
+                            <TextBlock Text="Сохранить в" Style="{StaticResource FieldLabelStyle}"/>
                             <Grid Margin="0,0,0,4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBox Text="{Binding OutputSettings.OutputFolder}" IsReadOnly="True"/>
-                                <Button Grid.Column="1" Content="Browse" Style="{StaticResource BtnSecondaryStyle}" Margin="8,0,0,0" Command="{Binding OutputSettings.BrowseOutputFolderCommand}"/>
+                                <Button Grid.Column="1" Content="Обзор" Style="{StaticResource BtnSecondaryStyle}" Margin="8,0,0,0" Command="{Binding OutputSettings.BrowseOutputFolderCommand}"/>
                             </Grid>
                             </StackPanel>
                             </ScrollViewer>

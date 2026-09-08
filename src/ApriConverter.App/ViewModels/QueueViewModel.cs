@@ -19,6 +19,7 @@ public partial class QueueViewModel : ObservableObject
     private readonly OutputSettingsViewModel _outputSettings;
     private readonly ILogger<QueueViewModel> _logger;
     private readonly Dictionary<Guid, CancellationTokenSource> _runningJobs = new();
+    private readonly Dictionary<Guid, ConversionJob> _jobsById = new();
     private int _maxConcurrency = 1;
     private int _maxSimultaneousGpuJobs = 1;
     private bool _isQueuePaused;
@@ -80,12 +81,18 @@ public partial class QueueViewModel : ObservableObject
             OutputFilePath = BuildOutputPath(mediaFile)
         };
         _queue.Add(job);
+        _jobsById[job.Id] = job;
         Items.Add(new JobItemViewModel(job));
     }
 
     /// <summary>Fills every free concurrency slot with the next runnable queued job, respecting
     /// the GPU-job limit. Called explicitly by the "Convert all" button, and automatically by
     /// each job's completion so the queue keeps itself moving without further clicks.</summary>
+    /// <remarks>Declared as async Task (not a plain void method) specifically so this remains
+    /// an IAsyncRelayCommand — StartQueueCommand.ExecuteAsync(...) is called throughout the
+    /// test suite and by MainWindow.xaml's bindings. The body itself is synchronous (job starts
+    /// are fire-and-forget via `_ = RunJobAsync(job)`); this is a deliberate, reviewed trade-off,
+    /// not an oversight.</remarks>
     [RelayCommand]
     public async Task StartQueueAsync()
     {
@@ -101,7 +108,7 @@ public partial class QueueViewModel : ObservableObject
 
     private ConversionJob? SelectNextRunnableJob()
     {
-        var runningGpuCount = _runningJobs.Keys.Count(id => _queue.Jobs.First(j => j.Id == id).Encoding.HardwareAccel is not null);
+        var runningGpuCount = _runningJobs.Keys.Count(id => _jobsById[id].Encoding.HardwareAccel is not null);
         foreach (var job in _queue.Jobs.Where(j => j.Status == JobStatus.Queued))
         {
             var isGpuJob = job.Encoding.HardwareAccel is not null;
@@ -204,7 +211,7 @@ public partial class QueueViewModel : ObservableObject
 
     private void RecalculateOverallProgress()
     {
-        var running = _runningJobs.Keys.Select(id => _queue.Jobs.First(j => j.Id == id)).ToList();
+        var running = _runningJobs.Keys.Select(id => _jobsById[id]).ToList();
         OverallProgressPercent = running.Count == 0 ? 0 : running.Average(j => j.ProgressPercent);
     }
 

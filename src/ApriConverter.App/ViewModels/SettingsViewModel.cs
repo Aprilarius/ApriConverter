@@ -5,11 +5,11 @@ using Microsoft.Win32;
 
 namespace ApriConverter.App.ViewModels;
 
-/// <summary>Backs the Settings screen. Persists every field via ISettingsStore; note that
-/// GpuAcceleration/SimultaneousConversions/DeleteOriginalsAfterConversion/NotifyWhenBatchFinishes
-/// are saved and loaded correctly today but are not yet consumed by the encoding pipeline —
-/// that wiring is Phase 2+ (hardware acceleration, resource limits) and later phases
-/// (delete-after-convert, toast notifications).</summary>
+/// <summary>Backs the Settings screen. Persists every field via ISettingsStore.
+/// GpuAcceleration/SimultaneousConversions/PreferredHardwareAccel/MaxCpuThreads/ProcessPriority/
+/// MaxSimultaneousGpuJobs are all fully consumed by the encoding pipeline as of Phase 2.
+/// DeleteOriginalsAfterConversion/NotifyWhenBatchFinishes remain persisted-but-not-yet-consumed —
+/// that wiring is a later phase (delete-after-convert, toast notifications).</summary>
 public partial class SettingsViewModel : ObservableObject
 {
     private readonly ISettingsStore _settingsStore;
