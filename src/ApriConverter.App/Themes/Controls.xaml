@@ -13,6 +13,7 @@
     <conv:ContainerEqualsConverter x:Key="ContainerEqualsConverter"/>
     <conv:InverseBoolConverter x:Key="InverseBoolConverter"/>
     <conv:PresetSelectedBorderConverter x:Key="PresetSelectedBorderConverter"/>
+    <conv:BoolToAccentOrNeutralBrushConverter x:Key="BoolToAccentOrNeutralBrushConverter"/>
     <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
 
     <!-- ==================== .hr — a strong 2px rule ==================== -->
