@@ -33,6 +33,7 @@ public sealed class FFmpegProcessRunner : IConversionEngine
 
         using var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
         var stderrLines = new List<string>();
+        var expectedOutputDuration = job.Edit?.EffectiveOutputDuration(job.Source.Duration) ?? job.Source.Duration;
 
         process.Start();
 
@@ -62,7 +63,7 @@ public sealed class FFmpegProcessRunner : IConversionEngine
         while ((line = await process.StandardError.ReadLineAsync()) != null)
         {
             stderrLines.Add(line);
-            var parsed = _progressParser.TryParse(line, job.Source.Duration);
+            var parsed = _progressParser.TryParse(line, expectedOutputDuration);
             if (parsed is not null)
                 progress.Report(parsed);
         }

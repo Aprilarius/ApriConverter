@@ -198,6 +198,15 @@ public partial class QueueViewModel : ObservableObject
             job.Status = JobStatus.Failed;
             job.ErrorMessage = FFmpegErrorTranslator.Translate(ex.RawFFmpegOutput);
         }
+        catch (InvalidOperationException ex)
+        {
+            // Thrown by FFmpegArgumentBuilder's Copy-codec guards before any ffmpeg process
+            // starts — the message is already authored, final, user-facing Russian text;
+            // running it through FFmpegErrorTranslator (which only recognizes raw ffmpeg
+            // stderr substrings) would discard it and substitute a generic fallback instead.
+            job.Status = JobStatus.Failed;
+            job.ErrorMessage = ex.Message;
+        }
         catch (Exception ex)
         {
             job.Status = JobStatus.Failed;

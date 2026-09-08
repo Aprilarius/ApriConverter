@@ -86,7 +86,7 @@ public static class FFmpegFilterGraphBuilder
     }
 
     private static string SegmentConditions(IReadOnlyList<TrimSegment> segments) =>
-        string.Join("+", segments.Select(s => FormattableString.Invariant($"between(t,{s.Start.TotalSeconds},{s.End.TotalSeconds})")));
+        string.Join("+", segments.OrderBy(s => s.Start).Select(s => FormattableString.Invariant($"between(t,{s.Start.TotalSeconds},{s.End.TotalSeconds})")));
 
     private static (int Width, int Height) ClampedCropSize(CropRect crop, int sourceWidth, int sourceHeight)
     {

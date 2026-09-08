@@ -65,4 +65,51 @@ public class EditSettingsTests
 
         job.Edit.Should().BeNull();
     }
+
+    [Fact]
+    public void EffectiveOutputDuration_NoEditOperations_ReturnsSourceDurationUnchanged()
+    {
+        var edit = new EditSettings();
+
+        edit.EffectiveOutputDuration(TimeSpan.FromSeconds(60)).Should().Be(TimeSpan.FromSeconds(60));
+    }
+
+    [Fact]
+    public void EffectiveOutputDuration_DoubleSpeed_HalvesTheDuration()
+    {
+        var edit = new EditSettings { SpeedFactor = 2.0 };
+
+        edit.EffectiveOutputDuration(TimeSpan.FromSeconds(60)).Should().Be(TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
+    public void EffectiveOutputDuration_HalfSpeed_DoublesTheDuration()
+    {
+        var edit = new EditSettings { SpeedFactor = 0.5 };
+
+        edit.EffectiveOutputDuration(TimeSpan.FromSeconds(60)).Should().Be(TimeSpan.FromSeconds(120));
+    }
+
+    [Fact]
+    public void EffectiveOutputDuration_TwoSegments_SumsTheirDurationsInsteadOfUsingSourceDuration()
+    {
+        var edit = new EditSettings
+        {
+            TrimSegments = new[] { new TrimSegment(TimeSpan.Zero, TimeSpan.FromSeconds(5)), new TrimSegment(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(15)) }
+        };
+
+        edit.EffectiveOutputDuration(TimeSpan.FromSeconds(60)).Should().Be(TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
+    public void EffectiveOutputDuration_SegmentsAndSpeedCombined_AppliesBothInOrder()
+    {
+        var edit = new EditSettings
+        {
+            TrimSegments = new[] { new TrimSegment(TimeSpan.Zero, TimeSpan.FromSeconds(10)) },
+            SpeedFactor = 2.0
+        };
+
+        edit.EffectiveOutputDuration(TimeSpan.FromSeconds(60)).Should().Be(TimeSpan.FromSeconds(5));
+    }
 }

@@ -331,4 +331,28 @@ public class FFmpegFilterGraphBuilderTests
         FFmpegFilterGraphBuilder.BuildAudio(edit).Should()
             .Be("aselect='between(t,0,5)+between(t,10,15)',asetpts=N/SR/TB,atempo=2");
     }
+
+    [Fact]
+    public void Build_SegmentsPassedOutOfTimeOrder_SortsThemByStartInTheFilterExpression()
+    {
+        var edit = new EditSettings
+        {
+            TrimSegments = new[] { new TrimSegment(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(15)), new TrimSegment(TimeSpan.Zero, TimeSpan.FromSeconds(5)) }
+        };
+
+        FFmpegFilterGraphBuilder.Build(edit, 1920, 1080).Should()
+            .Be("select='between(t,0,5)+between(t,10,15)',setpts=N/FRAME_RATE/TB");
+    }
+
+    [Fact]
+    public void BuildAudio_SegmentsPassedOutOfTimeOrder_SortsThemByStartInTheFilterExpression()
+    {
+        var edit = new EditSettings
+        {
+            TrimSegments = new[] { new TrimSegment(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(15)), new TrimSegment(TimeSpan.Zero, TimeSpan.FromSeconds(5)) }
+        };
+
+        FFmpegFilterGraphBuilder.BuildAudio(edit).Should()
+            .Be("aselect='between(t,0,5)+between(t,10,15)',asetpts=N/SR/TB");
+    }
 }

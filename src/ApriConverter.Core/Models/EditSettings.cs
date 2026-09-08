@@ -18,4 +18,13 @@ public sealed record EditSettings
     public bool FlipHorizontal { get; init; }
     public bool FlipVertical { get; init; }
     public double SpeedFactor { get; init; } = 1.0;
+
+    public TimeSpan EffectiveOutputDuration(TimeSpan sourceDuration)
+    {
+        var trimmedDuration = TrimSegments.Count > 0
+            ? TimeSpan.FromSeconds(TrimSegments.Sum(s => Math.Max(0, (s.End - s.Start).TotalSeconds)))
+            : sourceDuration;
+        var speed = SpeedFactor > 0 ? SpeedFactor : 1.0;
+        return TimeSpan.FromSeconds(trimmedDuration.TotalSeconds / speed);
+    }
 }
