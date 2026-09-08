@@ -250,6 +250,61 @@ public class OutputSettingsViewModelTests
     }
 
     [Fact]
+    public void CancelDialog_RevertsChangesMadeWhileDialogWasOpen()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests())
+        {
+            Container = ContainerFormat.Mp4,
+            VideoCodec = VideoCodec.H264,
+            VideoBitrateKbps = 4000,
+            TargetSizeMb = 25
+        };
+
+        vm.OpenDialogCommand.Execute(null);
+        vm.Container = ContainerFormat.WebM;
+        vm.VideoCodec = VideoCodec.H265;
+        vm.VideoBitrateKbps = 9000;
+        vm.TargetSizeMb = 100;
+        vm.CancelDialogCommand.Execute(null);
+
+        vm.IsDialogOpen.Should().BeFalse();
+        vm.Container.Should().Be(ContainerFormat.Mp4);
+        vm.VideoCodec.Should().Be(VideoCodec.H264);
+        vm.VideoBitrateKbps.Should().Be(4000);
+        vm.TargetSizeMb.Should().Be(25);
+    }
+
+    [Fact]
+    public void ApplyDialog_KeepsChangesMadeWhileDialogWasOpen()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests())
+        {
+            Container = ContainerFormat.Mp4,
+            VideoBitrateKbps = 4000
+        };
+
+        vm.OpenDialogCommand.Execute(null);
+        vm.Container = ContainerFormat.WebM;
+        vm.VideoBitrateKbps = 9000;
+        vm.ApplyDialogCommand.Execute(null);
+
+        vm.IsDialogOpen.Should().BeFalse();
+        vm.Container.Should().Be(ContainerFormat.WebM);
+        vm.VideoBitrateKbps.Should().Be(9000);
+    }
+
+    [Fact]
+    public void CancelDialog_WithoutHavingOpenedFirst_DoesNotThrow()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests());
+
+        var act = () => vm.CancelDialogCommand.Execute(null);
+
+        act.Should().NotThrow();
+        vm.IsDialogOpen.Should().BeFalse();
+    }
+
+    [Fact]
     public void TargetSizeMode_ZeroSourceDuration_DoesNotThrow()
     {
         var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests())

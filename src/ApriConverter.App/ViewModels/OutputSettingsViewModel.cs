@@ -119,11 +119,55 @@ public partial class OutputSettingsViewModel : ObservableObject
             : System.Diagnostics.ProcessPriorityClass.Normal;
     }
 
-    [RelayCommand]
-    private void OpenDialog() => IsDialogOpen = true;
+    /// <summary>Captured when the dialog opens, restored by CancelDialog — otherwise the Cancel
+    /// button did nothing but close the dialog, silently keeping every change made while it was
+    /// open (Container/VideoCodec/bitrate/target-size/etc. are all live two-way bindings).</summary>
+    private DialogSnapshot? _dialogSnapshot;
+
+    private readonly record struct DialogSnapshot(
+        Preset? SelectedPreset, ContainerFormat Container, VideoCodec VideoCodec, AudioCodec AudioCodec,
+        int? Width, int? Height, double? Fps, string OutputFolder,
+        bool TargetSizeMode, int TargetSizeMb, int VideoBitrateKbps, int AudioBitrateKbps);
 
     [RelayCommand]
-    private void CloseDialog() => IsDialogOpen = false;
+    private void OpenDialog()
+    {
+        _dialogSnapshot = new DialogSnapshot(SelectedPreset, Container, VideoCodec, AudioCodec, Width, Height, Fps, OutputFolder,
+            TargetSizeMode, TargetSizeMb, VideoBitrateKbps, AudioBitrateKbps);
+        IsDialogOpen = true;
+    }
+
+    [RelayCommand]
+    private void ApplyDialog()
+    {
+        _dialogSnapshot = null;
+        IsDialogOpen = false;
+    }
+
+    [RelayCommand]
+    private void CancelDialog()
+    {
+        if (_dialogSnapshot is DialogSnapshot snapshot)
+        {
+            SelectedPreset = snapshot.SelectedPreset;
+            Container = snapshot.Container;
+            VideoCodec = snapshot.VideoCodec;
+            AudioCodec = snapshot.AudioCodec;
+            Width = snapshot.Width;
+            Height = snapshot.Height;
+            Fps = snapshot.Fps;
+            OutputFolder = snapshot.OutputFolder;
+            TargetSizeMode = snapshot.TargetSizeMode;
+            TargetSizeMb = snapshot.TargetSizeMb;
+            AudioBitrateKbps = snapshot.AudioBitrateKbps;
+            // Last: TargetSizeMode/TargetSizeMb/AudioBitrateKbps setters above each recompute
+            // VideoBitrateKbps via RecalculateEstimate when TargetSizeMode is true, so restoring
+            // the exact snapshotted bitrate has to happen after them to win.
+            VideoBitrateKbps = snapshot.VideoBitrateKbps;
+            _dialogSnapshot = null;
+        }
+        IsDialogOpen = false;
+    }
 
     [RelayCommand]
     private void BrowseOutputFolder()

@@ -10,6 +10,16 @@ public static class FFmpegArgumentBuilder
         var args = new List<string> { "-y" };
 
         var singleSegment = edit?.TrimSegments.Count == 1 ? edit.TrimSegments[0] : null;
+        // A single-segment trim is argument-level (-ss/-t, no -vf), so it slips past the
+        // finalVideoFilter-based Copy guard below. Verified empirically against real ffmpeg:
+        // -ss before -i combined with -c:v copy can seek to a non-keyframe position, producing
+        // an output whose leading frames reference a keyframe that was never copied into the
+        // file — corrupted/undecodable until the next real keyframe. Multi-segment trims are
+        // already safe here (they always go through the select filter, which the guard below
+        // already blocks for Copy).
+        if (singleSegment is not null && encoding.VideoCodec == VideoCodec.Copy)
+            throw new InvalidOperationException("Нельзя обрезать видео при копировании видеопотока без перекодирования — точная обрезка требует перекодирования, иначе результат может начинаться не с ключевого кадра и быть повреждён. Выберите другой видеокодек.");
+
         if (singleSegment is TrimSegment fastTrim)
         {
             args.Add("-ss");

@@ -297,6 +297,23 @@ public class FFmpegArgumentBuilderTests
     }
 
     [Fact]
+    public void Build_VideoCopyWithSingleTrimSegment_ThrowsInsteadOfProducingACorruptStream()
+    {
+        // A single-segment fast trim uses -ss/-t at the argument level (no -vf), so it slips
+        // past the finalVideoFilter-based Copy guard above. Verified empirically against real
+        // ffmpeg: -ss before -i combined with -c:v copy can seek to a non-keyframe position,
+        // producing an output whose leading frames reference a keyframe that was never copied
+        // into the file — corrupted/undecodable until the next real keyframe. Trimming with
+        // Copy requires re-encoding to be frame-accurate and keyframe-safe.
+        var encoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.Copy, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 };
+        var edit = new EditSettings { TrimSegments = new[] { new TrimSegment(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15)) } };
+
+        var act = () => FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4", edit, 1920, 1080);
+
+        act.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
     public void Build_SpeedFactorSet_AddsAfAtempo()
     {
         var encoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 };
