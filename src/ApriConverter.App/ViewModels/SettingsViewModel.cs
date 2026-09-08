@@ -22,6 +22,10 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private int _simultaneousConversions;
     [ObservableProperty] private bool _deleteOriginalsAfterConversion;
     [ObservableProperty] private bool _notifyWhenBatchFinishes;
+    [ObservableProperty] private string _preferredHardwareAccel = "Auto";
+    [ObservableProperty] private int? _maxCpuThreads;
+    [ObservableProperty] private string _processPriority = "Normal";
+    [ObservableProperty] private int _maxSimultaneousGpuJobs = 1;
     [ObservableProperty] private bool _justSaved;
 
     public SettingsViewModel(ISettingsStore settingsStore, MainViewModel mainViewModel)
@@ -42,6 +46,10 @@ public partial class SettingsViewModel : ObservableObject
         SimultaneousConversions = settings.SimultaneousConversions;
         DeleteOriginalsAfterConversion = settings.DeleteOriginalsAfterConversion;
         NotifyWhenBatchFinishes = settings.NotifyWhenBatchFinishes;
+        PreferredHardwareAccel = settings.PreferredHardwareAccel;
+        MaxCpuThreads = settings.MaxCpuThreads;
+        ProcessPriority = settings.ProcessPriority;
+        MaxSimultaneousGpuJobs = settings.MaxSimultaneousGpuJobs;
     }
 
     [RelayCommand]
@@ -64,6 +72,10 @@ public partial class SettingsViewModel : ObservableObject
         settings.SimultaneousConversions = SimultaneousConversions;
         settings.DeleteOriginalsAfterConversion = DeleteOriginalsAfterConversion;
         settings.NotifyWhenBatchFinishes = NotifyWhenBatchFinishes;
+        settings.PreferredHardwareAccel = PreferredHardwareAccel;
+        settings.MaxCpuThreads = MaxCpuThreads;
+        settings.ProcessPriority = ProcessPriority;
+        settings.MaxSimultaneousGpuJobs = MaxSimultaneousGpuJobs;
         _settingsStore.Save(settings);
 
         _mainViewModel.ApplyTheme(Appearance);
