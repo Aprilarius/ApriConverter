@@ -12,6 +12,7 @@ public partial class MainViewModel : ObservableObject
     public HardwareInfoViewModel HardwareInfo { get; }
     public HistoryViewModel History { get; }
     public SettingsViewModel Settings { get; }
+    public BenchmarkViewModel Benchmark { get; }
 
     private readonly IThemeService _themeService;
 
@@ -21,6 +22,7 @@ public partial class MainViewModel : ObservableObject
         OutputSettingsViewModel outputSettings,
         HardwareInfoViewModel hardwareInfo,
         HistoryViewModel history,
+        IHardwareBenchmarkService benchmarkService,
         ISettingsStore settingsStore,
         IThemeService themeService)
     {
@@ -40,6 +42,7 @@ public partial class MainViewModel : ObservableObject
         // SettingsViewModel needs a back-reference to call ApplyTheme on save — constructed
         // here rather than injected via DI so the dependency direction stays one-way.
         Settings = new SettingsViewModel(settingsStore, this);
+        Benchmark = new BenchmarkViewModel(benchmarkService, Settings);
     }
 
     public void ApplyTheme(string themeName) => _themeService.ApplyTheme(themeName);

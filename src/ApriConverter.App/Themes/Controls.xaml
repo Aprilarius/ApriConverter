@@ -9,6 +9,7 @@
     <conv:BytesToSizeConverter x:Key="BytesToSizeConverter"/>
     <conv:StringEqualsConverter x:Key="StringEqualsConverter"/>
     <conv:IntEqualsConverter x:Key="IntEqualsConverter"/>
+    <conv:NullableIntEqualsConverter x:Key="NullableIntEqualsConverter"/>
     <conv:ContainerEqualsConverter x:Key="ContainerEqualsConverter"/>
     <conv:InverseBoolConverter x:Key="InverseBoolConverter"/>
     <conv:PresetSelectedBorderConverter x:Key="PresetSelectedBorderConverter"/>

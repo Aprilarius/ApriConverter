@@ -13,6 +13,12 @@ file sealed class FakeThemeServiceForSettingsTests : IThemeService
     public void ApplyTheme(string themeName) { }
 }
 
+file sealed class ThrowingHardwareBenchmarkService : IHardwareBenchmarkService
+{
+    public Task<BenchmarkReport> RunAsync(IProgress<string> statusProgress, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Not exercised in this test file");
+}
+
 public class SettingsViewModelTests : IDisposable
 {
     private readonly string _settingsFile = Path.Combine(Path.GetTempPath(), $"apriconverter-settings-vm-{Guid.NewGuid()}.json");
@@ -25,7 +31,7 @@ public class SettingsViewModelTests : IDisposable
         var queue = new QueueViewModel(new ThrowingMediaProbe(), new ThrowingConversionEngine(), outputSettings);
         var hardwareInfo = new HardwareInfoViewModel(new FixedHardwareInfoProvider());
         var history = new HistoryViewModel();
-        var mainViewModel = new MainViewModel(navigation, queue, outputSettings, hardwareInfo, history, store, new FakeThemeServiceForSettingsTests());
+        var mainViewModel = new MainViewModel(navigation, queue, outputSettings, hardwareInfo, history, new ThrowingHardwareBenchmarkService(), store, new FakeThemeServiceForSettingsTests());
         return (mainViewModel.Settings, store);
     }
 

@@ -4,6 +4,7 @@
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:vm="clr-namespace:ApriConverter.App.ViewModels"
         xmlns:res="clr-namespace:ApriConverter.App.Resources"
+        xmlns:sysModels="clr-namespace:ApriConverter.Core.Models;assembly=ApriConverter.Core"
         Title="ApriConverter" Height="760" Width="1360" MinHeight="560" MinWidth="960"
         WindowStyle="None" ResizeMode="CanResize" AllowsTransparency="False"
         AllowDrop="True" Drop="MainWindow_OnDrop">
@@ -406,6 +407,87 @@
                             </Border>
                         </Grid>
                         <Border Style="{StaticResource HrStyle}" Height="1" Margin="0,0,0,16"/>
+
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Приоритет процесса кодирования" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource OnSurfaceBrush}"/>
+                                <TextBlock Text="Ниже приоритет — меньше тормозит остальные программы" Style="{StaticResource BodyMutedStyle}" FontSize="12.5"/>
+                            </StackPanel>
+                            <Border Grid.Column="1" Style="{StaticResource SegContainerStyle}" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Content="Низкий" GroupName="priority" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Settings.ProcessPriority, Converter={StaticResource StringEqualsConverter}, ConverterParameter=BelowNormal}"/>
+                                    <RadioButton Content="Обычный" GroupName="priority" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.ProcessPriority, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Normal}"/>
+                                    <RadioButton Content="Высокий" GroupName="priority" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.ProcessPriority, Converter={StaticResource StringEqualsConverter}, ConverterParameter=AboveNormal}"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                        <Grid Margin="0,0,0,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Лимит CPU-потоков на задание" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource OnSurfaceBrush}"/>
+                                <TextBlock Text="Авто — ffmpeg сам выберет оптимальное число" Style="{StaticResource BodyMutedStyle}" FontSize="12.5"/>
+                            </StackPanel>
+                            <Border Grid.Column="1" Style="{StaticResource SegContainerStyle}" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Content="Авто" GroupName="threads" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Settings.MaxCpuThreads, Converter={StaticResource NullableIntEqualsConverter}, ConverterParameter=0}"/>
+                                    <RadioButton Content="2" GroupName="threads" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.MaxCpuThreads, Converter={StaticResource NullableIntEqualsConverter}, ConverterParameter=2}"/>
+                                    <RadioButton Content="4" GroupName="threads" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.MaxCpuThreads, Converter={StaticResource NullableIntEqualsConverter}, ConverterParameter=4}"/>
+                                    <RadioButton Content="8" GroupName="threads" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.MaxCpuThreads, Converter={StaticResource NullableIntEqualsConverter}, ConverterParameter=8}"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                        <Border Style="{StaticResource HrStyle}" Margin="0,0,0,16"/>
+
+                        <TextBlock Text="Предпочитаемое ускорение" Style="{StaticResource FieldLabelStyle}"/>
+                        <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,0,0,16">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Content="Авто" GroupName="hwaccel" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Settings.PreferredHardwareAccel, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Auto}"/>
+                                <RadioButton Content="NVENC" GroupName="hwaccel" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.PreferredHardwareAccel, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Nvenc}"/>
+                                <RadioButton Content="QuickSync" GroupName="hwaccel" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.PreferredHardwareAccel, Converter={StaticResource StringEqualsConverter}, ConverterParameter=QuickSync}"/>
+                                <RadioButton Content="AMF" GroupName="hwaccel" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.PreferredHardwareAccel, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Amf}"/>
+                                <RadioButton Content="Нет" GroupName="hwaccel" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.PreferredHardwareAccel, Converter={StaticResource StringEqualsConverter}, ConverterParameter=None}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="Проверка производительности" Style="{StaticResource H6Style}" Margin="0,4,0,12"/>
+                        <Button Content="Проверить производительность" Style="{StaticResource BtnSecondaryStyle}" HorizontalAlignment="Left"
+                                Command="{Binding Benchmark.RunCommand}" IsEnabled="{Binding Benchmark.IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
+                        <TextBlock Text="{Binding Benchmark.StatusText}" Style="{StaticResource BodyMutedStyle}" FontSize="12.5" Margin="0,8,0,0"
+                                   Visibility="{Binding Benchmark.IsRunning, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                        <ItemsControl ItemsSource="{Binding Benchmark.Results}" Margin="0,8,0,0"
+                                      Visibility="{Binding Benchmark.HasResults, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type sysModels:BenchmarkResult}">
+                                    <Grid Margin="0,4,0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding EncoderLabel}" FontSize="13" Foreground="{DynamicResource OnSurfaceBrush}"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding RealtimeMultiplier, StringFormat='{}{0:F1}x realtime'}" FontFamily="{DynamicResource BodyFontFamily}" FontSize="13" Foreground="{DynamicResource AccentBrush}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Grid Margin="0,8,0,16" Visibility="{Binding Benchmark.HasResults, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource OnSurfaceBrush}">
+                                <Run Text="Рекомендация: "/>
+                                <Run Text="{Binding Benchmark.RecommendedConcurrency, Mode=OneWay}" FontWeight="Bold"/>
+                                <Run Text=" одновременных конвертаций"/>
+                            </TextBlock>
+                            <Button Grid.Column="1" Content="Применить" Style="{StaticResource BtnSecondaryStyle}" Command="{Binding Benchmark.ApplyRecommendationCommand}"/>
+                        </Grid>
 
                         <TextBlock Text="BEHAVIOR" Style="{StaticResource H6Style}" Margin="0,0,0,4"/>
                         <Grid Margin="0,12,0,12">
