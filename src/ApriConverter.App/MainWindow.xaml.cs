@@ -66,14 +66,31 @@ public partial class MainWindow : Window
             await viewModel.Queue.AddFileCommand.ExecuteAsync(path);
     }
 
+    private async void AddCompressFilesButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Filter = $"{Strings.VideoFilesFilter}|*.mp4;*.mkv;*.avi;*.mov;*.webm;*.flv;*.wmv|{Strings.AllFilesFilter}|*.*",
+            Multiselect = true
+        };
+        if (dialog.ShowDialog() != true) return;
+
+        var viewModel = (MainViewModel)DataContext;
+        foreach (var path in dialog.FileNames)
+            await viewModel.CompressQueue.AddFileCommand.ExecuteAsync(path);
+    }
+
     private async void MainWindow_OnDrop(object sender, DragEventArgs e)
     {
         if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
         if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
 
         var viewModel = (MainViewModel)DataContext;
+        var targetQueue = viewModel.Navigation.CurrentSection == AppSection.Compress
+            ? viewModel.CompressQueue
+            : viewModel.Queue;
         foreach (var path in paths)
-            await viewModel.Queue.AddFileCommand.ExecuteAsync(path);
+            await targetQueue.AddFileCommand.ExecuteAsync(path);
     }
 
     private void PresetCard_OnClick(object sender, MouseButtonEventArgs e)

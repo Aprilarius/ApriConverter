@@ -65,6 +65,13 @@
                                 <TextBlock Text="Convert" Margin="10,0,0,0" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
+                        <Button Style="{StaticResource SideNavCompressStyle}" Command="{Binding Navigation.NavigateToCommand}" CommandParameter="Compress">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="2" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}"
+                                      Data="M8 3 L3 8 L8 13 M16 3 L21 8 L16 13 M13 21 L11 3"/>
+                                <TextBlock Text="Сжатие" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource SideNavHistoryStyle}" Command="{Binding Navigation.NavigateToCommand}" CommandParameter="History">
                             <StackPanel Orientation="Horizontal">
                                 <Path Width="16" Height="16" Stretch="Uniform" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="2"
@@ -305,6 +312,171 @@
                                 <Button Content="Pause all" Style="{StaticResource BtnSecondaryStyle}" Foreground="{DynamicResource Neutral100Brush}" BorderBrush="{DynamicResource Neutral600Brush}" Margin="0,0,10,0"
                                         Command="{Binding Queue.PauseAllCommand}"/>
                                 <Button Content="Finish &amp; view history" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding Navigation.NavigateToCommand}" CommandParameter="History"/>
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </Grid>
+
+                <!-- ============ COMPRESS SECTION ============ -->
+                <Grid Visibility="{Binding Navigation.IsCompressActive, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Empty state -->
+                    <Grid Margin="48" Visibility="{Binding CompressQueue.ShowEmptyState, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <StackPanel Grid.Row="0" Margin="0,0,0,20">
+                            <TextBlock Text="Сжатие" Style="{StaticResource H1Style}" Margin="0,0,0,6"/>
+                            <TextBlock Text="Перетащите файл или выберите его — задайте битрейт или размер и сожмите, формат останется прежним." Style="{StaticResource BodyMutedStyle}"/>
+                        </StackPanel>
+                        <Border Grid.Row="1" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="2">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="Transparent"/>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Path Width="40" Height="40" Stretch="Uniform" Stroke="{DynamicResource AccentBrush}" StrokeThickness="2" HorizontalAlignment="Center"
+                                      Data="M12 3 L12 15 M7 10 L12 15 L17 10 M4 19 L20 19"/>
+                                <TextBlock Text="Перетащите файл сюда" Style="{StaticResource H4Style}" HorizontalAlignment="Center" Margin="0,16,0,4"/>
+                                <TextBlock Text="Видео, которое нужно сжать" Style="{StaticResource BodyMutedStyle}" HorizontalAlignment="Center" Margin="0,0,0,16"/>
+                                <Button Content="Выбрать файл →" Style="{StaticResource BtnPrimaryStyle}" HorizontalAlignment="Center" Click="AddCompressFilesButton_OnClick"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Queue table state -->
+                    <Grid Margin="48,40" Visibility="{Binding CompressQueue.ShowQueueTable, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <StackPanel Grid.Row="0" Margin="0,0,0,16">
+                            <TextBlock Text="Сжатие" Style="{StaticResource H1Style}" Margin="0,0,0,4"/>
+                            <TextBlock Text="{Binding CompressQueue.Items.Count, StringFormat='{}{0} файл(ов) в очереди'}" Style="{StaticResource BodyMutedStyle}"/>
+                        </StackPanel>
+
+                        <Border Grid.Row="1" Style="{StaticResource CardStyle}" Margin="0,0,0,20">
+                            <StackPanel>
+                                <TextBlock Text="Настройки сжатия" Style="{StaticResource FieldLabelStyle}" FontSize="14" Opacity="1"/>
+                                <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,8,0,12">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Content="По битрейту" GroupName="compresssizemode" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding CompressionSettings.TargetSizeMode, Converter={StaticResource InverseBoolConverter}}"/>
+                                        <RadioButton Content="По размеру" GroupName="compresssizemode" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding CompressionSettings.TargetSizeMode}"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <StackPanel Visibility="{Binding CompressionSettings.TargetSizeMode, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                                    <TextBlock Style="{StaticResource FieldLabelStyle}">
+                                        <Run Text="Битрейт видео: "/>
+                                        <Run Text="{Binding CompressionSettings.VideoBitrateKbps, Mode=OneWay}"/>
+                                        <Run Text=" кбит/с"/>
+                                    </TextBlock>
+                                    <Slider Minimum="500" Maximum="25000" TickFrequency="100" IsSnapToTickEnabled="True" Value="{Binding CompressionSettings.VideoBitrateKbps}"/>
+                                </StackPanel>
+                                <StackPanel Visibility="{Binding CompressionSettings.TargetSizeMode, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <TextBlock Text="Целевой размер (МБ)" Style="{StaticResource FieldLabelStyle}"/>
+                                    <TextBox Text="{Binding CompressionSettings.TargetSizeMb, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,4" Width="120" HorizontalAlignment="Left"/>
+                                    <Slider Minimum="1" Maximum="2000" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding CompressionSettings.TargetSizeMb}" Margin="0,4,0,4"/>
+                                </StackPanel>
+
+                                <Border Background="{DynamicResource Accent100Brush}" Padding="12" Margin="0,8,0,0">
+                                    <TextBlock FontFamily="{DynamicResource HeadingFontFamily}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource Accent700Brush}">
+                                        <Run Text="Примерный размер файла: "/>
+                                        <Run Text="{Binding CompressionSettings.EstimatedSizeBytes, Mode=OneWay, Converter={StaticResource BytesToSizeConverter}}"/>
+                                    </TextBlock>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Row="2" BorderThickness="0,2,0,0" BorderBrush="{DynamicResource DividerBrush}">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding CompressQueue.Items}" Margin="0,8,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:JobItemViewModel}">
+                                            <Grid Margin="0,10,0,10">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="90"/>
+                                                    <ColumnDefinition Width="32"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                                    <Path Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Neutral600Brush}" StrokeThickness="2"
+                                                          Data="M14,2 L6,2 A2,2 0 0 0 4,4 L4,20 A2,2 0 0 0 6,22 L18,22 A2,2 0 0 0 20,20 L20,8 Z M14,2 L14,8 L20,8"/>
+                                                    <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" FontSize="13.5" Margin="10,0,0,0"
+                                                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceBrush}"/>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1" Text="{Binding SizeLabel}" Style="{StaticResource BodyMutedStyle}" FontSize="13" VerticalAlignment="Center"/>
+                                                <Button Grid.Column="2" Style="{StaticResource BtnIconStyle}" ToolTip="Удалить из очереди"
+                                                        Command="{Binding DataContext.CompressQueue.RemoveJobCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding JobId}">
+                                                    <Path Width="15" Height="15" Stretch="Uniform" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="2"
+                                                          Data="M18 6 L6 18 M6 6 L18 18"/>
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Border>
+
+                        <Grid Grid.Row="3" Margin="0,20,0,0">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Content="Добавить ещё" Style="{StaticResource BtnSecondaryStyle}" Margin="0,0,10,0" Click="AddCompressFilesButton_OnClick"/>
+                                <Button Content="Сжать всё →" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding CompressQueue.StartQueueCommand}"/>
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+
+                    <!-- Progress (dark) state -->
+                    <Grid Background="{DynamicResource Neutral900Brush}" Visibility="{Binding CompressQueue.ShowProgress, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Grid Margin="48,40">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <StackPanel Grid.Row="0" Margin="0,0,0,20">
+                                <TextBlock Text="Сжимаем…" FontFamily="{DynamicResource HeadingFontFamily}" FontWeight="ExtraBold" FontSize="26" Foreground="{DynamicResource Neutral100Brush}" Margin="0,0,0,4"/>
+                                <TextBlock Text="Идёт сжатие файлов…" Foreground="{DynamicResource Neutral400Brush}" FontSize="13.5"/>
+                            </StackPanel>
+                            <ProgressBar Grid.Row="1" Style="{StaticResource ApriProgressBarStyle}" Height="6" Margin="0,0,0,28"
+                                         Minimum="0" Maximum="100" Value="{Binding CompressQueue.OverallProgressPercent, Mode=OneWay}"/>
+                            <ScrollViewer Grid.Row="2">
+                                <ItemsControl ItemsSource="{Binding CompressQueue.Items}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:JobItemViewModel}">
+                                            <Grid Margin="0,12,0,12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="90"/>
+                                                    <ColumnDefinition Width="150"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                                    <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" FontSize="13.5" Foreground="{DynamicResource Neutral100Brush}" TextTrimming="CharacterEllipsis" Margin="0,0,0,6"/>
+                                                    <ProgressBar Style="{StaticResource ApriProgressBarStyle}" Height="4"
+                                                                 Minimum="0" Maximum="100" Value="{Binding ProgressPercent, Mode=OneWay}"/>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1" Text="{Binding SizeLabel}" FontSize="12.5" Foreground="{DynamicResource Neutral400Brush}" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding Status}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Neutral100Brush}"
+                                                           HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
+                                <Button Content="Приостановить всё" Style="{StaticResource BtnSecondaryStyle}" Foreground="{DynamicResource Neutral100Brush}" BorderBrush="{DynamicResource Neutral600Brush}" Margin="0,0,10,0"
+                                        Command="{Binding CompressQueue.PauseAllCommand}"/>
+                                <Button Content="Завершить и открыть историю" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding Navigation.NavigateToCommand}" CommandParameter="History"/>
                             </StackPanel>
                         </Grid>
                     </Grid>

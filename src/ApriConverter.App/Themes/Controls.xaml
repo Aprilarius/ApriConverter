@@ -152,6 +152,14 @@
             </DataTrigger>
         </Style.Triggers>
     </Style>
+    <Style x:Key="SideNavCompressStyle" TargetType="Button" BasedOn="{StaticResource SideNavButtonStyle}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Navigation.IsCompressActive}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Accent100Brush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Accent700Brush}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
 
     <!-- ==================== Title bar window-control buttons ==================== -->
     <Style x:Key="WinCtrlButtonStyle" TargetType="Button">
