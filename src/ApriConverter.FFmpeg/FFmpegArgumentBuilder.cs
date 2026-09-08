@@ -9,10 +9,11 @@ public static class FFmpegArgumentBuilder
     {
         var args = new List<string> { "-y" };
 
-        if (edit?.TrimStart is TimeSpan trimStart)
+        var singleSegment = edit?.TrimSegments.Count == 1 ? edit.TrimSegments[0] : null;
+        if (singleSegment is TrimSegment fastTrim)
         {
             args.Add("-ss");
-            args.Add(trimStart.ToString(@"hh\:mm\:ss\.fff", CultureInfo.InvariantCulture));
+            args.Add(fastTrim.Start.ToString(@"hh\:mm\:ss\.fff", CultureInfo.InvariantCulture));
         }
 
         args.Add("-i");
@@ -25,9 +26,9 @@ public static class FFmpegArgumentBuilder
             args.Add(edit!.ReplacementAudioPath);
         }
 
-        if (edit?.TrimEnd is TimeSpan trimEnd)
+        if (singleSegment is TrimSegment fastTrimForDuration)
         {
-            var duration = edit.TrimStart is TimeSpan startForDuration ? trimEnd - startForDuration : trimEnd;
+            var duration = fastTrimForDuration.End - fastTrimForDuration.Start;
             if (duration > TimeSpan.Zero)
             {
                 args.Add("-t");
@@ -38,11 +39,21 @@ public static class FFmpegArgumentBuilder
         var editFilterChain = FFmpegFilterGraphBuilder.Build(edit, sourceWidth, sourceHeight);
         var finalVideoFilter = CombineWithOutputScale(editFilterChain, encoding.Width, encoding.Height, edit?.Watermark is not null);
         if (finalVideoFilter is not null && encoding.VideoCodec == VideoCodec.Copy)
-            throw new InvalidOperationException("Нельзя применить видеофильтры (обрезка, кадрирование, водяной знак, фильтры) при копировании видеопотока без перекодирования — выберите другой видеокодек.");
+            throw new InvalidOperationException("Нельзя применить видеофильтры (обрезка, кадрирование, водяной знак, фильтры, скорость) при копировании видеопотока без перекодирования — выберите другой видеокодек.");
         if (finalVideoFilter is not null)
         {
             args.Add("-vf");
             args.Add(finalVideoFilter);
+        }
+
+        var audioFilterChain = FFmpegFilterGraphBuilder.BuildAudio(edit);
+        var needsAudioFilter = audioFilterChain is not null && edit?.MuteAudio != true;
+        if (needsAudioFilter && encoding.AudioCodec == AudioCodec.Copy)
+            throw new InvalidOperationException("Нельзя применить аудиофильтры (сегментная обрезка, изменение скорости) при копировании аудиопотока без перекодирования — выберите другой аудиокодек.");
+        if (needsAudioFilter)
+        {
+            args.Add("-af");
+            args.Add(audioFilterChain!);
         }
 
         if (hasReplacementAudio)
