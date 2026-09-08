@@ -6,6 +6,8 @@ using ApriConverter.Core.Exceptions;
 using ApriConverter.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ApriConverter.App.ViewModels;
 
@@ -15,9 +17,11 @@ public partial class QueueViewModel : ObservableObject
     private readonly IMediaProbe _mediaProbe;
     private readonly IConversionEngine _engine;
     private readonly OutputSettingsViewModel _outputSettings;
+    private readonly ILogger<QueueViewModel> _logger;
     private readonly Dictionary<Guid, CancellationTokenSource> _runningJobs = new();
     private int _maxConcurrency = 1;
     private int _maxSimultaneousGpuJobs = 1;
+    private bool _isQueuePaused;
 
     public ObservableCollection<JobItemViewModel> Items { get; } = new();
 
@@ -47,11 +51,12 @@ public partial class QueueViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowProgress));
     }
 
-    public QueueViewModel(IMediaProbe mediaProbe, IConversionEngine engine, OutputSettingsViewModel outputSettings)
+    public QueueViewModel(IMediaProbe mediaProbe, IConversionEngine engine, OutputSettingsViewModel outputSettings, ILogger<QueueViewModel>? logger = null)
     {
         _mediaProbe = mediaProbe;
         _engine = engine;
         _outputSettings = outputSettings;
+        _logger = logger ?? NullLogger<QueueViewModel>.Instance;
         Items.CollectionChanged += (_, _) => HasItems = Items.Count > 0;
     }
 
@@ -84,6 +89,7 @@ public partial class QueueViewModel : ObservableObject
     [RelayCommand]
     public async Task StartQueueAsync()
     {
+        _isQueuePaused = false;
         while (_runningJobs.Count < _maxConcurrency)
         {
             var job = SelectNextRunnableJob();
@@ -147,6 +153,7 @@ public partial class QueueViewModel : ObservableObject
             itemVm.RefreshFromJob();
         });
 
+        var handedOffToFallback = false;
         try
         {
             await _engine.RunAsync(job, progress, cts.Token);
@@ -164,9 +171,11 @@ public partial class QueueViewModel : ObservableObject
                 // Fall back to software encoding once — see spec §3.3. VideoCodec is left
                 // unchanged (H264/H265); FFmpegArgumentBuilder maps it to libx264/libx265
                 // automatically once HardwareAccel is null.
+                _logger.LogWarning(ex, "Hardware encode failed for {File}; retrying with software encoding", job.Source.FilePath);
                 job.Encoding = job.Encoding with { HardwareAccel = null };
                 job.Status = JobStatus.Queued;
                 _runningJobs.Remove(job.Id);
+                handedOffToFallback = true;
                 await RunJobAsync(job);
                 return;
             }
@@ -180,13 +189,16 @@ public partial class QueueViewModel : ObservableObject
         }
         finally
         {
-            itemVm.RefreshFromJob();
-            _runningJobs.Remove(job.Id);
-            IsConverting = _runningJobs.Count > 0;
-            RecalculateOverallProgress();
-            if (job.Status is JobStatus.Completed or JobStatus.Failed)
-                JobFinished?.Invoke(this, itemVm);
-            await StartQueueAsync();
+            if (!handedOffToFallback)
+            {
+                itemVm.RefreshFromJob();
+                _runningJobs.Remove(job.Id);
+                IsConverting = _runningJobs.Count > 0;
+                RecalculateOverallProgress();
+                if (job.Status is JobStatus.Completed or JobStatus.Failed)
+                    JobFinished?.Invoke(this, itemVm);
+                if (!_isQueuePaused) await StartQueueAsync();
+            }
         }
     }
 
@@ -229,6 +241,7 @@ public partial class QueueViewModel : ObservableObject
     [RelayCommand]
     public void PauseAll()
     {
+        _isQueuePaused = true;
         foreach (var jobId in _runningJobs.Keys.ToList())
             PauseJob(jobId);
     }

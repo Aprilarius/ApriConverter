@@ -80,6 +80,19 @@ file sealed class ControllableFakeConversionEngine : IConversionEngine
     }
 }
 
+file sealed class FailOnceThenSucceedConversionEngine : IConversionEngine
+{
+    public int RunCount { get; private set; }
+
+    public Task RunAsync(ConversionJob job, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
+    {
+        RunCount++;
+        if (RunCount == 1)
+            throw new FFmpegConversionException("nvenc error output");
+        return Task.CompletedTask;
+    }
+}
+
 public class QueueViewModelTests
 {
     private static QueueViewModel MakeViewModel(IConversionEngine? engine = null)
@@ -366,5 +379,51 @@ public class QueueViewModelTests
 
         engine.GateFor(vm.Items[1].JobId).TrySetResult();
         await startTask;
+    }
+
+    [Fact]
+    public async Task RunJobAsync_HardwareEncodeFails_FallsBackToSoftwareAndFiresJobFinishedOnce()
+    {
+        var engine = new FailOnceThenSucceedConversionEngine();
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests())
+        {
+            OutputFolder = "C:\\Output",
+            HardwareAccel = HardwareEncoderKind.NvencH264
+        };
+        var vm = new QueueViewModel(new FakeMediaProbe(), engine, outputSettings);
+        vm.Configure(maxConcurrency: 1, maxSimultaneousGpuJobs: 1);
+        await vm.AddFileCommand.ExecuteAsync("C:\\a.mp4");
+        var finishedCount = 0;
+        vm.JobFinished += (_, _) => finishedCount++;
+
+        await vm.StartQueueCommand.ExecuteAsync(null);
+        await WaitForTerminalStatusAsync(vm.Items[0]);
+
+        vm.Items[0].Status.Should().Be(JobStatus.Completed);
+        engine.RunCount.Should().Be(2, "the first run fails on GPU, the second succeeds on CPU");
+        finishedCount.Should().Be(1, "JobFinished must fire exactly once even though RunJobAsync recursed");
+    }
+
+    [Fact]
+    public async Task PauseAll_ThreeQueuedTwoRunning_DoesNotAutoStartAThirdJob()
+    {
+        var engine = new ControllableFakeConversionEngine();
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = "C:\\Output" };
+        var vm = new QueueViewModel(new FakeMediaProbe(), engine, outputSettings);
+        vm.Configure(maxConcurrency: 2, maxSimultaneousGpuJobs: 1);
+        await vm.AddFileCommand.ExecuteAsync("C:\\a.mp4");
+        await vm.AddFileCommand.ExecuteAsync("C:\\b.mp4");
+        await vm.AddFileCommand.ExecuteAsync("C:\\c.mp4");
+        var startTask = vm.StartQueueCommand.ExecuteAsync(null);
+        await Task.Delay(20);
+
+        vm.PauseAllCommand.Execute(null);
+        await Task.Delay(20);
+
+        vm.Items[0].Status.Should().Be(JobStatus.Paused);
+        vm.Items[1].Status.Should().Be(JobStatus.Paused);
+        vm.Items[2].Status.Should().Be(JobStatus.Queued, "the queue must stay paused, not auto-advance into the freed slots");
+
+        await startTask; // both original jobs' cancellation lets the awaited task complete
     }
 }

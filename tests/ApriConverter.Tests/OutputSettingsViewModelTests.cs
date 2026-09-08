@@ -174,4 +174,62 @@ public class OutputSettingsViewModelTests
         settings.MaxThreads.Should().Be(4);
         settings.ProcessPriority.Should().Be(System.Diagnostics.ProcessPriorityClass.AboveNormal);
     }
+
+    [Fact]
+    public void RefreshHardwareAccel_AlsoSetsMaxThreadsAndProcessPriorityFromSettings()
+    {
+        var settingsStore = new FakeSettingsStoreForOutputSettingsTests
+        {
+            CurrentSettings = new AppSettings { MaxCpuThreads = 4, ProcessPriority = "AboveNormal" }
+        };
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), settingsStore);
+
+        vm.RefreshHardwareAccel();
+
+        vm.MaxThreads.Should().Be(4);
+        vm.ProcessPriority.Should().Be(System.Diagnostics.ProcessPriorityClass.AboveNormal);
+    }
+
+    [Fact]
+    public void RefreshHardwareAccel_UnparseableProcessPriority_FallsBackToNormal()
+    {
+        var settingsStore = new FakeSettingsStoreForOutputSettingsTests
+        {
+            CurrentSettings = new AppSettings { ProcessPriority = "NotARealPriority" }
+        };
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), settingsStore);
+
+        vm.RefreshHardwareAccel();
+
+        vm.ProcessPriority.Should().Be(System.Diagnostics.ProcessPriorityClass.Normal);
+    }
+
+    [Fact]
+    public void RefreshHardwareAccel_MaxCpuThreadsNullOrZero_LeavesMaxThreadsNull()
+    {
+        var settingsStore = new FakeSettingsStoreForOutputSettingsTests
+        {
+            CurrentSettings = new AppSettings { MaxCpuThreads = null }
+        };
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), settingsStore);
+
+        vm.RefreshHardwareAccel();
+
+        vm.MaxThreads.Should().BeNull();
+    }
+
+    [Fact]
+    public void TargetSizeMode_ZeroSourceDuration_DoesNotThrow()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests())
+        {
+            SourceDuration = TimeSpan.Zero,
+            AudioBitrateKbps = 128
+        };
+
+        var act = () => vm.TargetSizeMode = true;
+
+        act.Should().NotThrow();
+        vm.EstimatedSizeBytes.Should().Be(25L * 1024 * 1024, "TargetSizeMb defaults to 25");
+    }
 }

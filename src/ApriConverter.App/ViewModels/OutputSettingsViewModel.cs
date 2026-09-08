@@ -76,7 +76,8 @@ public partial class OutputSettingsViewModel : ObservableObject
         {
             if (TargetSizeMode)
             {
-                VideoBitrateKbps = SizeEstimator.CalculateBitrateForTargetSize(SourceDuration, (long)TargetSizeMb * 1024 * 1024, AudioBitrateKbps);
+                if (SourceDuration > TimeSpan.Zero)
+                    VideoBitrateKbps = SizeEstimator.CalculateBitrateForTargetSize(SourceDuration, (long)TargetSizeMb * 1024 * 1024, AudioBitrateKbps);
                 EstimatedSizeBytes = (long)TargetSizeMb * 1024 * 1024;
             }
             else
@@ -90,13 +91,17 @@ public partial class OutputSettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>Re-derives HardwareAccel from current settings + detected capabilities. Call
-    /// after hardware detection completes at startup, and after Settings are saved (the GPU
-    /// toggle or preferred vendor may have changed).</summary>
+    /// <summary>Re-derives HardwareAccel/MaxThreads/ProcessPriority from current settings +
+    /// detected capabilities. Call after hardware detection completes at startup, and after
+    /// Settings are saved (any of these may have changed).</summary>
     public void RefreshHardwareAccel()
     {
         var settings = _settingsStore.Load();
         HardwareAccel = HardwareAccelSelector.Select(VideoCodec, settings.GpuAcceleration, settings.PreferredHardwareAccel, _hardwareCapabilities.AvailableEncoders);
+        MaxThreads = settings.MaxCpuThreads is > 0 ? settings.MaxCpuThreads : null;
+        ProcessPriority = Enum.TryParse<System.Diagnostics.ProcessPriorityClass>(settings.ProcessPriority, out var priority)
+            ? priority
+            : System.Diagnostics.ProcessPriorityClass.Normal;
     }
 
     [RelayCommand]

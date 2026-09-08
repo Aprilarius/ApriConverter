@@ -460,7 +460,7 @@
                         <Button Content="Проверить производительность" Style="{StaticResource BtnSecondaryStyle}" HorizontalAlignment="Left"
                                 Command="{Binding Benchmark.RunCommand}" IsEnabled="{Binding Benchmark.IsRunning, Converter={StaticResource InverseBoolConverter}}"/>
                         <TextBlock Text="{Binding Benchmark.StatusText}" Style="{StaticResource BodyMutedStyle}" FontSize="12.5" Margin="0,8,0,0"
-                                   Visibility="{Binding Benchmark.IsRunning, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                   Visibility="{Binding Benchmark.ShowStatus, Converter={StaticResource BoolToVisibilityConverter}}"/>
                         <ItemsControl ItemsSource="{Binding Benchmark.Results}" Margin="0,8,0,0"
                                       Visibility="{Binding Benchmark.HasResults, Converter={StaticResource BoolToVisibilityConverter}}">
                             <ItemsControl.ItemTemplate>
@@ -538,7 +538,13 @@
                 <!-- ============ OUTPUT SETTINGS MODAL ============ -->
                 <Grid Background="#802D2B2B" Visibility="{Binding OutputSettings.IsDialogOpen, Converter={StaticResource BoolToVisibilityConverter}}">
                     <Border Background="{DynamicResource SurfaceBrush}" Width="520" MaxHeight="620" Padding="24" Effect="{DynamicResource ShadowLg}">
-                        <StackPanel>
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+                                <Button Content="Cancel" Style="{StaticResource BtnSecondaryStyle}" Margin="0,0,10,0" Command="{Binding OutputSettings.CloseDialogCommand}"/>
+                                <Button Content="Apply" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding OutputSettings.CloseDialogCommand}"/>
+                            </StackPanel>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
                             <TextBlock Text="Output settings" FontFamily="{DynamicResource HeadingFontFamily}" FontWeight="ExtraBold" FontSize="20" Margin="0,0,0,16"
                                        Foreground="{DynamicResource OnSurfaceBrush}"/>
 
@@ -613,12 +619,9 @@
                                 <TextBox Text="{Binding OutputSettings.OutputFolder}" IsReadOnly="True"/>
                                 <Button Grid.Column="1" Content="Browse" Style="{StaticResource BtnSecondaryStyle}" Margin="8,0,0,0" Command="{Binding OutputSettings.BrowseOutputFolderCommand}"/>
                             </Grid>
-
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-                                <Button Content="Cancel" Style="{StaticResource BtnSecondaryStyle}" Margin="0,0,10,0" Command="{Binding OutputSettings.CloseDialogCommand}"/>
-                                <Button Content="Apply" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding OutputSettings.CloseDialogCommand}"/>
                             </StackPanel>
-                        </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
                     </Border>
                 </Grid>
 

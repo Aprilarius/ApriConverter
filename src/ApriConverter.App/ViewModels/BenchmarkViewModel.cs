@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using ApriConverter.Core.Abstractions;
+using ApriConverter.Core.Exceptions;
 using ApriConverter.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -15,6 +16,12 @@ public partial class BenchmarkViewModel : ObservableObject
     [ObservableProperty] private string _statusText = string.Empty;
     [ObservableProperty] private int _recommendedConcurrency;
     [ObservableProperty] private bool _hasResults;
+    [ObservableProperty] private bool _hasError;
+
+    public bool ShowStatus => IsRunning || HasError;
+
+    partial void OnIsRunningChanged(bool value) => OnPropertyChanged(nameof(ShowStatus));
+    partial void OnHasErrorChanged(bool value) => OnPropertyChanged(nameof(ShowStatus));
 
     public ObservableCollection<BenchmarkResult> Results { get; } = new();
 
@@ -29,6 +36,7 @@ public partial class BenchmarkViewModel : ObservableObject
     {
         IsRunning = true;
         HasResults = false;
+        HasError = false;
         Results.Clear();
         try
         {
@@ -42,7 +50,10 @@ public partial class BenchmarkViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusText = $"Не удалось выполнить проверку: {ex.Message}";
+            HasError = true;
+            StatusText = ex is FFmpegNotFoundException
+                ? "FFmpeg не найден — проверка производительности недоступна"
+                : $"Не удалось выполнить проверку: {ex.Message}";
         }
         finally
         {

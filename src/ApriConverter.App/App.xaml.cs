@@ -67,6 +67,9 @@ public partial class App : Application
         var queue = Host.Services.GetRequiredService<QueueViewModel>();
         queue.Configure(settings.SimultaneousConversions, settings.MaxSimultaneousGpuJobs);
 
+        var outputSettings = Host.Services.GetRequiredService<OutputSettingsViewModel>();
+        outputSettings.RefreshHardwareAccel();
+
         var mainWindow = Host.Services.GetRequiredService<MainWindow>();
         mainWindow.Show();
 
