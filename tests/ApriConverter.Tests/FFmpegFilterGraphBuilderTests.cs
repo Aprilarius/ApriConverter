@@ -190,4 +190,145 @@ public class FFmpegFilterGraphBuilderTests
         FFmpegFilterGraphBuilder.Build(edit, 1920, 1080).Should().Be(
             "[in]transpose=1[base];movie=C\\:/logo.png,scale=108:-1[wm];[base][wm]overlay=main_w-overlay_w-16:main_h-overlay_h-16[out]");
     }
+
+    [Fact]
+    public void Build_TwoTrimSegments_ReturnsSelectAndSetptsFilterFirst()
+    {
+        var edit = new EditSettings
+        {
+            TrimSegments = new[] { new TrimSegment(TimeSpan.Zero, TimeSpan.FromSeconds(5)), new TrimSegment(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(15)) }
+        };
+
+        FFmpegFilterGraphBuilder.Build(edit, 1920, 1080).Should()
+            .Be("select='between(t,0,5)+between(t,10,15)',setpts=N/FRAME_RATE/TB");
+    }
+
+    [Fact]
+    public void Build_OneTrimSegment_ProducesNoSelectFilter()
+    {
+        // The 1-segment case is deliberately NOT handled here — FFmpegArgumentBuilder uses the
+        // fast -ss/-t path instead and never asks this builder about a single segment's bounds.
+        var edit = new EditSettings { TrimSegments = new[] { new TrimSegment(TimeSpan.Zero, TimeSpan.FromSeconds(5)) } };
+
+        FFmpegFilterGraphBuilder.Build(edit, 1920, 1080).Should().BeNull();
+    }
+
+    [Fact]
+    public void Build_TwoSegmentsWithCrop_SegmentSelectComesBeforeCropInTheChain()
+    {
+        var edit = new EditSettings
+        {
+            TrimSegments = new[] { new TrimSegment(TimeSpan.Zero, TimeSpan.FromSeconds(5)), new TrimSegment(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(15)) },
+            Crop = new CropRect(0, 0, 640, 480)
+        };
+
+        FFmpegFilterGraphBuilder.Build(edit, 1920, 1080).Should()
+            .Be("select='between(t,0,5)+between(t,10,15)',setpts=N/FRAME_RATE/TB,crop=640:480:0:0");
+    }
+
+    [Fact]
+    public void Build_SpeedFactorOnly_AppendsSetptsAsPlainCommaFilter()
+    {
+        var edit = new EditSettings { SpeedFactor = 2.0 };
+
+        FFmpegFilterGraphBuilder.Build(edit, 1920, 1080).Should().Be("setpts=PTS/2");
+    }
+
+    [Fact]
+    public void Build_SpeedFactorDefaultOne_ReturnsNull()
+    {
+        var edit = new EditSettings { SpeedFactor = 1.0 };
+
+        FFmpegFilterGraphBuilder.Build(edit, 1920, 1080).Should().BeNull();
+    }
+
+    [Fact]
+    public void Build_CropAndSpeed_SpeedIsTheLastFilterInTheChain()
+    {
+        var edit = new EditSettings { Crop = new CropRect(0, 0, 640, 480), SpeedFactor = 0.5 };
+
+        FFmpegFilterGraphBuilder.Build(edit, 1920, 1080).Should().Be("crop=640:480:0:0,setpts=PTS/0.5");
+    }
+
+    [Fact]
+    public void Build_WatermarkAndSpeed_RetargetsFinalLabelToInsertSpeedBeforeOut()
+    {
+        var edit = new EditSettings
+        {
+            Watermark = new WatermarkSettings { ImagePath = "C:\\logo.png", Scale = 0.1, MarginPx = 16 },
+            SpeedFactor = 1.5
+        };
+
+        FFmpegFilterGraphBuilder.Build(edit, 1920, 1080).Should().Be(
+            "movie=C\\:/logo.png,scale=192:-1[wm];[in][wm]overlay=main_w-overlay_w-16:main_h-overlay_h-16[prespeed];[prespeed]setpts=PTS/1.5[out]");
+    }
+
+    [Fact]
+    public void Build_WatermarkSubtitlesAndSpeed_SpeedComesAfterSubtitlesInTheLabelChain()
+    {
+        var edit = new EditSettings
+        {
+            Watermark = new WatermarkSettings { ImagePath = "C:\\logo.png", Scale = 0.1, MarginPx = 16 },
+            SubtitleFilePath = "C:\\subs.srt",
+            SpeedFactor = 2.0
+        };
+
+        FFmpegFilterGraphBuilder.Build(edit, 1920, 1080).Should().Be(
+            "movie=C\\:/logo.png,scale=192:-1[wm];[in][wm]overlay=main_w-overlay_w-16:main_h-overlay_h-16[ov];" +
+            "[ov]subtitles=C\\:/subs.srt[prespeed];[prespeed]setpts=PTS/2[out]");
+    }
+
+    [Fact]
+    public void BuildAudio_NullEditSettings_ReturnsNull()
+    {
+        FFmpegFilterGraphBuilder.BuildAudio(null).Should().BeNull();
+    }
+
+    [Fact]
+    public void BuildAudio_EmptyEditSettings_ReturnsNull()
+    {
+        FFmpegFilterGraphBuilder.BuildAudio(new EditSettings()).Should().BeNull();
+    }
+
+    [Fact]
+    public void BuildAudio_OneTrimSegment_ReturnsNull()
+    {
+        // Same hybrid rule as video: 1 segment uses the fast -ss/-t path, no -af needed for it.
+        var edit = new EditSettings { TrimSegments = new[] { new TrimSegment(TimeSpan.Zero, TimeSpan.FromSeconds(5)) } };
+
+        FFmpegFilterGraphBuilder.BuildAudio(edit).Should().BeNull();
+    }
+
+    [Fact]
+    public void BuildAudio_TwoTrimSegments_ReturnsAselectAndAsetpts()
+    {
+        var edit = new EditSettings
+        {
+            TrimSegments = new[] { new TrimSegment(TimeSpan.Zero, TimeSpan.FromSeconds(5)), new TrimSegment(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(15)) }
+        };
+
+        FFmpegFilterGraphBuilder.BuildAudio(edit).Should()
+            .Be("aselect='between(t,0,5)+between(t,10,15)',asetpts=N/SR/TB");
+    }
+
+    [Fact]
+    public void BuildAudio_SpeedFactorOnly_ReturnsAtempo()
+    {
+        var edit = new EditSettings { SpeedFactor = 1.5 };
+
+        FFmpegFilterGraphBuilder.BuildAudio(edit).Should().Be("atempo=1.5");
+    }
+
+    [Fact]
+    public void BuildAudio_TwoSegmentsAndSpeed_JoinsBothWithComma()
+    {
+        var edit = new EditSettings
+        {
+            TrimSegments = new[] { new TrimSegment(TimeSpan.Zero, TimeSpan.FromSeconds(5)) , new TrimSegment(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(15))},
+            SpeedFactor = 2.0
+        };
+
+        FFmpegFilterGraphBuilder.BuildAudio(edit).Should()
+            .Be("aselect='between(t,0,5)+between(t,10,15)',asetpts=N/SR/TB,atempo=2");
+    }
 }

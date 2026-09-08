@@ -1,13 +1,17 @@
 using System.Globalization;
+using System.Linq;
 using ApriConverter.Core.Models;
 
 namespace ApriConverter.FFmpeg;
 
-/// <summary>Builds the single `-vf` filter-graph string for FFmpegArgumentBuilder from an
+/// <summary>Builds the `-vf`/`-af` filter-graph strings for FFmpegArgumentBuilder from an
 /// EditSettings. Pure string construction — no process I/O, no file access. Watermark overlay
 /// is the only operation needing explicit ffmpeg pad labels (movie= is a second source inside
 /// the graph); every other operation is a plain comma-chained filter that ffmpeg auto-wraps
-/// with implicit [in]/[out] labels.</summary>
+/// with implicit [in]/[out] labels. The 2+-segment `select` filter and the speed `setpts`/
+/// `atempo` filters are both plain single-input filters too — only watermark ever needs labels.
+/// Exactly 1 TrimSegment is deliberately NOT handled here (FFmpegArgumentBuilder uses the
+/// faster process-level -ss/-t for that case) — this builder only ever sees 0 or 2+ segments.</summary>
 public static class FFmpegFilterGraphBuilder
 {
     public static string? Build(EditSettings? edit, int sourceWidth, int sourceHeight)
@@ -16,22 +20,45 @@ public static class FFmpegFilterGraphBuilder
 
         var preFilters = BuildPreOverlayFilters(edit, sourceWidth, sourceHeight);
 
+        string? graph;
         if (edit.Watermark is WatermarkSettings watermark)
         {
             var (effectiveWidth, _) = EffectiveFrameSizeAfterPreFilters(edit, sourceWidth, sourceHeight);
-            return BuildWithWatermark(edit, watermark, preFilters, effectiveWidth);
+            graph = BuildWithWatermark(edit, watermark, preFilters, effectiveWidth);
+        }
+        else
+        {
+            var allFilters = new List<string>(preFilters);
+            if (edit.SubtitleFilePath is string subtitlePath)
+                allFilters.Add($"subtitles={EscapeFilterPath(subtitlePath)}");
+            graph = allFilters.Count > 0 ? string.Join(",", allFilters) : null;
         }
 
-        var allFilters = new List<string>(preFilters);
-        if (edit.SubtitleFilePath is string subtitlePath)
-            allFilters.Add($"subtitles={EscapeFilterPath(subtitlePath)}");
+        return ApplySpeed(graph, edit.SpeedFactor, hasExplicitLabels: edit.Watermark is not null);
+    }
 
-        return allFilters.Count > 0 ? string.Join(",", allFilters) : null;
+    public static string? BuildAudio(EditSettings? edit)
+    {
+        if (edit is null) return null;
+
+        var filters = new List<string>();
+        if (edit.TrimSegments.Count >= 2)
+        {
+            filters.Add($"aselect='{SegmentConditions(edit.TrimSegments)}'");
+            filters.Add("asetpts=N/SR/TB");
+        }
+        if (edit.SpeedFactor != 1.0)
+            filters.Add(FormattableString.Invariant($"atempo={edit.SpeedFactor}"));
+
+        return filters.Count > 0 ? string.Join(",", filters) : null;
     }
 
     private static List<string> BuildPreOverlayFilters(EditSettings edit, int sourceWidth, int sourceHeight)
     {
         var filters = new List<string>();
+
+        if (edit.TrimSegments.Count >= 2)
+            filters.Add($"select='{SegmentConditions(edit.TrimSegments)}',setpts=N/FRAME_RATE/TB");
 
         if (edit.Crop is CropRect crop)
         {
@@ -57,6 +84,9 @@ public static class FFmpegFilterGraphBuilder
 
         return filters;
     }
+
+    private static string SegmentConditions(IReadOnlyList<TrimSegment> segments) =>
+        string.Join("+", segments.Select(s => FormattableString.Invariant($"between(t,{s.Start.TotalSeconds},{s.End.TotalSeconds})")));
 
     private static (int Width, int Height) ClampedCropSize(CropRect crop, int sourceWidth, int sourceHeight)
     {
@@ -105,6 +135,22 @@ public static class FFmpegFilterGraphBuilder
             graph += $";[ov]subtitles={EscapeFilterPath(subtitlePath)}[out]";
 
         return graph;
+    }
+
+    private static string? ApplySpeed(string? graph, double speedFactor, bool hasExplicitLabels)
+    {
+        if (speedFactor == 1.0) return graph;
+
+        var speedFilter = FormattableString.Invariant($"setpts=PTS/{speedFactor}");
+        if (graph is null) return speedFilter;
+
+        if (hasExplicitLabels)
+        {
+            var withoutFinalLabel = graph.Replace("[out]", "[prespeed]");
+            return $"{withoutFinalLabel};[prespeed]{speedFilter}[out]";
+        }
+
+        return $"{graph},{speedFilter}";
     }
 
     private static string OverlayPosition(WatermarkPosition position, int margin) => position switch
