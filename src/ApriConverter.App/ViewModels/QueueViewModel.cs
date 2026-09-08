@@ -1,0 +1,282 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using ApriConverter.Core;
+using ApriConverter.Core.Abstractions;
+using ApriConverter.Core.Exceptions;
+using ApriConverter.Core.Models;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace ApriConverter.App.ViewModels;
+
+public partial class QueueViewModel : ObservableObject
+{
+    private readonly ConversionQueue _queue = new();
+    private readonly IMediaProbe _mediaProbe;
+    private readonly IConversionEngine _engine;
+    private readonly OutputSettingsViewModel _outputSettings;
+    private readonly ILogger<QueueViewModel> _logger;
+    private readonly Dictionary<Guid, CancellationTokenSource> _runningJobs = new();
+    private readonly Dictionary<Guid, ConversionJob> _jobsById = new();
+    private int _maxConcurrency = 1;
+    private int _maxSimultaneousGpuJobs = 1;
+    private bool _isQueuePaused;
+
+    public ObservableCollection<JobItemViewModel> Items { get; } = new();
+
+    /// <summary>True once at least one file has been added — drives Empty vs. Queue/Progress view state.</summary>
+    [ObservableProperty] private bool _hasItems;
+
+    /// <summary>True while at least one job is actively running — drives the Queue vs. (dark) Progress view state.</summary>
+    [ObservableProperty] private bool _isConverting;
+
+    /// <summary>Average progress (0-100) across all currently running jobs.</summary>
+    [ObservableProperty] private double _overallProgressPercent;
+
+    /// <summary>Raised whenever a job finishes (Completed or Failed), for History to record it.</summary>
+    public event EventHandler<JobItemViewModel>? JobFinished;
+
+    public bool ShowEmptyState => !HasItems;
+    public bool ShowQueueTable => HasItems && !IsConverting;
+    public bool ShowProgress => IsConverting;
+
+    partial void OnHasItemsChanged(bool value) => RaiseViewStateChanged();
+    partial void OnIsConvertingChanged(bool value) => RaiseViewStateChanged();
+
+    private void RaiseViewStateChanged()
+    {
+        OnPropertyChanged(nameof(ShowEmptyState));
+        OnPropertyChanged(nameof(ShowQueueTable));
+        OnPropertyChanged(nameof(ShowProgress));
+    }
+
+    public QueueViewModel(IMediaProbe mediaProbe, IConversionEngine engine, OutputSettingsViewModel outputSettings, ILogger<QueueViewModel>? logger = null)
+    {
+        _mediaProbe = mediaProbe;
+        _engine = engine;
+        _outputSettings = outputSettings;
+        _logger = logger ?? NullLogger<QueueViewModel>.Instance;
+        Items.CollectionChanged += (_, _) => HasItems = Items.Count > 0;
+    }
+
+    /// <summary>Sets the concurrency limits from AppSettings — called once at startup and again
+    /// whenever Settings are saved. Values below 1 are clamped up to 1 (never zero concurrency).</summary>
+    public void Configure(int maxConcurrency, int maxSimultaneousGpuJobs)
+    {
+        _maxConcurrency = Math.Max(1, maxConcurrency);
+        _maxSimultaneousGpuJobs = Math.Max(1, maxSimultaneousGpuJobs);
+    }
+
+    [RelayCommand]
+    public async Task AddFileAsync(string filePath)
+    {
+        var mediaFile = await _mediaProbe.ProbeAsync(filePath);
+        _outputSettings.SourceDuration = mediaFile.Duration;
+        var job = new ConversionJob
+        {
+            Source = mediaFile,
+            Encoding = _outputSettings.ToEncodingSettings(),
+            OutputFilePath = BuildOutputPath(mediaFile)
+        };
+        _queue.Add(job);
+        _jobsById[job.Id] = job;
+        Items.Add(new JobItemViewModel(job));
+    }
+
+    /// <summary>Fills every free concurrency slot with the next runnable queued job, respecting
+    /// the GPU-job limit. Called explicitly by the "Convert all" button, and automatically by
+    /// each job's completion so the queue keeps itself moving without further clicks.</summary>
+    /// <remarks>Declared as async Task (not a plain void method) specifically so this remains
+    /// an IAsyncRelayCommand — StartQueueCommand.ExecuteAsync(...) is called throughout the
+    /// test suite and by MainWindow.xaml's bindings. The body itself is synchronous (job starts
+    /// are fire-and-forget via `_ = RunJobAsync(job)`); this is a deliberate, reviewed trade-off,
+    /// not an oversight.</remarks>
+    [RelayCommand]
+    public async Task StartQueueAsync()
+    {
+        _isQueuePaused = false;
+        while (_runningJobs.Count < _maxConcurrency)
+        {
+            var job = SelectNextRunnableJob();
+            if (job is null) break;
+            _ = RunJobAsync(job);
+        }
+        await Task.CompletedTask;
+    }
+
+    private ConversionJob? SelectNextRunnableJob()
+    {
+        var runningGpuCount = _runningJobs.Keys.Count(id => _jobsById[id].Encoding.HardwareAccel is not null);
+        foreach (var job in _queue.Jobs.Where(j => j.Status == JobStatus.Queued))
+        {
+            var isGpuJob = job.Encoding.HardwareAccel is not null;
+            if (isGpuJob && runningGpuCount >= _maxSimultaneousGpuJobs)
+                continue; // GPU slots full — this job waits, keep looking for a CPU job instead
+            return job;
+        }
+        return null;
+    }
+
+    private async Task RunJobAsync(ConversionJob job)
+    {
+        // Re-materialize most fields from the live settings panel so a job started later
+        // reflects bitrate/preset/output-folder changes made after it was queued (the Phase 1
+        // fix for "queued jobs ignore later settings changes"). Deliberately EXCLUDE
+        // HardwareAccel/MaxThreads/ProcessPriority from this refresh: those are resource-
+        // scheduling decisions already made correctly at add-time (see AddFileAsync, which
+        // captures whatever HardwareAccelSelector decided then) — re-pulling them from the
+        // live panel here could silently turn a job SelectNextRunnableJob scheduled as "CPU"
+        // into a real GPU job the moment it starts, exceeding MaxSimultaneousGpuJobs in
+        // practice even though the scheduler correctly enforced the limit at selection time.
+        var liveSettings = _outputSettings.ToEncodingSettings();
+        job.Encoding = job.Encoding with
+        {
+            Container = liveSettings.Container,
+            VideoCodec = liveSettings.VideoCodec,
+            AudioCodec = liveSettings.AudioCodec,
+            Width = liveSettings.Width,
+            Height = liveSettings.Height,
+            VideoBitrateKbps = liveSettings.VideoBitrateKbps,
+            AudioBitrateKbps = liveSettings.AudioBitrateKbps,
+            Fps = liveSettings.Fps
+        };
+        job.OutputFilePath = BuildOutputPath(job.Source);
+
+        job.Status = JobStatus.Running;
+        var cts = new CancellationTokenSource();
+        _runningJobs[job.Id] = cts;
+        IsConverting = _runningJobs.Count > 0;
+
+        var itemVm = Items.First(i => i.JobId == job.Id);
+        itemVm.RefreshFromJob();
+
+        var progress = new Progress<ConversionProgress>(p =>
+        {
+            job.ProgressPercent = p.PercentComplete;
+            job.Eta = p.Eta;
+            RecalculateOverallProgress();
+            itemVm.RefreshFromJob();
+        });
+
+        var handedOffToFallback = false;
+        try
+        {
+            await _engine.RunAsync(job, progress, cts.Token);
+            job.Status = JobStatus.Completed;
+        }
+        catch (OperationCanceledException)
+        {
+            if (job.Status != JobStatus.Paused)
+                job.Status = JobStatus.Cancelled;
+        }
+        catch (FFmpegConversionException ex)
+        {
+            if (job.Encoding.HardwareAccel is not null)
+            {
+                // Fall back to software encoding once — see spec §3.3. VideoCodec is left
+                // unchanged (H264/H265); FFmpegArgumentBuilder maps it to libx264/libx265
+                // automatically once HardwareAccel is null.
+                _logger.LogWarning(ex, "Hardware encode failed for {File}; retrying with software encoding", job.Source.FilePath);
+                job.Encoding = job.Encoding with { HardwareAccel = null };
+                job.Status = JobStatus.Queued;
+                _runningJobs.Remove(job.Id);
+                handedOffToFallback = true;
+                await RunJobAsync(job);
+                return;
+            }
+            job.Status = JobStatus.Failed;
+            job.ErrorMessage = FFmpegErrorTranslator.Translate(ex.RawFFmpegOutput);
+        }
+        catch (Exception ex)
+        {
+            job.Status = JobStatus.Failed;
+            job.ErrorMessage = FFmpegErrorTranslator.Translate(ex.Message);
+        }
+        finally
+        {
+            if (!handedOffToFallback)
+            {
+                itemVm.RefreshFromJob();
+                _runningJobs.Remove(job.Id);
+                IsConverting = _runningJobs.Count > 0;
+                RecalculateOverallProgress();
+                if (job.Status is JobStatus.Completed or JobStatus.Failed)
+                    JobFinished?.Invoke(this, itemVm);
+                if (!_isQueuePaused) await StartQueueAsync();
+            }
+        }
+    }
+
+    private void RecalculateOverallProgress()
+    {
+        var running = _runningJobs.Keys.Select(id => _jobsById[id]).ToList();
+        OverallProgressPercent = running.Count == 0 ? 0 : running.Average(j => j.ProgressPercent);
+    }
+
+    [RelayCommand]
+    public void CancelJob(Guid jobId)
+    {
+        _queue.Cancel(jobId);
+        var item = Items.First(i => i.JobId == jobId);
+        var job = _queue.Jobs.First(j => j.Id == jobId);
+        if (job.Status == JobStatus.Cancelled && _runningJobs.TryGetValue(jobId, out var cts))
+            cts.Cancel();
+        item.RefreshFromJob();
+    }
+
+    /// <summary>
+    /// Stops one running job and marks it Paused. Phase 1 does not implement FFmpeg's
+    /// partial-resume (-ss based) behavior — <see cref="ResumeJob"/> restarts from the
+    /// beginning instead. Unchanged from Phase 1 except it now looks up the job's own
+    /// CancellationTokenSource in the running-jobs dictionary instead of a single shared field.
+    /// </summary>
+    [RelayCommand]
+    public void PauseJob(Guid jobId)
+    {
+        var job = _queue.Jobs.FirstOrDefault(j => j.Id == jobId);
+        if (job is null || job.Status != JobStatus.Running) return;
+        job.Status = JobStatus.Paused;
+        if (_runningJobs.TryGetValue(jobId, out var cts))
+            cts.Cancel();
+        Items.First(i => i.JobId == jobId).RefreshFromJob();
+    }
+
+    /// <summary>Pauses every currently running job — backs the "Pause all" button, which now
+    /// means something real since multiple jobs can run at once.</summary>
+    [RelayCommand]
+    public void PauseAll()
+    {
+        _isQueuePaused = true;
+        foreach (var jobId in _runningJobs.Keys.ToList())
+            PauseJob(jobId);
+    }
+
+    [RelayCommand]
+    public void ResumeJob(Guid jobId)
+    {
+        var job = _queue.Jobs.FirstOrDefault(j => j.Id == jobId);
+        if (job is null || job.Status != JobStatus.Paused) return;
+        job.Status = JobStatus.Queued;
+        job.ProgressPercent = 0;
+        Items.First(i => i.JobId == jobId).RefreshFromJob();
+    }
+
+    private string BuildOutputPath(MediaFile source)
+    {
+        var fileName = Path.GetFileNameWithoutExtension(source.FilePath);
+        var extension = _outputSettings.Container switch
+        {
+            ContainerFormat.Mp4 => ".mp4",
+            ContainerFormat.Mkv => ".mkv",
+            ContainerFormat.Avi => ".avi",
+            ContainerFormat.Mov => ".mov",
+            ContainerFormat.WebM => ".webm",
+            ContainerFormat.Flv => ".flv",
+            ContainerFormat.Wmv => ".wmv",
+            _ => ".mp4"
+        };
+        return Path.Combine(_outputSettings.OutputFolder, $"{fileName}_converted{extension}");
+    }
+}

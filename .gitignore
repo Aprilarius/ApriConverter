@@ -15,3 +15,7 @@ tools/ffmpeg/*.exe
 
 ## Git worktrees for isolated plan execution
 .worktrees/
+
+## Build/publish/installer output (large, regenerated on demand)
+publish/
+installer/Output/

@@ -1,0 +1,235 @@
+using ApriConverter.App.ViewModels;
+using ApriConverter.Core;
+using ApriConverter.Core.Abstractions;
+using ApriConverter.Core.Models;
+using FluentAssertions;
+using Xunit;
+
+namespace ApriConverter.Tests;
+
+file sealed class FakeSettingsStoreForOutputSettingsTests : ISettingsStore
+{
+    public AppSettings CurrentSettings { get; set; } = new();
+    public AppSettings Load() => CurrentSettings;
+    public void Save(AppSettings settings) => CurrentSettings = settings;
+}
+
+public class OutputSettingsViewModelTests
+{
+    [Fact]
+    public void SelectingPreset_UpdatesAllDependentFields()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests());
+        var preset = BuiltInPresets.All.Single(p => p.Name == "WhatsApp");
+
+        vm.SelectedPreset = preset;
+
+        vm.Container.Should().Be(ContainerFormat.Mp4);
+        vm.VideoCodec.Should().Be(VideoCodec.H264);
+        vm.Width.Should().Be(848);
+        vm.Height.Should().Be(480);
+        vm.VideoBitrateKbps.Should().Be(1000);
+        vm.AudioBitrateKbps.Should().Be(128);
+    }
+
+    [Fact]
+    public void ChangingVideoBitrate_RecalculatesEstimatedSize()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests())
+        {
+            SourceDuration = TimeSpan.FromSeconds(60),
+            AudioBitrateKbps = 128
+        };
+
+        vm.VideoBitrateKbps = 5000;
+
+        vm.EstimatedSizeBytes.Should().Be(SizeEstimator.EstimateBytes(TimeSpan.FromSeconds(60), 5000, 128));
+    }
+
+    [Fact]
+    public void ChangingSourceDuration_RecalculatesEstimatedSize()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests())
+        {
+            VideoBitrateKbps = 4000,
+            AudioBitrateKbps = 128
+        };
+
+        vm.SourceDuration = TimeSpan.FromSeconds(30);
+
+        vm.EstimatedSizeBytes.Should().Be(SizeEstimator.EstimateBytes(TimeSpan.FromSeconds(30), 4000, 128));
+    }
+
+    [Fact]
+    public void ToEncodingSettings_ReflectsCurrentFieldValues()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests())
+        {
+            Container = ContainerFormat.Mkv,
+            VideoCodec = VideoCodec.H265,
+            AudioCodec = AudioCodec.Aac,
+            Width = 1280,
+            Height = 720,
+            VideoBitrateKbps = 3000,
+            AudioBitrateKbps = 128,
+            Fps = 24
+        };
+
+        var settings = vm.ToEncodingSettings();
+
+        settings.Should().BeEquivalentTo(new EncodingSettings
+        {
+            Container = ContainerFormat.Mkv,
+            VideoCodec = VideoCodec.H265,
+            AudioCodec = AudioCodec.Aac,
+            Width = 1280,
+            Height = 720,
+            VideoBitrateKbps = 3000,
+            AudioBitrateKbps = 128,
+            Fps = 24
+        });
+    }
+
+    [Fact]
+    public void TargetSizeMode_On_ComputesVideoBitrateFromTargetSize()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests())
+        {
+            SourceDuration = TimeSpan.FromSeconds(60),
+            AudioBitrateKbps = 128
+        };
+
+        vm.TargetSizeMode = true;
+        vm.TargetSizeMb = 25;
+
+        vm.VideoBitrateKbps.Should().Be(SizeEstimator.CalculateBitrateForTargetSize(TimeSpan.FromSeconds(60), 25L * 1024 * 1024, 128));
+        vm.EstimatedSizeBytes.Should().Be(25L * 1024 * 1024);
+    }
+
+    [Fact]
+    public void TargetSizeMode_Off_UsesRegularBitrateEstimate()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests())
+        {
+            SourceDuration = TimeSpan.FromSeconds(60),
+            VideoBitrateKbps = 4000,
+            AudioBitrateKbps = 128
+        };
+
+        vm.TargetSizeMode.Should().BeFalse();
+        vm.EstimatedSizeBytes.Should().Be(SizeEstimator.EstimateBytes(TimeSpan.FromSeconds(60), 4000, 128));
+    }
+
+    [Fact]
+    public void RefreshHardwareAccel_GpuEnabledAndEncoderAvailable_SetsHardwareAccel()
+    {
+        var capabilities = new HardwareCapabilities();
+        var settingsStore = new FakeSettingsStoreForOutputSettingsTests
+        {
+            CurrentSettings = new AppSettings { GpuAcceleration = true, PreferredHardwareAccel = "Auto" }
+        };
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, capabilities, settingsStore) { VideoCodec = VideoCodec.H264 };
+
+        // Simulate detection completing with NVENC available.
+        typeof(HardwareCapabilities).GetProperty(nameof(HardwareCapabilities.AvailableEncoders))!
+            .SetValue(capabilities, new[] { HardwareEncoderKind.NvencH264 });
+        vm.RefreshHardwareAccel();
+
+        vm.HardwareAccel.Should().Be(HardwareEncoderKind.NvencH264);
+    }
+
+    [Fact]
+    public void RefreshHardwareAccel_GpuDisabled_ClearsHardwareAccel()
+    {
+        var capabilities = new HardwareCapabilities();
+        var settingsStore = new FakeSettingsStoreForOutputSettingsTests
+        {
+            CurrentSettings = new AppSettings { GpuAcceleration = false }
+        };
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, capabilities, settingsStore) { VideoCodec = VideoCodec.H264 };
+
+        vm.RefreshHardwareAccel();
+
+        vm.HardwareAccel.Should().BeNull();
+    }
+
+    [Fact]
+    public void ToEncodingSettings_IncludesHardwareAccelAndMaxThreadsAndProcessPriority()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests())
+        {
+            Container = ContainerFormat.Mp4,
+            VideoCodec = VideoCodec.H264,
+            AudioCodec = AudioCodec.Aac,
+            VideoBitrateKbps = 4000,
+            AudioBitrateKbps = 128,
+            HardwareAccel = HardwareEncoderKind.NvencH264,
+            MaxThreads = 4,
+            ProcessPriority = System.Diagnostics.ProcessPriorityClass.AboveNormal
+        };
+
+        var settings = vm.ToEncodingSettings();
+
+        settings.HardwareAccel.Should().Be(HardwareEncoderKind.NvencH264);
+        settings.MaxThreads.Should().Be(4);
+        settings.ProcessPriority.Should().Be(System.Diagnostics.ProcessPriorityClass.AboveNormal);
+    }
+
+    [Fact]
+    public void RefreshHardwareAccel_AlsoSetsMaxThreadsAndProcessPriorityFromSettings()
+    {
+        var settingsStore = new FakeSettingsStoreForOutputSettingsTests
+        {
+            CurrentSettings = new AppSettings { MaxCpuThreads = 4, ProcessPriority = "AboveNormal" }
+        };
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), settingsStore);
+
+        vm.RefreshHardwareAccel();
+
+        vm.MaxThreads.Should().Be(4);
+        vm.ProcessPriority.Should().Be(System.Diagnostics.ProcessPriorityClass.AboveNormal);
+    }
+
+    [Fact]
+    public void RefreshHardwareAccel_UnparseableProcessPriority_FallsBackToNormal()
+    {
+        var settingsStore = new FakeSettingsStoreForOutputSettingsTests
+        {
+            CurrentSettings = new AppSettings { ProcessPriority = "NotARealPriority" }
+        };
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), settingsStore);
+
+        vm.RefreshHardwareAccel();
+
+        vm.ProcessPriority.Should().Be(System.Diagnostics.ProcessPriorityClass.Normal);
+    }
+
+    [Fact]
+    public void RefreshHardwareAccel_MaxCpuThreadsNullOrZero_LeavesMaxThreadsNull()
+    {
+        var settingsStore = new FakeSettingsStoreForOutputSettingsTests
+        {
+            CurrentSettings = new AppSettings { MaxCpuThreads = null }
+        };
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), settingsStore);
+
+        vm.RefreshHardwareAccel();
+
+        vm.MaxThreads.Should().BeNull();
+    }
+
+    [Fact]
+    public void TargetSizeMode_ZeroSourceDuration_DoesNotThrow()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests())
+        {
+            SourceDuration = TimeSpan.Zero,
+            AudioBitrateKbps = 128
+        };
+
+        var act = () => vm.TargetSizeMode = true;
+
+        act.Should().NotThrow();
+        vm.EstimatedSizeBytes.Should().Be(25L * 1024 * 1024, "TargetSizeMb defaults to 25");
+    }
+}

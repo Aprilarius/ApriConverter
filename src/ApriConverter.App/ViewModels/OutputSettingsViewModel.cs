@@ -1,0 +1,135 @@
+using ApriConverter.Core;
+using ApriConverter.Core.Abstractions;
+using ApriConverter.Core.Models;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Win32;
+
+namespace ApriConverter.App.ViewModels;
+
+public partial class OutputSettingsViewModel : ObservableObject
+{
+    private readonly HardwareCapabilities _hardwareCapabilities;
+    private readonly ISettingsStore _settingsStore;
+    private bool _isRecalculating;
+
+    /// <summary>Backs the "Output settings" modal (the format-picker dialog from the design
+    /// handoff) — opened from the Convert/Queue screen, closed by Cancel or Apply.</summary>
+    [ObservableProperty] private bool _isDialogOpen;
+
+    [ObservableProperty] private Preset? _selectedPreset;
+    [ObservableProperty] private int _videoBitrateKbps = 4000;
+    [ObservableProperty] private int _audioBitrateKbps = 128;
+    [ObservableProperty] private ContainerFormat _container = ContainerFormat.Mp4;
+    [ObservableProperty] private VideoCodec _videoCodec = VideoCodec.H264;
+    [ObservableProperty] private AudioCodec _audioCodec = AudioCodec.Aac;
+    [ObservableProperty] private int? _width;
+    [ObservableProperty] private int? _height;
+    [ObservableProperty] private double? _fps;
+    [ObservableProperty] private string _outputFolder = string.Empty;
+    [ObservableProperty] private TimeSpan _sourceDuration;
+    [ObservableProperty] private long _estimatedSizeBytes;
+
+    /// <summary>When true, VideoBitrateKbps is computed from TargetSizeMb instead of being
+    /// set directly by the user (the bitrate slider is hidden in the dialog in this mode).</summary>
+    [ObservableProperty] private bool _targetSizeMode;
+    [ObservableProperty] private int _targetSizeMb = 25;
+
+    [ObservableProperty] private HardwareEncoderKind? _hardwareAccel;
+    [ObservableProperty] private int? _maxThreads;
+    [ObservableProperty] private System.Diagnostics.ProcessPriorityClass _processPriority = System.Diagnostics.ProcessPriorityClass.Normal;
+
+    public IReadOnlyList<Preset> Presets { get; }
+
+    public OutputSettingsViewModel(IReadOnlyList<Preset> presets, HardwareCapabilities hardwareCapabilities, ISettingsStore settingsStore)
+    {
+        Presets = presets;
+        _hardwareCapabilities = hardwareCapabilities;
+        _settingsStore = settingsStore;
+    }
+
+    partial void OnSelectedPresetChanged(Preset? value)
+    {
+        if (value is null) return;
+        Container = value.Settings.Container;
+        VideoCodec = value.Settings.VideoCodec;
+        AudioCodec = value.Settings.AudioCodec;
+        Width = value.Settings.Width;
+        Height = value.Settings.Height;
+        VideoBitrateKbps = value.Settings.VideoBitrateKbps;
+        AudioBitrateKbps = value.Settings.AudioBitrateKbps;
+        Fps = value.Settings.Fps;
+    }
+
+    partial void OnVideoBitrateKbpsChanged(int value) => RecalculateEstimate();
+    partial void OnAudioBitrateKbpsChanged(int value) => RecalculateEstimate();
+    partial void OnSourceDurationChanged(TimeSpan value) => RecalculateEstimate();
+    partial void OnTargetSizeModeChanged(bool value) => RecalculateEstimate();
+    partial void OnTargetSizeMbChanged(int value) => RecalculateEstimate();
+    partial void OnVideoCodecChanged(VideoCodec value) => RefreshHardwareAccel();
+
+    private void RecalculateEstimate()
+    {
+        if (_isRecalculating) return;
+        _isRecalculating = true;
+        try
+        {
+            if (TargetSizeMode)
+            {
+                if (SourceDuration > TimeSpan.Zero)
+                    VideoBitrateKbps = SizeEstimator.CalculateBitrateForTargetSize(SourceDuration, (long)TargetSizeMb * 1024 * 1024, AudioBitrateKbps);
+                EstimatedSizeBytes = (long)TargetSizeMb * 1024 * 1024;
+            }
+            else
+            {
+                EstimatedSizeBytes = SizeEstimator.EstimateBytes(SourceDuration, VideoBitrateKbps, AudioBitrateKbps);
+            }
+        }
+        finally
+        {
+            _isRecalculating = false;
+        }
+    }
+
+    /// <summary>Re-derives HardwareAccel/MaxThreads/ProcessPriority from current settings +
+    /// detected capabilities. Call after hardware detection completes at startup, and after
+    /// Settings are saved (any of these may have changed).</summary>
+    public void RefreshHardwareAccel()
+    {
+        var settings = _settingsStore.Load();
+        HardwareAccel = HardwareAccelSelector.Select(VideoCodec, settings.GpuAcceleration, settings.PreferredHardwareAccel, _hardwareCapabilities.AvailableEncoders);
+        MaxThreads = settings.MaxCpuThreads is > 0 ? settings.MaxCpuThreads : null;
+        ProcessPriority = Enum.TryParse<System.Diagnostics.ProcessPriorityClass>(settings.ProcessPriority, out var priority)
+            ? priority
+            : System.Diagnostics.ProcessPriorityClass.Normal;
+    }
+
+    [RelayCommand]
+    private void OpenDialog() => IsDialogOpen = true;
+
+    [RelayCommand]
+    private void CloseDialog() => IsDialogOpen = false;
+
+    [RelayCommand]
+    private void BrowseOutputFolder()
+    {
+        var dialog = new OpenFolderDialog { InitialDirectory = OutputFolder };
+        if (dialog.ShowDialog() == true)
+            OutputFolder = dialog.FolderName;
+    }
+
+    public EncodingSettings ToEncodingSettings() => new()
+    {
+        Container = Container,
+        VideoCodec = VideoCodec,
+        AudioCodec = AudioCodec,
+        Width = Width,
+        Height = Height,
+        VideoBitrateKbps = VideoBitrateKbps,
+        AudioBitrateKbps = AudioBitrateKbps,
+        Fps = Fps,
+        HardwareAccel = HardwareAccel,
+        MaxThreads = MaxThreads,
+        ProcessPriority = ProcessPriority
+    };
+}

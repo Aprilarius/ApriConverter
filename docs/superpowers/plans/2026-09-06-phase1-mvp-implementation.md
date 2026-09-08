@@ -2943,6 +2943,11 @@ namespace ApriConverter.App.Services;
 
 public sealed class ThemeService : IThemeService
 {
+    // Match by exact theme filename, not a "Themes/" folder substring — Tasks 18/19 place
+    // Base.xaml and Controls.xaml in the same folder as the theme files, so a substring
+    // match would remove the wrong dictionary on the first theme switch.
+    private static readonly string[] ThemeFileNames = { "Light.xaml", "Dark.xaml", "Black.xaml" };
+
     public void ApplyTheme(string themeName)
     {
         var dictUri = themeName switch
@@ -2955,7 +2960,7 @@ public sealed class ThemeService : IThemeService
         var newDict = new ResourceDictionary { Source = dictUri };
         var app = Application.Current;
         var existing = app.Resources.MergedDictionaries
-            .FirstOrDefault(d => d.Source is not null && d.Source.OriginalString.Contains("Themes/"));
+            .FirstOrDefault(d => d.Source is not null && ThemeFileNames.Any(name => d.Source.OriginalString.EndsWith(name, StringComparison.Ordinal)));
         if (existing is not null)
             app.Resources.MergedDictionaries.Remove(existing);
         app.Resources.MergedDictionaries.Add(newDict);
@@ -3385,7 +3390,7 @@ public sealed class JobStatusToBrushConverter : IValueConverter
                                 <RepeatButton Background="Transparent" BorderThickness="0" Command="Slider.DecreaseLarge">
                                     <RepeatButton.Template>
                                         <ControlTemplate TargetType="RepeatButton">
-                                            <Border Height="6" CornerRadius="{StaticResource PillRadius}" Background="{DynamicResource PrimaryBrush}"/>
+                                            <Border Height="6" CornerRadius="{DynamicResource PillRadius}" Background="{DynamicResource PrimaryBrush}"/>
                                         </ControlTemplate>
                                     </RepeatButton.Template>
                                 </RepeatButton>
@@ -3394,7 +3399,7 @@ public sealed class JobStatusToBrushConverter : IValueConverter
                                 <RepeatButton Background="Transparent" BorderThickness="0" Command="Slider.IncreaseLarge">
                                     <RepeatButton.Template>
                                         <ControlTemplate TargetType="RepeatButton">
-                                            <Border Height="6" CornerRadius="{StaticResource PillRadius}" Background="{DynamicResource SurfaceVariantBrush}"/>
+                                            <Border Height="6" CornerRadius="{DynamicResource PillRadius}" Background="{DynamicResource SurfaceVariantBrush}"/>
                                         </ControlTemplate>
                                     </RepeatButton.Template>
                                 </RepeatButton>
@@ -3443,8 +3448,8 @@ public sealed class JobStatusToBrushConverter : IValueConverter
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
                     <Grid>
-                        <Border x:Name="TrackOff" CornerRadius="{StaticResource PillRadius}" Background="{DynamicResource SurfaceVariantBrush}"/>
-                        <Border x:Name="TrackOn" CornerRadius="{StaticResource PillRadius}" Background="{DynamicResource PrimaryBrush}" Opacity="0"/>
+                        <Border x:Name="TrackOff" CornerRadius="{DynamicResource PillRadius}" Background="{DynamicResource SurfaceVariantBrush}"/>
+                        <Border x:Name="TrackOn" CornerRadius="{DynamicResource PillRadius}" Background="{DynamicResource PrimaryBrush}" Opacity="0"/>
                         <Ellipse x:Name="Thumb" Width="18" Height="18" Fill="{DynamicResource OnSurfaceVariantBrush}"
                                  HorizontalAlignment="Left" Margin="3,0,0,0"/>
                     </Grid>
@@ -3480,8 +3485,8 @@ public sealed class JobStatusToBrushConverter : IValueConverter
             <Setter.Value>
                 <ControlTemplate TargetType="ProgressBar">
                     <Grid x:Name="TemplateRoot">
-                        <Border CornerRadius="{StaticResource PillRadius}" Background="{DynamicResource SurfaceVariantBrush}"/>
-                        <Border x:Name="PART_Indicator" CornerRadius="{StaticResource PillRadius}" Background="{DynamicResource PrimaryBrush}" HorizontalAlignment="Left">
+                        <Border CornerRadius="{DynamicResource PillRadius}" Background="{DynamicResource SurfaceVariantBrush}"/>
+                        <Border x:Name="PART_Indicator" CornerRadius="{DynamicResource PillRadius}" Background="{DynamicResource PrimaryBrush}" HorizontalAlignment="Left">
                             <Border.Width>
                                 <MultiBinding Converter="{StaticResource ProgressToWidthConverter}">
                                     <Binding Path="Value" RelativeSource="{RelativeSource TemplatedParent}"/>
@@ -3496,12 +3501,15 @@ public sealed class JobStatusToBrushConverter : IValueConverter
         </Setter>
     </Style>
 
-    <!-- StatusChip: pill badge, color driven by JobStatusToBrushConverter on the bound content -->
+    <!-- StatusChip: pill badge, background color driven by JobStatusToBrushConverter on the bound content -->
     <Style x:Key="StatusChipStyle" TargetType="ContentControl">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
-                    <Border CornerRadius="{StaticResource PillRadius}" Padding="10,4" Background="{DynamicResource SurfaceVariantBrush}">
+                    <Border CornerRadius="{DynamicResource PillRadius}" Padding="10,4">
+                        <Border.Background>
+                            <Binding Path="Content" RelativeSource="{RelativeSource TemplatedParent}" Converter="{StaticResource JobStatusToBrushConverter}"/>
+                        </Border.Background>
                         <ContentPresenter HorizontalAlignment="Center"
                                           TextElement.FontFamily="{DynamicResource MonoFontFamily}"
                                           TextElement.FontSize="11"
@@ -3567,7 +3575,7 @@ git commit -m "feat(app): add custom ApriSlider/ApriToggle/ApriProgressBar/Statu
                 <ItemsControl ItemsSource="{Binding Queue.Items}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:JobItemViewModel}">
-                            <Border Background="{DynamicResource SurfaceVariantBrush}" CornerRadius="{StaticResource CardRadius}" Padding="10" Margin="0,0,0,8">
+                            <Border Background="{DynamicResource SurfaceVariantBrush}" CornerRadius="{DynamicResource CardRadius}" Padding="10" Margin="0,0,0,8">
                                 <StackPanel>
                                     <TextBlock Text="{Binding FileName}" Foreground="{DynamicResource OnSurfaceBrush}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="12"/>
                                     <ProgressBar Style="{StaticResource ApriProgressBarStyle}" Value="{Binding ProgressPercent, Mode=OneWay}" Maximum="100" Margin="0,8,0,4"/>
@@ -3599,7 +3607,7 @@ git commit -m "feat(app): add custom ApriSlider/ApriToggle/ApriProgressBar/Statu
         <!-- Center: preview + start button -->
         <Border Grid.Column="1" Background="{DynamicResource BackgroundBrush}" CornerRadius="16" Margin="0,0,8,0">
             <Grid>
-                <Border Width="480" Height="270" Background="{DynamicResource SurfaceVariantBrush}" CornerRadius="{StaticResource CardRadius}"
+                <Border Width="480" Height="270" Background="{DynamicResource SurfaceVariantBrush}" CornerRadius="{DynamicResource CardRadius}"
                         HorizontalAlignment="Center" VerticalAlignment="Center">
                     <TextBlock Text="Превью видео" Foreground="{DynamicResource OnSurfaceVariantBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
