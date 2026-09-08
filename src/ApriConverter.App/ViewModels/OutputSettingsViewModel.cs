@@ -1,3 +1,4 @@
+using ApriConverter.App.Abstractions;
 using ApriConverter.Core;
 using ApriConverter.Core.Abstractions;
 using ApriConverter.Core.Models;
@@ -7,7 +8,7 @@ using Microsoft.Win32;
 
 namespace ApriConverter.App.ViewModels;
 
-public partial class OutputSettingsViewModel : ObservableObject
+public partial class OutputSettingsViewModel : ObservableObject, IJobDefaultsSource
 {
     private readonly HardwareCapabilities _hardwareCapabilities;
     private readonly ISettingsStore _settingsStore;
@@ -198,4 +199,8 @@ public partial class OutputSettingsViewModel : ObservableObject
         MaxThreads = MaxThreads,
         ProcessPriority = ProcessPriority
     };
+
+    public void OnFileProbed(MediaFile mediaFile) => SourceDuration = mediaFile.Duration;
+
+    public EncodingSettings BuildEncodingSettings(MediaFile mediaFile) => ToEncodingSettings();
 }

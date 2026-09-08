@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using ApriConverter.App.Abstractions;
 using ApriConverter.Core;
 using ApriConverter.Core.Abstractions;
 using ApriConverter.Core.Exceptions;
@@ -16,7 +17,7 @@ public partial class QueueViewModel : ObservableObject
     private readonly ConversionQueue _queue = new();
     private readonly IMediaProbe _mediaProbe;
     private readonly IConversionEngine _engine;
-    private readonly OutputSettingsViewModel _outputSettings;
+    private readonly IJobDefaultsSource _jobDefaults;
     private readonly ILogger<QueueViewModel> _logger;
     private readonly ISettingsStore? _settingsStore;
     private readonly Action<string> _notifyBatchFinished;
@@ -60,12 +61,12 @@ public partial class QueueViewModel : ObservableObject
     /// keeps compiling unchanged; a caller that omits settingsStore gets neither behavior
     /// (treated as both toggles off), and an omitted notifyBatchFinished is a no-op — this
     /// matters for tests, which must never trigger a real MessageBox popup.</summary>
-    public QueueViewModel(IMediaProbe mediaProbe, IConversionEngine engine, OutputSettingsViewModel outputSettings, ILogger<QueueViewModel>? logger = null,
+    public QueueViewModel(IMediaProbe mediaProbe, IConversionEngine engine, IJobDefaultsSource jobDefaults, ILogger<QueueViewModel>? logger = null,
         ISettingsStore? settingsStore = null, Action<string>? notifyBatchFinished = null)
     {
         _mediaProbe = mediaProbe;
         _engine = engine;
-        _outputSettings = outputSettings;
+        _jobDefaults = jobDefaults;
         _logger = logger ?? NullLogger<QueueViewModel>.Instance;
         _settingsStore = settingsStore;
         _notifyBatchFinished = notifyBatchFinished ?? (_ => { });
@@ -103,12 +104,13 @@ public partial class QueueViewModel : ObservableObject
     public async Task AddFileAsync(string filePath)
     {
         var mediaFile = await _mediaProbe.ProbeAsync(filePath);
-        _outputSettings.SourceDuration = mediaFile.Duration;
+        _jobDefaults.OnFileProbed(mediaFile);
+        var encoding = _jobDefaults.BuildEncodingSettings(mediaFile);
         var job = new ConversionJob
         {
             Source = mediaFile,
-            Encoding = _outputSettings.ToEncodingSettings(),
-            OutputFilePath = BuildOutputPath(mediaFile)
+            Encoding = encoding,
+            OutputFilePath = BuildOutputPath(mediaFile, encoding)
         };
         _queue.Add(job);
         _jobsById[job.Id] = job;
@@ -160,7 +162,7 @@ public partial class QueueViewModel : ObservableObject
         // live panel here could silently turn a job SelectNextRunnableJob scheduled as "CPU"
         // into a real GPU job the moment it starts, exceeding MaxSimultaneousGpuJobs in
         // practice even though the scheduler correctly enforced the limit at selection time.
-        var liveSettings = _outputSettings.ToEncodingSettings();
+        var liveSettings = _jobDefaults.BuildEncodingSettings(job.Source);
         job.Encoding = job.Encoding with
         {
             Container = liveSettings.Container,
@@ -172,7 +174,7 @@ public partial class QueueViewModel : ObservableObject
             AudioBitrateKbps = liveSettings.AudioBitrateKbps,
             Fps = liveSettings.Fps
         };
-        job.OutputFilePath = BuildOutputPath(job.Source);
+        job.OutputFilePath = BuildOutputPath(job.Source, job.Encoding);
 
         job.Status = JobStatus.Running;
         var cts = new CancellationTokenSource();
@@ -325,10 +327,10 @@ public partial class QueueViewModel : ObservableObject
         Items.First(i => i.JobId == jobId).RefreshFromJob();
     }
 
-    private string BuildOutputPath(MediaFile source)
+    private string BuildOutputPath(MediaFile source, EncodingSettings encoding)
     {
         var fileName = Path.GetFileNameWithoutExtension(source.FilePath);
-        var extension = _outputSettings.Container switch
+        var extension = encoding.Container switch
         {
             ContainerFormat.Mp4 => ".mp4",
             ContainerFormat.Mkv => ".mkv",
@@ -339,6 +341,6 @@ public partial class QueueViewModel : ObservableObject
             ContainerFormat.Wmv => ".wmv",
             _ => ".mp4"
         };
-        return Path.Combine(_outputSettings.OutputFolder, $"{fileName}_converted{extension}");
+        return Path.Combine(_jobDefaults.OutputFolder, $"{fileName}_converted{extension}");
     }
 }

@@ -1,4 +1,5 @@
 using System.IO;
+using ApriConverter.App.Abstractions;
 using ApriConverter.App.ViewModels;
 using ApriConverter.Core;
 using ApriConverter.Core.Abstractions;
@@ -86,6 +87,35 @@ file sealed class ControllableFakeConversionEngine : IConversionEngine
         using var registration = cancellationToken.Register(() => gate.TrySetCanceled(cancellationToken));
         await gate.Task;
     }
+}
+
+file sealed class PerFileFormatJobDefaultsSource : IJobDefaultsSource
+{
+    public string OutputFolder { get; init; } = "C:\\Output";
+    public void OnFileProbed(MediaFile mediaFile) { }
+
+    public EncodingSettings BuildEncodingSettings(MediaFile mediaFile) => new()
+    {
+        Container = SourceFormatMapper.MapContainer(mediaFile.FilePath),
+        VideoCodec = SourceFormatMapper.MapVideoCodec(mediaFile.VideoCodecName),
+        AudioCodec = SourceFormatMapper.MapAudioCodec(mediaFile.AudioCodecName),
+        VideoBitrateKbps = 4000,
+        AudioBitrateKbps = 128
+    };
+}
+
+file sealed class MultiFormatFakeMediaProbe : IMediaProbe
+{
+    public Task<MediaFile> ProbeAsync(string filePath, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new MediaFile
+        {
+            FilePath = filePath,
+            Duration = TimeSpan.FromSeconds(10),
+            Width = 1920, Height = 1080,
+            VideoCodecName = filePath.EndsWith(".webm") ? "vp9" : "h264",
+            BitrateBps = 4_000_000,
+            FileSizeBytes = 10_000_000
+        });
 }
 
 file sealed class FailOnceThenSucceedConversionEngine : IConversionEngine
@@ -656,6 +686,37 @@ public class QueueViewModelTests
         vm.SetJobEncoding(jobId, newEncoding);
 
         vm.GetJob(jobId)!.Encoding.VideoBitrateKbps.Should().Be(9000);
+    }
+
+    [Fact]
+    public async Task AddFileAsync_TwoFilesWithDifferentSourceFormats_EachJobKeepsItsOwnFormat()
+    {
+        var jobDefaults = new PerFileFormatJobDefaultsSource();
+        var vm = new QueueViewModel(new MultiFormatFakeMediaProbe(), new FakeConversionEngine(), jobDefaults);
+
+        await vm.AddFileCommand.ExecuteAsync("C:\\a.mp4");
+        await vm.AddFileCommand.ExecuteAsync("C:\\b.webm");
+
+        vm.GetJob(vm.Items[0].JobId)!.Encoding.Container.Should().Be(ContainerFormat.Mp4);
+        vm.GetJob(vm.Items[0].JobId)!.Encoding.VideoCodec.Should().Be(VideoCodec.H264);
+        vm.GetJob(vm.Items[1].JobId)!.Encoding.Container.Should().Be(ContainerFormat.WebM);
+        vm.GetJob(vm.Items[1].JobId)!.Encoding.VideoCodec.Should().Be(VideoCodec.Vp9);
+    }
+
+    [Fact]
+    public async Task RunJobAsync_ResyncsEncodingFromThisJobsOwnSourceNotAnotherJobs()
+    {
+        var jobDefaults = new PerFileFormatJobDefaultsSource();
+        var vm = new QueueViewModel(new MultiFormatFakeMediaProbe(), new FakeConversionEngine(), jobDefaults);
+        await vm.AddFileCommand.ExecuteAsync("C:\\a.mp4");
+        await vm.AddFileCommand.ExecuteAsync("C:\\b.webm");
+
+        await vm.StartQueueCommand.ExecuteAsync(null);
+        await WaitForTerminalStatusAsync(vm.Items[0]);
+        await WaitForTerminalStatusAsync(vm.Items[1]);
+
+        vm.GetJob(vm.Items[0].JobId)!.Encoding.Container.Should().Be(ContainerFormat.Mp4);
+        vm.GetJob(vm.Items[1].JobId)!.Encoding.Container.Should().Be(ContainerFormat.WebM);
     }
 
     [Fact]
