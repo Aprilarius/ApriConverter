@@ -1958,6 +1958,9 @@ git commit -m "feat(app): add edit-icon entry point to the queue table row"
 
 **Files:**
 - Modify: `src/ApriConverter.App/MainWindow.xaml`
+- Create: `src/ApriConverter.App/Converters/WatermarkPositionEqualsConverter.cs`
+- Create: `src/ApriConverter.App/Converters/RotationDegreesEqualsConverter.cs`
+- Modify: `src/ApriConverter.App/Themes/Controls.xaml`
 
 **Interfaces:**
 - Consumes: `MainViewModel.Editor` (Task 8), every `EditViewModel` property/command (Task 7), `NavigationViewModel.IsEditActive` (Task 8).
@@ -2035,7 +2038,7 @@ In `src/ApriConverter.App/MainWindow.xaml`, find the closing `</Grid>` of the `<
                                                 <TextBox Text="{Binding Editor.TrimEnd, StringFormat=hh\\:mm\\:ss}"/>
                                             </StackPanel>
                                         </Grid>
-                                        <TextBlock Text="Начало должно быть раньше конца" Foreground="{DynamicResource DangerBrush}" FontSize="12" Margin="0,6,0,0"
+                                        <TextBlock Text="Начало должно быть раньше конца" Foreground="{DynamicResource AccentBrush}" FontSize="12" Margin="0,6,0,0"
                                                    Visibility="{Binding Editor.CanSave, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
                                     </StackPanel>
                                 </Expander>
@@ -2075,11 +2078,11 @@ In `src/ApriConverter.App/MainWindow.xaml`, find the closing `</Grid>` of the `<
                                         <TextBlock Text="Позиция" Style="{StaticResource FieldLabelStyle}"/>
                                         <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,0,0,8">
                                             <StackPanel Orientation="Horizontal">
-                                                <RadioButton Content="Слева сверху" GroupName="wmpos" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Editor.WatermarkPosition, Converter={StaticResource StringEqualsConverter}, ConverterParameter=TopLeft}"/>
-                                                <RadioButton Content="Справа сверху" GroupName="wmpos" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.WatermarkPosition, Converter={StaticResource StringEqualsConverter}, ConverterParameter=TopRight}"/>
-                                                <RadioButton Content="Центр" GroupName="wmpos" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.WatermarkPosition, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Center}"/>
-                                                <RadioButton Content="Слева снизу" GroupName="wmpos" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.WatermarkPosition, Converter={StaticResource StringEqualsConverter}, ConverterParameter=BottomLeft}"/>
-                                                <RadioButton Content="Справа снизу" GroupName="wmpos" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.WatermarkPosition, Converter={StaticResource StringEqualsConverter}, ConverterParameter=BottomRight}"/>
+                                                <RadioButton Content="Слева сверху" GroupName="wmpos" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Editor.WatermarkPosition, Converter={StaticResource WatermarkPositionEqualsConverter}, ConverterParameter=TopLeft}"/>
+                                                <RadioButton Content="Справа сверху" GroupName="wmpos" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.WatermarkPosition, Converter={StaticResource WatermarkPositionEqualsConverter}, ConverterParameter=TopRight}"/>
+                                                <RadioButton Content="Центр" GroupName="wmpos" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.WatermarkPosition, Converter={StaticResource WatermarkPositionEqualsConverter}, ConverterParameter=Center}"/>
+                                                <RadioButton Content="Слева снизу" GroupName="wmpos" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.WatermarkPosition, Converter={StaticResource WatermarkPositionEqualsConverter}, ConverterParameter=BottomLeft}"/>
+                                                <RadioButton Content="Справа снизу" GroupName="wmpos" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.WatermarkPosition, Converter={StaticResource WatermarkPositionEqualsConverter}, ConverterParameter=BottomRight}"/>
                                             </StackPanel>
                                         </Border>
                                         <TextBlock Text="Масштаб (% от ширины кадра)" Style="{StaticResource FieldLabelStyle}"/>
@@ -2131,10 +2134,10 @@ In `src/ApriConverter.App/MainWindow.xaml`, find the closing `</Grid>` of the `<
                                         <TextBlock Text="Поворот" Style="{StaticResource FieldLabelStyle}"/>
                                         <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,0,0,8">
                                             <StackPanel Orientation="Horizontal">
-                                                <RadioButton Content="0°" GroupName="rot" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Editor.Rotation, Converter={StaticResource StringEqualsConverter}, ConverterParameter=None}"/>
-                                                <RadioButton Content="90°" GroupName="rot" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.Rotation, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Rotate90}"/>
-                                                <RadioButton Content="180°" GroupName="rot" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.Rotation, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Rotate180}"/>
-                                                <RadioButton Content="270°" GroupName="rot" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.Rotation, Converter={StaticResource StringEqualsConverter}, ConverterParameter=Rotate270}"/>
+                                                <RadioButton Content="0°" GroupName="rot" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Editor.Rotation, Converter={StaticResource RotationDegreesEqualsConverter}, ConverterParameter=None}"/>
+                                                <RadioButton Content="90°" GroupName="rot" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.Rotation, Converter={StaticResource RotationDegreesEqualsConverter}, ConverterParameter=Rotate90}"/>
+                                                <RadioButton Content="180°" GroupName="rot" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.Rotation, Converter={StaticResource RotationDegreesEqualsConverter}, ConverterParameter=Rotate180}"/>
+                                                <RadioButton Content="270°" GroupName="rot" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.Rotation, Converter={StaticResource RotationDegreesEqualsConverter}, ConverterParameter=Rotate270}"/>
                                             </StackPanel>
                                         </Border>
                                         <CheckBox Content="Зеркало по горизонтали" IsChecked="{Binding Editor.FlipHorizontal}" Margin="0,0,0,4"/>
@@ -2147,9 +2150,67 @@ In `src/ApriConverter.App/MainWindow.xaml`, find the closing `</Grid>` of the `<
                     </Grid>
                 </Grid>
 ```
-Two things to verify before this compiles:
-1. `StringEqualsConverter` is currently used elsewhere in this file bound to `string`-typed properties (e.g. `Settings.PreferredHardwareAccel`) with plain string `ConverterParameter`s — confirm it also works correctly against `WatermarkPosition`/`RotationDegrees` enum-typed properties (check `StringEqualsConverter`'s actual implementation in `src/ApriConverter.App/Converters/StringEqualsConverter.cs`: if it compares via `value?.ToString() == parameter`, it works unchanged for any enum, since `WatermarkPosition.TopLeft.ToString()` is `"TopLeft"` — matching the `ConverterParameter="TopLeft"` used above; if instead it has some string-specific logic, adapt these bindings to use `IntEqualsConverter`-style enum-specific converters instead and note the deviation in this task's report).
-2. `DangerBrush` resource — check it exists in `Themes/Base.xaml`/`Controls.xaml`; if it doesn't, substitute an existing brush resource used for error/warning text elsewhere in this file (search for how `OutputSettingsViewModelTests`' zero-duration warning or any existing validation message is styled — Phase 2's Task 15 target-size dialog had no such red-text case, so check `FFmpegErrorTranslator`-driven `ErrorMessage` display in the queue row/History screen for the actual resource key already used for error text, and use that key here instead if `DangerBrush` doesn't exist).
+This XAML references two new converters that don't exist yet — `WatermarkPositionEqualsConverter` and `RotationDegreesEqualsConverter`. `StringEqualsConverter` (already in the codebase) does a hard `value as string` cast in its `Convert` method — it returns `false` for any non-string `value`, so it does NOT work against the enum-typed `Editor.WatermarkPosition`/`Editor.Rotation` properties (confirmed by reading `src/ApriConverter.App/Converters/StringEqualsConverter.cs` during this plan's pre-flight review). The established codebase pattern for a segmented control bound to an enum is `ContainerEqualsConverter` (`src/ApriConverter.App/Converters/ContainerEqualsConverter.cs`, used for `OutputSettingsViewModel.Container`) — it uses `Enum.TryParse<T>` in both directions. Create two new converters following that exact pattern:
+
+`src/ApriConverter.App/Converters/WatermarkPositionEqualsConverter.cs`:
+```csharp
+using System.Globalization;
+using System.Windows.Data;
+using ApriConverter.Core.Models;
+
+namespace ApriConverter.App.Converters;
+
+/// <summary>Backs the watermark-position segmented control bound to EditViewModel.WatermarkPosition.</summary>
+public sealed class WatermarkPositionEqualsConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is not WatermarkPosition position || parameter is not string paramText) return false;
+        return Enum.TryParse<WatermarkPosition>(paramText, out var paramValue) && position == paramValue;
+    }
+
+    public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is true && parameter is string paramText && Enum.TryParse<WatermarkPosition>(paramText, out var paramValue))
+            return paramValue;
+        return Binding.DoNothing;
+    }
+}
+```
+
+`src/ApriConverter.App/Converters/RotationDegreesEqualsConverter.cs`:
+```csharp
+using System.Globalization;
+using System.Windows.Data;
+using ApriConverter.Core.Models;
+
+namespace ApriConverter.App.Converters;
+
+/// <summary>Backs the rotation segmented control bound to EditViewModel.Rotation.</summary>
+public sealed class RotationDegreesEqualsConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is not RotationDegrees rotation || parameter is not string paramText) return false;
+        return Enum.TryParse<RotationDegrees>(paramText, out var paramValue) && rotation == paramValue;
+    }
+
+    public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is true && parameter is string paramText && Enum.TryParse<RotationDegrees>(paramText, out var paramValue))
+            return paramValue;
+        return Binding.DoNothing;
+    }
+}
+```
+
+Register both in `src/ApriConverter.App/Themes/Controls.xaml` alongside the other converters (next to `ContainerEqualsConverter`'s own registration):
+```xml
+    <conv:WatermarkPositionEqualsConverter x:Key="WatermarkPositionEqualsConverter"/>
+    <conv:RotationDegreesEqualsConverter x:Key="RotationDegreesEqualsConverter"/>
+```
+
+The trim-validation warning `TextBlock` above uses `Foreground="{DynamicResource AccentBrush}"` — confirmed during pre-flight review that no `DangerBrush`/error-specific resource exists anywhere in this codebase, and that `AccentBrush` (`#EC3013`) is itself the app's red accent color from the Modernist design system, making it the correct (and only sensible existing) choice for a validation-warning message — do not invent a new brush resource for this.
 
 - [ ] **Step 2: Build to verify the XAML parses**
 
@@ -2159,7 +2220,7 @@ Expected: 0 errors. Then run the full test suite (`dotnet test`) to confirm noth
 - [ ] **Step 3: Commit**
 
 ```bash
-git add src/ApriConverter.App/MainWindow.xaml
+git add src/ApriConverter.App/MainWindow.xaml src/ApriConverter.App/Converters/WatermarkPositionEqualsConverter.cs src/ApriConverter.App/Converters/RotationDegreesEqualsConverter.cs src/ApriConverter.App/Themes/Controls.xaml
 git commit -m "feat(app): add the Редактировать screen (trim/crop/watermark/subtitles/audio/filters)"
 ```
 
