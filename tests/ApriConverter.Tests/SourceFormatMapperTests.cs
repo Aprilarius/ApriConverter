@@ -49,4 +49,44 @@ public class SourceFormatMapperTests
     {
         SourceFormatMapper.MapAudioCodec(audioCodecName).Should().Be(expected);
     }
+
+    [Theory]
+    [InlineData(ContainerFormat.Wmv, ContainerFormat.Mp4)]
+    [InlineData(ContainerFormat.Mp4, ContainerFormat.Mp4)]
+    [InlineData(ContainerFormat.Mkv, ContainerFormat.Mkv)]
+    [InlineData(ContainerFormat.WebM, ContainerFormat.WebM)]
+    public void ReconcileContainer_ReturnsExpectedResult(ContainerFormat input, ContainerFormat expected)
+    {
+        SourceFormatMapper.ReconcileContainer(input).Should().Be(expected);
+    }
+
+    [Fact]
+    public void ReconcileForContainer_WebMWithNonVpxVideoAndNonOpusAudio_CoercesToVp9AndOpus()
+    {
+        var (video, audio) = SourceFormatMapper.ReconcileForContainer(ContainerFormat.WebM, VideoCodec.H264, AudioCodec.Aac);
+
+        video.Should().Be(VideoCodec.Vp9);
+        audio.Should().Be(AudioCodec.Opus);
+    }
+
+    [Fact]
+    public void ReconcileForContainer_WebMWithAv1Video_KeepsAv1()
+    {
+        var (video, _) = SourceFormatMapper.ReconcileForContainer(ContainerFormat.WebM, VideoCodec.Av1, AudioCodec.Aac);
+
+        video.Should().Be(VideoCodec.Av1);
+    }
+
+    [Theory]
+    [InlineData(VideoCodec.Vp9, VideoCodec.H264)]
+    [InlineData(VideoCodec.Av1, VideoCodec.H264)]
+    [InlineData(VideoCodec.H264, VideoCodec.H264)]
+    [InlineData(VideoCodec.H265, VideoCodec.H265)]
+    public void ReconcileForContainer_NonWebMContainer_DowngradesVp9Av1ToH264(VideoCodec input, VideoCodec expected)
+    {
+        var (video, audio) = SourceFormatMapper.ReconcileForContainer(ContainerFormat.Mp4, input, AudioCodec.Aac);
+
+        video.Should().Be(expected);
+        audio.Should().Be(AudioCodec.Aac, "audio is untouched outside WebM");
+    }
 }

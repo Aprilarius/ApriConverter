@@ -69,14 +69,26 @@ public partial class CompressionSettingsViewModel : ObservableObject, IJobDefaul
 
     public EncodingSettings BuildEncodingSettings(MediaFile mediaFile)
     {
-        var videoCodec = SourceFormatMapper.MapVideoCodec(mediaFile.VideoCodecName);
+        var rawContainer = SourceFormatMapper.MapContainer(mediaFile.FilePath);
+        var rawVideoCodec = SourceFormatMapper.MapVideoCodec(mediaFile.VideoCodecName);
+        var rawAudioCodec = SourceFormatMapper.MapAudioCodec(mediaFile.AudioCodecName);
+        var container = SourceFormatMapper.ReconcileContainer(rawContainer);
+        var (videoCodec, audioCodec) = SourceFormatMapper.ReconcileForContainer(container, rawVideoCodec, rawAudioCodec);
+
+        // In target-size mode, each job's bitrate is derived from ITS OWN duration — never the
+        // shared VideoBitrateKbps field, which only reflects whichever file was added last (see
+        // RecalculateEstimate) and is correct only for the on-screen estimate, not for encoding.
+        var videoBitrateKbps = TargetSizeMode && mediaFile.Duration > TimeSpan.Zero
+            ? SizeEstimator.CalculateBitrateForTargetSize(mediaFile.Duration, (long)TargetSizeMb * 1024 * 1024, AudioBitrateKbps)
+            : VideoBitrateKbps;
+
         var settings = _settingsStore.Load();
         return new EncodingSettings
         {
-            Container = SourceFormatMapper.MapContainer(mediaFile.FilePath),
+            Container = container,
             VideoCodec = videoCodec,
-            AudioCodec = SourceFormatMapper.MapAudioCodec(mediaFile.AudioCodecName),
-            VideoBitrateKbps = VideoBitrateKbps,
+            AudioCodec = audioCodec,
+            VideoBitrateKbps = videoBitrateKbps,
             AudioBitrateKbps = AudioBitrateKbps,
             HardwareAccel = HardwareAccelSelector.Select(videoCodec, settings.GpuAcceleration, settings.PreferredHardwareAccel, _hardwareCapabilities.AvailableEncoders),
             MaxThreads = MaxThreads,

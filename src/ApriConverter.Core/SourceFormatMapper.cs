@@ -39,4 +39,36 @@ public static class SourceFormatMapper
         "OPUS" => AudioCodec.Opus,
         _ => AudioCodec.Aac
     };
+
+    /// <summary>Some containers can't hold arbitrary codec choices — WMV/ASF has no legitimate
+    /// representation in this app's VideoCodec/AudioCodec enums (no native WMV3/VC-1/WMA), so
+    /// anything we'd emit into it is a foreign codec many players/muxers mishandle. Fall back to
+    /// Mp4, which accepts every codec this app can produce.</summary>
+    public static ContainerFormat ReconcileContainer(ContainerFormat container) =>
+        container == ContainerFormat.Wmv ? ContainerFormat.Mp4 : container;
+
+    /// <summary>Coerces videoCodec/audioCodec to a combination the resolved container can
+    /// actually mux. WebM's muxer only accepts VP8/VP9/AV1 video and Vorbis/Opus audio — since
+    /// this app has no Vorbis/VP8 enum values, WebM output must always be VP9 (or AV1, if that's
+    /// what MapVideoCodec already produced) video with Opus audio, regardless of what
+    /// MapVideoCodec/MapAudioCodec independently decided. Every other container this app
+    /// supports (Mp4/Mkv/Avi/Mov/Flv) accepts H264/H265/VP9/AV1 video and AAC/MP3/Opus audio
+    /// without restriction, so no reconciliation is needed there — EXCEPT VP9/AV1 video, which
+    /// is downgraded to H264 outside WebM: this app has no hardware-acceleration path for
+    /// VP9/AV1 (HardwareAccelSelector only supports H264/H265), and their software encoders
+    /// (libvpx-vp9/libaom-av1) are dramatically slower than real-time — a compression job would
+    /// appear to hang with no explanation. Inside WebM, VP9/AV1 stays (it's the only way to keep
+    /// the container legal); this is a known, accepted trade-off — compressing an already
+    /// VP9/AV1-in-WebM source is inherently slow in this app.</summary>
+    public static (VideoCodec VideoCodec, AudioCodec AudioCodec) ReconcileForContainer(ContainerFormat container, VideoCodec videoCodec, AudioCodec audioCodec)
+    {
+        if (container == ContainerFormat.WebM)
+        {
+            var video = videoCodec is VideoCodec.Vp9 or VideoCodec.Av1 ? videoCodec : VideoCodec.Vp9;
+            return (video, AudioCodec.Opus);
+        }
+
+        var reconciledVideo = videoCodec is VideoCodec.Vp9 or VideoCodec.Av1 ? VideoCodec.H264 : videoCodec;
+        return (reconciledVideo, audioCodec);
+    }
 }

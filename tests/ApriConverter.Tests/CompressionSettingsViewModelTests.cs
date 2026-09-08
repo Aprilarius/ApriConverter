@@ -109,6 +109,32 @@ public class CompressionSettingsViewModelTests
     }
 
     [Fact]
+    public void BuildEncodingSettings_TargetSizeMode_UsesThisFilesOwnDurationNotSharedLastProbedDuration()
+    {
+        var vm = new CompressionSettingsViewModel(new HardwareCapabilities(), new FakeSettingsStoreForCompressionTests())
+        {
+            AudioBitrateKbps = 128,
+            TargetSizeMode = true,
+            TargetSizeMb = 25
+        };
+        // Simulate a second, shorter file having been added most recently — shared state now
+        // reflects ITS duration, not the first (longer) file's.
+        vm.OnFileProbed(MakeMediaFile(filePath: "C:\\short.mp4"));
+
+        // MakeMediaFile always returns Duration=60s in this test file — construct a
+        // differently-shaped MediaFile directly here so the two durations actually differ:
+        var longFileWithDifferentDuration = new MediaFile
+        {
+            FilePath = "C:\\long.mp4", Duration = TimeSpan.FromSeconds(600), Width = 1920, Height = 1080,
+            VideoCodecName = "h264", AudioCodecName = "aac", BitrateBps = 4_000_000, FileSizeBytes = 10_000_000
+        };
+
+        var settings = vm.BuildEncodingSettings(longFileWithDifferentDuration);
+
+        settings.VideoBitrateKbps.Should().Be(SizeEstimator.CalculateBitrateForTargetSize(TimeSpan.FromSeconds(600), 25L * 1024 * 1024, 128));
+    }
+
+    [Fact]
     public void RefreshFromSettings_ReadsMaxThreadsAndProcessPriorityFromStore()
     {
         var settingsStore = new FakeSettingsStoreForCompressionTests { CurrentSettings = new AppSettings { MaxCpuThreads = 4, ProcessPriority = "AboveNormal" } };
