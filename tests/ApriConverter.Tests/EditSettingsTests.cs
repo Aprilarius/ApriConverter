@@ -112,4 +112,26 @@ public class EditSettingsTests
 
         edit.EffectiveOutputDuration(TimeSpan.FromSeconds(60)).Should().Be(TimeSpan.FromSeconds(5));
     }
+
+    [Theory]
+    [InlineData(0.4)]
+    [InlineData(2.1)]
+    [InlineData(0.0)]
+    public void SpeedFactor_OutOfRange_ThrowsArgumentOutOfRangeException(double invalidValue)
+    {
+        var act = () => new EditSettings { SpeedFactor = invalidValue };
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Theory]
+    [InlineData(0.5)]
+    [InlineData(2.0)]
+    [InlineData(1.0)]
+    public void SpeedFactor_AtOrWithinBounds_DoesNotThrow(double validValue)
+    {
+        var act = () => new EditSettings { SpeedFactor = validValue };
+
+        act.Should().NotThrow();
+    }
 }

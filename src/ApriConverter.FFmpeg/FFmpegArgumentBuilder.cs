@@ -37,6 +37,15 @@ public static class FFmpegArgumentBuilder
         }
 
         var editFilterChain = FFmpegFilterGraphBuilder.Build(edit, sourceWidth, sourceHeight);
+        // NOTE: "does the graph have explicit pad labels" is independently re-derived here from
+        // the same rule FFmpegFilterGraphBuilder.Build uses internally (Watermark is not null is
+        // currently the ONLY operation that introduces explicit labels). If a future operation
+        // ever introduces a second label-requiring filter (another movie=-style source), this
+        // condition and the one inside FFmpegFilterGraphBuilder.Build must be updated together —
+        // flagged during Phase 4's final review as a documented duplication, not changed to a
+        // shared return type, since that would require rewriting FFmpegFilterGraphBuilderTests'
+        // string-based assertions across two tasks' worth of existing tests for a currently
+        // zero-risk invariant.
         var finalVideoFilter = CombineWithOutputScale(editFilterChain, encoding.Width, encoding.Height, edit?.Watermark is not null);
         if (finalVideoFilter is not null && encoding.VideoCodec == VideoCodec.Copy)
             throw new InvalidOperationException("Нельзя применить видеофильтры (обрезка, кадрирование, водяной знак, фильтры, скорость) при копировании видеопотока без перекодирования — выберите другой видеокодек.");
@@ -46,7 +55,7 @@ public static class FFmpegArgumentBuilder
             args.Add(finalVideoFilter);
         }
 
-        var audioFilterChain = FFmpegFilterGraphBuilder.BuildAudio(edit);
+        var audioFilterChain = FFmpegFilterGraphBuilder.BuildAudio(edit, includeSegmentSelect: !hasReplacementAudio);
         var needsAudioFilter = audioFilterChain is not null && edit?.MuteAudio != true;
         if (needsAudioFilter && encoding.AudioCodec == AudioCodec.Copy)
             throw new InvalidOperationException("Нельзя применить аудиофильтры (сегментная обрезка, изменение скорости) при копировании аудиопотока без перекодирования — выберите другой аудиокодек.");

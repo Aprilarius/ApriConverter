@@ -17,7 +17,15 @@ public sealed record EditSettings
     public RotationDegrees Rotation { get; init; } = RotationDegrees.None;
     public bool FlipHorizontal { get; init; }
     public bool FlipVertical { get; init; }
-    public double SpeedFactor { get; init; } = 1.0;
+
+    private readonly double _speedFactor = 1.0;
+    public double SpeedFactor
+    {
+        get => _speedFactor;
+        init => _speedFactor = value is >= 0.5 and <= 2.0
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), value, "SpeedFactor must be between 0.5 and 2.0 (ffmpeg's atempo filter only supports this range in a single instance).");
+    }
 
     public TimeSpan EffectiveOutputDuration(TimeSpan sourceDuration)
     {
@@ -27,4 +35,9 @@ public sealed record EditSettings
         var speed = SpeedFactor > 0 ? SpeedFactor : 1.0;
         return TimeSpan.FromSeconds(trimmedDuration.TotalSeconds / speed);
     }
+
+    private const double SpeedFactorDefault = 1.0;
+    private const double SpeedFactorTolerance = 0.001;
+
+    public bool HasSpeedChange => Math.Abs(SpeedFactor - SpeedFactorDefault) > SpeedFactorTolerance;
 }

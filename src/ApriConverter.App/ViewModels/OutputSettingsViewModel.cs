@@ -28,6 +28,13 @@ public partial class OutputSettingsViewModel : ObservableObject
     [ObservableProperty] private double? _fps;
     [ObservableProperty] private string _outputFolder = string.Empty;
     [ObservableProperty] private TimeSpan _sourceDuration;
+
+    /// <summary>A general pre-edit planning estimate (source duration × chosen bitrate/preset) —
+    /// intentionally does NOT account for any individual job's TrimSegments/SpeedFactor, since
+    /// editing happens per-file on a separate screen after a job already exists in the queue.
+    /// There is no current UI surface for a job-specific "estimated size after edits" figure;
+    /// adding one is a real feature, not a bug fix, and is out of scope here (flagged during
+    /// Phase 4's final review, ruled documentation-only).</summary>
     [ObservableProperty] private long _estimatedSizeBytes;
 
     /// <summary>When true, VideoBitrateKbps is computed from TargetSizeMb instead of being

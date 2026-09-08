@@ -363,4 +363,19 @@ public class FFmpegArgumentBuilderTests
 
         act.Should().Throw<InvalidOperationException>();
     }
+
+    [Fact]
+    public void Build_TwoSegmentsWithReplacementAudio_OmitsAselectFromTheReplacementAudiosFilterChain()
+    {
+        var encoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 };
+        var edit = new EditSettings
+        {
+            TrimSegments = new[] { new TrimSegment(TimeSpan.Zero, TimeSpan.FromSeconds(5)), new TrimSegment(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(15)) },
+            ReplacementAudioPath = "C:\\music.mp3"
+        };
+
+        var args = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4", edit, 1920, 1080);
+
+        args.Should().NotContain("-af");
+    }
 }

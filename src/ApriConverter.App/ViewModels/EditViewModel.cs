@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using ApriConverter.Core.Abstractions;
@@ -30,6 +31,7 @@ public partial class EditViewModel : ObservableObject
     [ObservableProperty] private bool _isLoadingPreview;
 
     public ObservableCollection<TrimSegmentViewModel> TrimSegments { get; } = new();
+    private readonly Dictionary<TrimSegmentViewModel, PropertyChangedEventHandler> _segmentHandlers = new();
     [ObservableProperty] private double _speedFactor = 1.0;
 
     [ObservableProperty] private bool _cropEnabled;
@@ -62,6 +64,10 @@ public partial class EditViewModel : ObservableObject
     public bool CanSave => TrimSegments.All(s => s.Start < s.End);
 
     public bool HasTrimSegments => TrimSegments.Count > 0;
+
+    public bool CanAddSegment => TrimSegments.Count == 0 || TrimSegments[^1].End < Source.Duration;
+
+    public bool HasSpeedChange => Math.Abs(SpeedFactor - 1.0) > 0.001;
 
     public bool CropExceedsSourceBounds => CropEnabled &&
         (CropX < 0 || CropY < 0 || CropX + CropWidth > Source.Width || CropY + CropHeight > Source.Height);
@@ -98,8 +104,12 @@ public partial class EditViewModel : ObservableObject
     private void RaiseCanSaveChanged()
     {
         OnPropertyChanged(nameof(CanSave));
+        OnPropertyChanged(nameof(CanAddSegment));
         SaveCommand.NotifyCanExecuteChanged();
+        AddSegmentCommand.NotifyCanExecuteChanged();
     }
+
+    partial void OnSpeedFactorChanged(double value) => OnPropertyChanged(nameof(HasSpeedChange));
 
     partial void OnCropXChanged(int value) => RaiseCropOverlayChanged();
     partial void OnCropYChanged(int value) => RaiseCropOverlayChanged();
@@ -181,7 +191,9 @@ public partial class EditViewModel : ObservableObject
     private void AddSegmentViewModel(TimeSpan start, TimeSpan end)
     {
         var segment = new TrimSegmentViewModel { Start = start, End = end };
-        segment.PropertyChanged += (_, _) => RaiseCanSaveChanged();
+        PropertyChangedEventHandler handler = (_, _) => RaiseCanSaveChanged();
+        segment.PropertyChanged += handler;
+        _segmentHandlers[segment] = handler;
         TrimSegments.Add(segment);
     }
 
@@ -216,7 +228,7 @@ public partial class EditViewModel : ObservableObject
     [RelayCommand]
     private void Cancel() => _onCancel();
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanAddSegment))]
     private void AddSegment()
     {
         var start = TrimSegments.Count > 0 ? TrimSegments[^1].End : TimeSpan.Zero;
@@ -224,11 +236,21 @@ public partial class EditViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void RemoveSegment(TrimSegmentViewModel segment) => TrimSegments.Remove(segment);
+    private void RemoveSegment(TrimSegmentViewModel segment)
+    {
+        if (_segmentHandlers.Remove(segment, out var handler))
+            segment.PropertyChanged -= handler;
+        TrimSegments.Remove(segment);
+    }
 
     [RelayCommand]
     private void Reset()
     {
+        foreach (var segment in TrimSegments)
+        {
+            if (_segmentHandlers.Remove(segment, out var handler))
+                segment.PropertyChanged -= handler;
+        }
         TrimSegments.Clear();
         SpeedFactor = 1.0;
         CropEnabled = false; CropX = 0; CropY = 0; CropWidth = Source.Width; CropHeight = Source.Height;
@@ -269,7 +291,7 @@ public partial class EditViewModel : ObservableObject
             || AudioTrackIndex is not null || MuteAudio || ReplacementAudioPath is not null
             || BrightnessPercent != 0 || ContrastPercent != 0 || SaturationPercent != 0
             || Rotation != RotationDegrees.None || FlipHorizontal || FlipVertical
-            || SpeedFactor != 1.0;
+            || Math.Abs(SpeedFactor - 1.0) > 0.001;
 
         if (!hasAnyEdit) return null;
 

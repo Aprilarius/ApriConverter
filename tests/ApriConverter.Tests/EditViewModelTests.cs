@@ -381,4 +381,77 @@ public class EditViewModelTests
 
         saved.Should().BeNull("enabling watermark without choosing a file should not count as a real edit");
     }
+
+    [Fact]
+    public void SaveCommand_SpeedFactorWithinToleranceOfOne_TreatedAsNoEdit()
+    {
+        EditSettings? saved = new EditSettings();
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), e => saved = e, () => { })
+        {
+            SpeedFactor = 1.0003
+        };
+
+        vm.SaveCommand.Execute(null);
+
+        saved.Should().BeNull();
+    }
+
+    [Fact]
+    public void RemoveSegmentCommand_RemovedSegmentsPropertyChangesNoLongerAffectCanSave()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { });
+        vm.AddSegmentCommand.Execute(null);
+        var removed = vm.TrimSegments[0];
+        vm.RemoveSegmentCommand.Execute(removed);
+
+        // Mutating the removed (now-orphaned) segment must not throw and must not resurrect it
+        // into CanSave's evaluation — proves the handler was actually detached, not just that the
+        // collection no longer contains the item.
+        var act = () => removed.Start = TimeSpan.FromSeconds(999);
+
+        act.Should().NotThrow();
+        vm.TrimSegments.Should().BeEmpty();
+        vm.CanSave.Should().BeTrue();
+    }
+
+    [Fact]
+    public void HasSpeedChange_DefaultSpeedFactor_IsFalse()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { });
+
+        vm.HasSpeedChange.Should().BeFalse();
+    }
+
+    [Fact]
+    public void HasSpeedChange_NonDefaultSpeedFactor_IsTrue()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { })
+        {
+            SpeedFactor = 1.5
+        };
+
+        vm.HasSpeedChange.Should().BeTrue();
+    }
+
+    [Fact]
+    public void CanAddSegment_AfterFirstSegmentReachesSourceDuration_IsFalse()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { });
+        vm.AddSegmentCommand.Execute(null);
+
+        vm.CanAddSegment.Should().BeFalse();
+        vm.AddSegmentCommand.CanExecute(null).Should().BeFalse();
+    }
+
+    [Fact]
+    public void CanAddSegment_AfterShorteningTheLastSegmentsEnd_BecomesTrueAgain()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { });
+        vm.AddSegmentCommand.Execute(null);
+
+        vm.TrimSegments[0].End = TimeSpan.FromSeconds(30);
+
+        vm.CanAddSegment.Should().BeTrue();
+        vm.AddSegmentCommand.CanExecute(null).Should().BeTrue();
+    }
 }

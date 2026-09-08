@@ -11,7 +11,12 @@ namespace ApriConverter.FFmpeg;
 /// with implicit [in]/[out] labels. The 2+-segment `select` filter and the speed `setpts`/
 /// `atempo` filters are both plain single-input filters too — only watermark ever needs labels.
 /// Exactly 1 TrimSegment is deliberately NOT handled here (FFmpegArgumentBuilder uses the
-/// faster process-level -ss/-t for that case) — this builder only ever sees 0 or 2+ segments.</summary>
+/// faster process-level -ss/-t for that case) — this builder only ever sees 0 or 2+ segments.
+/// Known limitation: `between(t,S,E)` is evaluated independently per video frame and per audio
+/// sample-block, so each segment boundary can drift by up to one frame between the video and
+/// audio streams — this can accumulate into audible/visible lip-sync drift across many short
+/// segments. Inherent to the select/aselect approach (spec §2.1 chose it over concat
+/// deliberately); not fixable without a fundamentally different join strategy.</summary>
 public static class FFmpegFilterGraphBuilder
 {
     public static string? Build(EditSettings? edit, int sourceWidth, int sourceHeight)
@@ -37,17 +42,17 @@ public static class FFmpegFilterGraphBuilder
         return ApplySpeed(graph, edit.SpeedFactor, hasExplicitLabels: edit.Watermark is not null);
     }
 
-    public static string? BuildAudio(EditSettings? edit)
+    public static string? BuildAudio(EditSettings? edit, bool includeSegmentSelect = true)
     {
         if (edit is null) return null;
 
         var filters = new List<string>();
-        if (edit.TrimSegments.Count >= 2)
+        if (includeSegmentSelect && edit.TrimSegments.Count >= 2)
         {
             filters.Add($"aselect='{SegmentConditions(edit.TrimSegments)}'");
             filters.Add("asetpts=N/SR/TB");
         }
-        if (edit.SpeedFactor != 1.0)
+        if (Math.Abs(edit.SpeedFactor - 1.0) > 0.001)
             filters.Add(FormattableString.Invariant($"atempo={edit.SpeedFactor}"));
 
         return filters.Count > 0 ? string.Join(",", filters) : null;
@@ -139,7 +144,7 @@ public static class FFmpegFilterGraphBuilder
 
     private static string? ApplySpeed(string? graph, double speedFactor, bool hasExplicitLabels)
     {
-        if (speedFactor == 1.0) return graph;
+        if (Math.Abs(speedFactor - 1.0) <= 0.001) return graph;
 
         var speedFilter = FormattableString.Invariant($"setpts=PTS/{speedFactor}");
         if (graph is null) return speedFilter;

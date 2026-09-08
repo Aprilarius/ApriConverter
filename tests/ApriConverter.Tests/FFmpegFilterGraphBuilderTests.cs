@@ -355,4 +355,24 @@ public class FFmpegFilterGraphBuilderTests
         FFmpegFilterGraphBuilder.BuildAudio(edit).Should()
             .Be("aselect='between(t,0,5)+between(t,10,15)',asetpts=N/SR/TB");
     }
+
+    [Fact]
+    public void Build_SpeedFactorWithinToleranceOfOne_TreatsItAsNoChange()
+    {
+        var edit = new EditSettings { SpeedFactor = 1.0005 };
+
+        FFmpegFilterGraphBuilder.Build(edit, 1920, 1080).Should().BeNull();
+    }
+
+    [Fact]
+    public void BuildAudio_IncludeSegmentSelectFalse_OmitsAselectButKeepsAtempo()
+    {
+        var edit = new EditSettings
+        {
+            TrimSegments = new[] { new TrimSegment(TimeSpan.Zero, TimeSpan.FromSeconds(5)), new TrimSegment(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(15)) },
+            SpeedFactor = 1.5
+        };
+
+        FFmpegFilterGraphBuilder.BuildAudio(edit, includeSegmentSelect: false).Should().Be("atempo=1.5");
+    }
 }

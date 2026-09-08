@@ -640,7 +640,7 @@
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                         <Button Content="Добавить отрезок" Style="{StaticResource BtnSecondaryStyle}" HorizontalAlignment="Left" Margin="0,0,0,8" Command="{Binding Editor.AddSegmentCommand}"/>
-                                        <TextBlock Text="Начало отрезка должно быть раньше конца" Foreground="{DynamicResource AccentBrush}" FontSize="12"
+                                        <TextBlock Text="Начало отрезка должно быть раньше конца" Foreground="{DynamicResource AccentBrush}" FontSize="12" Margin="0,6,0,0"
                                                    Visibility="{Binding Editor.CanSave, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
                                     </StackPanel>
                                 </Expander>
@@ -757,10 +757,10 @@
                                     </StackPanel>
                                 </Expander>
 
-                                <Expander Header="Скорость" Margin="0,0,0,12">
+                                <Expander Header="Скорость" IsExpanded="{Binding Editor.HasSpeedChange, Mode=OneWay}" Margin="0,0,0,12">
                                     <StackPanel Margin="0,12,0,0">
                                         <TextBlock Text="{Binding Editor.SpeedFactor, StringFormat='Скорость: {0:F2}x'}" Style="{StaticResource FieldLabelStyle}"/>
-                                        <Slider Minimum="0.5" Maximum="2.0" Value="{Binding Editor.SpeedFactor}" TickFrequency="0.1"/>
+                                        <Slider Minimum="0.5" Maximum="2.0" Value="{Binding Editor.SpeedFactor}" TickFrequency="0.1" IsSnapToTickEnabled="True"/>
                                     </StackPanel>
                                 </Expander>
 
