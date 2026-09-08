@@ -121,6 +121,28 @@ public class OutputSettingsViewModelTests
     }
 
     [Fact]
+    public void IsHardwareAccelActive_HardwareAccelNull_IsFalse()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests());
+
+        vm.IsHardwareAccelActive.Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsHardwareAccelActive_HardwareAccelSet_IsTrue()
+    {
+        var capabilities = new HardwareCapabilities();
+        var settingsStore = new FakeSettingsStoreForOutputSettingsTests { CurrentSettings = new AppSettings { GpuAcceleration = true, PreferredHardwareAccel = "Auto" } };
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, capabilities, settingsStore) { VideoCodec = VideoCodec.H264 };
+        typeof(HardwareCapabilities).GetProperty(nameof(HardwareCapabilities.AvailableEncoders))!
+            .SetValue(capabilities, new[] { HardwareEncoderKind.NvencH264 });
+
+        vm.RefreshHardwareAccel();
+
+        vm.IsHardwareAccelActive.Should().BeTrue();
+    }
+
+    [Fact]
     public void RefreshHardwareAccel_GpuEnabledAndEncoderAvailable_SetsHardwareAccel()
     {
         var capabilities = new HardwareCapabilities();

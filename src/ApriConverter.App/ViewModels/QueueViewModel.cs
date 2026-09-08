@@ -18,6 +18,8 @@ public partial class QueueViewModel : ObservableObject
     private readonly IConversionEngine _engine;
     private readonly OutputSettingsViewModel _outputSettings;
     private readonly ILogger<QueueViewModel> _logger;
+    private readonly ISettingsStore? _settingsStore;
+    private readonly Action<string> _notifyBatchFinished;
     private readonly Dictionary<Guid, CancellationTokenSource> _runningJobs = new();
     private readonly Dictionary<Guid, ConversionJob> _jobsById = new();
     private int _maxConcurrency = 1;
@@ -52,12 +54,21 @@ public partial class QueueViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowProgress));
     }
 
-    public QueueViewModel(IMediaProbe mediaProbe, IConversionEngine engine, OutputSettingsViewModel outputSettings, ILogger<QueueViewModel>? logger = null)
+    /// <summary>settingsStore/notifyBatchFinished back two Settings-screen toggles that were
+    /// previously persisted-but-never-consumed: DeleteOriginalsAfterConversion and
+    /// NotifyWhenBatchFinishes. Both are optional/trailing so every pre-existing call site
+    /// keeps compiling unchanged; a caller that omits settingsStore gets neither behavior
+    /// (treated as both toggles off), and an omitted notifyBatchFinished is a no-op — this
+    /// matters for tests, which must never trigger a real MessageBox popup.</summary>
+    public QueueViewModel(IMediaProbe mediaProbe, IConversionEngine engine, OutputSettingsViewModel outputSettings, ILogger<QueueViewModel>? logger = null,
+        ISettingsStore? settingsStore = null, Action<string>? notifyBatchFinished = null)
     {
         _mediaProbe = mediaProbe;
         _engine = engine;
         _outputSettings = outputSettings;
         _logger = logger ?? NullLogger<QueueViewModel>.Instance;
+        _settingsStore = settingsStore;
+        _notifyBatchFinished = notifyBatchFinished ?? (_ => { });
         Items.CollectionChanged += (_, _) => HasItems = Items.Count > 0;
     }
 
@@ -184,6 +195,12 @@ public partial class QueueViewModel : ObservableObject
         {
             await _engine.RunAsync(job, progress, cts.Token);
             job.Status = JobStatus.Completed;
+            if (_settingsStore?.Load().DeleteOriginalsAfterConversion == true)
+            {
+                try { File.Delete(job.Source.FilePath); }
+                catch (IOException) { /* best-effort — not fatal if the source is still locked */ }
+                catch (UnauthorizedAccessException) { /* best-effort — not fatal, e.g. read-only file */ }
+            }
         }
         catch (OperationCanceledException)
         {
@@ -233,6 +250,8 @@ public partial class QueueViewModel : ObservableObject
                 if (job.Status is JobStatus.Completed or JobStatus.Failed)
                     JobFinished?.Invoke(this, itemVm);
                 if (!_isQueuePaused) await StartQueueAsync();
+                if (_runningJobs.Count == 0 && _settingsStore?.Load().NotifyWhenBatchFinishes == true)
+                    _notifyBatchFinished("Пакетная конвертация завершена.");
             }
         }
     }
@@ -241,6 +260,21 @@ public partial class QueueViewModel : ObservableObject
     {
         var running = _runningJobs.Keys.Select(id => _jobsById[id]).ToList();
         OverallProgressPercent = running.Count == 0 ? 0 : running.Average(j => j.ProgressPercent);
+    }
+
+    /// <summary>Removes a job entirely — backs the pre-conversion Queue table's "×" row-remove
+    /// button (design handoff: "deletes a row from the queue"). Previously that button was
+    /// wired to CancelJobCommand, which only flips Status to Cancelled and leaves the row
+    /// sitting in the table forever with no way to actually get rid of it — a real "does
+    /// nothing visible" bug. Refuses to remove a Running job (mirrors ConversionQueue.Remove's
+    /// own guard); cancel or pause it first instead.</summary>
+    [RelayCommand]
+    public void RemoveJob(Guid jobId)
+    {
+        if (!_queue.Remove(jobId)) return;
+        _jobsById.Remove(jobId);
+        var item = Items.FirstOrDefault(i => i.JobId == jobId);
+        if (item is not null) Items.Remove(item);
     }
 
     [RelayCommand]

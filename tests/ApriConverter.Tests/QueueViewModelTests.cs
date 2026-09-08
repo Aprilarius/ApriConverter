@@ -1,3 +1,4 @@
+using System.IO;
 using ApriConverter.App.ViewModels;
 using ApriConverter.Core;
 using ApriConverter.Core.Abstractions;
@@ -162,6 +163,59 @@ public class QueueViewModelTests
 
         vm.Items[0].Status.Should().Be(JobStatus.Failed);
         vm.Items[0].ErrorMessage.Should().Be("Файл повреждён или формат не поддерживается.");
+    }
+
+    [Fact]
+    public async Task RemoveJob_QueuedJob_RemovesItFromItemsAndQueue()
+    {
+        var vm = MakeViewModel();
+        await vm.AddFileCommand.ExecuteAsync("C:\\video.mp4");
+        var jobId = vm.Items[0].JobId;
+
+        vm.RemoveJobCommand.Execute(jobId);
+
+        vm.Items.Should().BeEmpty();
+        vm.GetJob(jobId).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task RemoveJob_LeavesOtherQueuedJobsIntact()
+    {
+        var vm = MakeViewModel();
+        await vm.AddFileCommand.ExecuteAsync("C:\\a.mp4");
+        await vm.AddFileCommand.ExecuteAsync("C:\\b.mp4");
+        var firstJobId = vm.Items[0].JobId;
+
+        vm.RemoveJobCommand.Execute(firstJobId);
+
+        vm.Items.Should().ContainSingle();
+        vm.Items[0].FileName.Should().Be("b.mp4");
+    }
+
+    [Fact]
+    public async Task RemoveJob_RunningJob_DoesNotRemoveIt()
+    {
+        var engine = new ControllableFakeConversionEngine();
+        var vm = MakeViewModel(engine);
+        await vm.AddFileCommand.ExecuteAsync("C:\\video.mp4");
+        var jobId = vm.Items[0].JobId;
+        await vm.StartQueueCommand.ExecuteAsync(null);
+        await Task.Delay(20);
+
+        vm.RemoveJobCommand.Execute(jobId);
+
+        vm.Items.Should().ContainSingle();
+        engine.GateFor(jobId).SetResult();
+    }
+
+    [Fact]
+    public void RemoveJob_UnknownJobId_DoesNotThrow()
+    {
+        var vm = MakeViewModel();
+
+        var act = () => vm.RemoveJobCommand.Execute(Guid.NewGuid());
+
+        act.Should().NotThrow();
     }
 
     [Fact]
@@ -469,6 +523,125 @@ public class QueueViewModelTests
 
         vm.GetJob(jobId)!.Edit.Should().Be(edit);
         vm.Items[0].HasEdit.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task RunJobAsync_CompletedWithDeleteOriginalsEnabled_DeletesSourceFile()
+    {
+        var sourcePath = Path.Combine(Path.GetTempPath(), $"apriconverter-delete-test-{Guid.NewGuid()}.mp4");
+        File.WriteAllBytes(sourcePath, new byte[] { 1, 2, 3 });
+        try
+        {
+            var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = Path.GetTempPath() };
+            var settingsStore = new FakeSettingsStoreForQueueViewModelTests { CurrentSettings = new AppSettings { DeleteOriginalsAfterConversion = true } };
+            var vm = new QueueViewModel(new FakeMediaProbe(), new FakeConversionEngine(), outputSettings, settingsStore: settingsStore);
+            await vm.AddFileCommand.ExecuteAsync(sourcePath);
+
+            await vm.StartQueueCommand.ExecuteAsync(null);
+            await WaitForTerminalStatusAsync(vm.Items[0]);
+
+            File.Exists(sourcePath).Should().BeFalse();
+        }
+        finally
+        {
+            if (File.Exists(sourcePath)) File.Delete(sourcePath);
+        }
+    }
+
+    [Fact]
+    public async Task RunJobAsync_CompletedWithDeleteOriginalsDisabled_KeepsSourceFile()
+    {
+        var sourcePath = Path.Combine(Path.GetTempPath(), $"apriconverter-keep-test-{Guid.NewGuid()}.mp4");
+        File.WriteAllBytes(sourcePath, new byte[] { 1, 2, 3 });
+        try
+        {
+            var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = Path.GetTempPath() };
+            var settingsStore = new FakeSettingsStoreForQueueViewModelTests { CurrentSettings = new AppSettings { DeleteOriginalsAfterConversion = false } };
+            var vm = new QueueViewModel(new FakeMediaProbe(), new FakeConversionEngine(), outputSettings, settingsStore: settingsStore);
+            await vm.AddFileCommand.ExecuteAsync(sourcePath);
+
+            await vm.StartQueueCommand.ExecuteAsync(null);
+            await WaitForTerminalStatusAsync(vm.Items[0]);
+
+            File.Exists(sourcePath).Should().BeTrue();
+        }
+        finally
+        {
+            if (File.Exists(sourcePath)) File.Delete(sourcePath);
+        }
+    }
+
+    [Fact]
+    public async Task RunJobAsync_FailedJob_DoesNotDeleteSourceFileEvenIfEnabled()
+    {
+        var sourcePath = Path.Combine(Path.GetTempPath(), $"apriconverter-failkeep-test-{Guid.NewGuid()}.mp4");
+        File.WriteAllBytes(sourcePath, new byte[] { 1, 2, 3 });
+        try
+        {
+            var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = Path.GetTempPath() };
+            var settingsStore = new FakeSettingsStoreForQueueViewModelTests { CurrentSettings = new AppSettings { DeleteOriginalsAfterConversion = true } };
+            var vm = new QueueViewModel(new FakeMediaProbe(), new FakeConversionEngine { ThrowConversionError = true }, outputSettings, settingsStore: settingsStore);
+            await vm.AddFileCommand.ExecuteAsync(sourcePath);
+
+            await vm.StartQueueCommand.ExecuteAsync(null);
+            await WaitForTerminalStatusAsync(vm.Items[0]);
+
+            File.Exists(sourcePath).Should().BeTrue();
+        }
+        finally
+        {
+            if (File.Exists(sourcePath)) File.Delete(sourcePath);
+        }
+    }
+
+    [Fact]
+    public async Task RunJobAsync_QueueDrainsWithNotifyEnabled_InvokesNotifyBatchFinished()
+    {
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = "C:\\Output" };
+        var settingsStore = new FakeSettingsStoreForQueueViewModelTests { CurrentSettings = new AppSettings { NotifyWhenBatchFinishes = true } };
+        var notifications = new List<string>();
+        var vm = new QueueViewModel(new FakeMediaProbe(), new FakeConversionEngine(), outputSettings, settingsStore: settingsStore, notifyBatchFinished: notifications.Add);
+        await vm.AddFileCommand.ExecuteAsync("C:\\a.mp4");
+
+        await vm.StartQueueCommand.ExecuteAsync(null);
+        await WaitForTerminalStatusAsync(vm.Items[0]);
+
+        notifications.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task RunJobAsync_QueueDrainsWithNotifyDisabled_DoesNotInvokeNotifyBatchFinished()
+    {
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = "C:\\Output" };
+        var settingsStore = new FakeSettingsStoreForQueueViewModelTests { CurrentSettings = new AppSettings { NotifyWhenBatchFinishes = false } };
+        var notifications = new List<string>();
+        var vm = new QueueViewModel(new FakeMediaProbe(), new FakeConversionEngine(), outputSettings, settingsStore: settingsStore, notifyBatchFinished: notifications.Add);
+        await vm.AddFileCommand.ExecuteAsync("C:\\a.mp4");
+
+        await vm.StartQueueCommand.ExecuteAsync(null);
+        await WaitForTerminalStatusAsync(vm.Items[0]);
+
+        notifications.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task RunJobAsync_TwoJobsOneStillRunning_DoesNotNotifyUntilBothFinish()
+    {
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = "C:\\Output" };
+        var settingsStore = new FakeSettingsStoreForQueueViewModelTests { CurrentSettings = new AppSettings { NotifyWhenBatchFinishes = true } };
+        var notifications = new List<string>();
+        var engine = new ControllableFakeConversionEngine();
+        var vm = new QueueViewModel(new FakeMediaProbe(), engine, outputSettings, settingsStore: settingsStore, notifyBatchFinished: notifications.Add);
+        vm.Configure(maxConcurrency: 2, maxSimultaneousGpuJobs: 1);
+        await vm.AddFileCommand.ExecuteAsync("C:\\a.mp4");
+        await vm.AddFileCommand.ExecuteAsync("C:\\b.mp4");
+
+        await vm.StartQueueCommand.ExecuteAsync(null);
+        var firstJobId = vm.Items[0].JobId;
+        engine.GateFor(firstJobId).SetResult();
+        await Task.Delay(50);
+
+        notifications.Should().BeEmpty("the second job is still running");
     }
 
     [Fact]

@@ -12,6 +12,7 @@ public partial class JobItemViewModel : ObservableObject
     public string FileName => Path.GetFileName(_job.Source.FilePath);
     public string SourceExtension => Path.GetExtension(_job.Source.FilePath).TrimStart('.').ToUpperInvariant();
     public string TargetLabel => _job.Encoding.Container.ToString().ToUpperInvariant();
+    public string OutputFilePath => _job.OutputFilePath;
     public long SourceSizeBytes => _job.Source.FileSizeBytes;
     public string SizeLabel => FormatSize(_job.Source.FileSizeBytes);
 

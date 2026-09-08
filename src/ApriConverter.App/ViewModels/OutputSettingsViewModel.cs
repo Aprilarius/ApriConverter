@@ -83,6 +83,13 @@ public partial class OutputSettingsViewModel : ObservableObject
     /// bitrate has no effect and the slider in the Output settings dialog is disabled.</summary>
     public bool IsBitrateSliderEnabled => VideoCodec != VideoCodec.Copy;
 
+    /// <summary>Drives the Queue table footer's "GPU acceleration on" indicator, which was
+    /// previously hardcoded text always shown regardless of whether GPU acceleration was
+    /// actually enabled or even available on this machine.</summary>
+    public bool IsHardwareAccelActive => HardwareAccel is not null;
+
+    partial void OnHardwareAccelChanged(HardwareEncoderKind? value) => OnPropertyChanged(nameof(IsHardwareAccelActive));
+
     private void RecalculateEstimate()
     {
         if (_isRecalculating) return;

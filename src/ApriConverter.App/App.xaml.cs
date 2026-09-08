@@ -11,6 +11,7 @@ using ApriConverter.Core.Models;
 using ApriConverter.FFmpeg;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Serilog;
 
 namespace ApriConverter.App;
@@ -44,7 +45,13 @@ public partial class App : Application
                 services.AddSingleton(BuiltInPresets.All);
                 services.AddSingleton<NavigationViewModel>();
                 services.AddSingleton<OutputSettingsViewModel>();
-                services.AddSingleton<QueueViewModel>();
+                services.AddSingleton(sp => new QueueViewModel(
+                    sp.GetRequiredService<IMediaProbe>(),
+                    sp.GetRequiredService<IConversionEngine>(),
+                    sp.GetRequiredService<OutputSettingsViewModel>(),
+                    sp.GetService<ILogger<QueueViewModel>>(),
+                    sp.GetRequiredService<ISettingsStore>(),
+                    message => MessageBox.Show(message, "ApriConverter", MessageBoxButton.OK, MessageBoxImage.Information)));
                 services.AddSingleton<HardwareInfoViewModel>();
                 services.AddSingleton<HistoryViewModel>();
                 services.AddSingleton<MainViewModel>();

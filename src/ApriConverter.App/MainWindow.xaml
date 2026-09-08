@@ -223,8 +223,8 @@
                                                         </Path.Style>
                                                     </Path>
                                                 </Button>
-                                                <Button Grid.Column="5" Style="{StaticResource BtnIconStyle}"
-                                                        Command="{Binding DataContext.Queue.CancelJobCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                <Button Grid.Column="5" Style="{StaticResource BtnIconStyle}" ToolTip="Удалить из очереди"
+                                                        Command="{Binding DataContext.Queue.RemoveJobCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding JobId}">
                                                     <Path Width="14" Height="14" Stretch="Uniform" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="2"
                                                           Data="M18 6 L6 18 M6 6 L18 18"/>
@@ -243,7 +243,7 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding OutputSettings.IsHardwareAccelActive, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <Path Width="15" Height="15" Stretch="Uniform" Stroke="{DynamicResource Accent700Brush}" StrokeThickness="2"
                                           Data="M13 2 L3 14 L12 14 L11 22 L21 10 L12 10 Z"/>
                                     <TextBlock Text="GPU acceleration on" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Accent700Brush}" Margin="8,0,0,0"/>
@@ -328,7 +328,7 @@
                     <ScrollViewer Grid.Row="1">
                         <StackPanel>
                             <Border Style="{StaticResource HrStyle}" Margin="0,0,0,0"/>
-                            <ItemsControl ItemsSource="{Binding History.Entries}">
+                            <ItemsControl ItemsSource="{Binding History.FilteredEntries}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type vm:HistoryEntry}">
                                         <Grid Margin="0,10,0,10">
@@ -338,16 +338,29 @@
                                                 <ColumnDefinition Width="90"/>
                                                 <ColumnDefinition Width="90"/>
                                                 <ColumnDefinition Width="160"/>
+                                                <ColumnDefinition Width="32"/>
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Grid.Column="0" Text="{Binding FileName}" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceBrush}"/>
                                             <TextBlock Grid.Column="1" Text="{Binding TargetLabel}" Style="{StaticResource BodyMutedStyle}" FontSize="14" VerticalAlignment="Center"/>
                                             <TextBlock Grid.Column="2" Text="{Binding SizeBytes, Converter={StaticResource BytesToSizeConverter}}" Style="{StaticResource BodyMutedStyle}" FontSize="14" VerticalAlignment="Center"/>
                                             <Border Grid.Column="3" Style="{StaticResource TagBaseStyle}" HorizontalAlignment="Left" VerticalAlignment="Center"
-                                                    Background="{DynamicResource Accent100Brush}">
+                                                    Background="{DynamicResource Accent100Brush}" Visibility="{Binding Succeeded, Converter={StaticResource BoolToVisibilityConverter}}">
                                                 <TextBlock Text="Done" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Accent800Brush}"/>
                                             </Border>
+                                            <Border Grid.Column="3" Style="{StaticResource TagBaseStyle}" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                    BorderBrush="{DynamicResource Neutral400Brush}" BorderThickness="1" Background="Transparent"
+                                                    Visibility="{Binding Succeeded, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                                                <TextBlock Text="Failed" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Neutral700Brush}"/>
+                                            </Border>
                                             <TextBlock Grid.Column="4" Text="{Binding FinishedAt, StringFormat='{}{0:HH:mm, d MMM}'}" Style="{StaticResource BodyMutedStyle}" FontSize="14" VerticalAlignment="Center"/>
-                                            <Border Grid.ColumnSpan="5" Style="{StaticResource HrStyle}" Height="1" VerticalAlignment="Bottom" Margin="0,10,0,-10"/>
+                                            <Button Grid.Column="5" Style="{StaticResource BtnIconStyle}" ToolTip="Открыть папку с файлом"
+                                                    Command="{Binding DataContext.History.OpenOutputFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}"
+                                                    Visibility="{Binding Succeeded, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <Path Width="14" Height="14" Stretch="Uniform" StrokeThickness="2" Stroke="{DynamicResource Neutral600Brush}"
+                                                      Data="M3 7 L3 19 L21 19 L21 9 L11 9 L9 7 Z"/>
+                                            </Button>
+                                            <Border Grid.ColumnSpan="6" Style="{StaticResource HrStyle}" Height="1" VerticalAlignment="Bottom" Margin="0,10,0,-10"/>
                                         </Grid>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -428,6 +441,28 @@
                                     </StackPanel>
                                 </Border>
                                 <TextBlock Text="{Binding Settings.SimultaneousConversions, StringFormat='Текущее значение: {0}'}" Style="{StaticResource BodyMutedStyle}" FontSize="11" Margin="0,4,0,0" HorizontalAlignment="Right"/>
+                            </StackPanel>
+                        </Grid>
+                        <Border Style="{StaticResource HrStyle}" Height="1" Margin="0,0,0,16"/>
+
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Одновременные GPU-задачи" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource OnSurfaceBrush}"/>
+                                <TextBlock Text="Сколько из одновременных конвертаций могут использовать GPU-ускорение" Style="{StaticResource BodyMutedStyle}" FontSize="12.5"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <Border Style="{StaticResource SegContainerStyle}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Content="1" GroupName="gpuconc" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Settings.MaxSimultaneousGpuJobs, Converter={StaticResource IntEqualsConverter}, ConverterParameter=1}"/>
+                                        <RadioButton Content="2" GroupName="gpuconc" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.MaxSimultaneousGpuJobs, Converter={StaticResource IntEqualsConverter}, ConverterParameter=2}"/>
+                                        <RadioButton Content="4" GroupName="gpuconc" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.MaxSimultaneousGpuJobs, Converter={StaticResource IntEqualsConverter}, ConverterParameter=4}"/>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="{Binding Settings.MaxSimultaneousGpuJobs, StringFormat='Текущее значение: {0}'}" Style="{StaticResource BodyMutedStyle}" FontSize="11" Margin="0,4,0,0" HorizontalAlignment="Right"/>
                             </StackPanel>
                         </Grid>
                         <Border Style="{StaticResource HrStyle}" Height="1" Margin="0,0,0,16"/>

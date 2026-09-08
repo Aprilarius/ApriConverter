@@ -1,0 +1,159 @@
+using System.IO;
+using ApriConverter.App.ViewModels;
+using ApriConverter.Core;
+using ApriConverter.Core.Abstractions;
+using ApriConverter.Core.Models;
+using FluentAssertions;
+using Xunit;
+
+namespace ApriConverter.Tests;
+
+file sealed class FakeSettingsStoreForHistoryTests : ISettingsStore
+{
+    public AppSettings CurrentSettings { get; set; } = new();
+    public AppSettings Load() => CurrentSettings;
+    public void Save(AppSettings settings) => CurrentSettings = settings;
+}
+
+file sealed class FakeMediaProbeForHistoryTests : IMediaProbe
+{
+    public Task<MediaFile> ProbeAsync(string filePath, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new MediaFile
+        {
+            FilePath = filePath, Duration = TimeSpan.FromSeconds(20), Width = 1920, Height = 1080,
+            VideoCodecName = "h264", BitrateBps = 4_000_000, FileSizeBytes = 10_000_000
+        });
+}
+
+file sealed class FakeConversionEngineForHistoryTests : IConversionEngine
+{
+    public bool ThrowError { get; set; }
+
+    public async Task RunAsync(ConversionJob job, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
+    {
+        await Task.Delay(1, cancellationToken);
+        if (ThrowError) throw new ApriConverter.Core.Exceptions.FFmpegConversionException("boom");
+        progress.Report(new ConversionProgress(100, TimeSpan.Zero, 30, 1.0, TimeSpan.Zero));
+    }
+}
+
+public class HistoryViewModelTests
+{
+    [Fact]
+    public void FilteredEntries_EmptySearchText_ReturnsAllEntries()
+    {
+        var vm = new HistoryViewModel();
+        vm.Entries.Add(new HistoryEntry("a.mp4", "MP4", 1000, true, DateTime.Now, "C:\\out\\a.mp4"));
+        vm.Entries.Add(new HistoryEntry("b.mp4", "MP4", 2000, true, DateTime.Now, "C:\\out\\b.mp4"));
+
+        vm.FilteredEntries.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void FilteredEntries_SearchTextMatchesSubstring_ReturnsOnlyMatchingEntries()
+    {
+        var vm = new HistoryViewModel();
+        vm.Entries.Add(new HistoryEntry("vacation-clip.mp4", "MP4", 1000, true, DateTime.Now, "C:\\out\\vacation-clip.mp4"));
+        vm.Entries.Add(new HistoryEntry("podcast-ep14.mp3", "MP3", 2000, true, DateTime.Now, "C:\\out\\podcast-ep14.mp3"));
+
+        vm.SearchText = "podcast";
+
+        vm.FilteredEntries.Should().ContainSingle().Which.FileName.Should().Be("podcast-ep14.mp3");
+    }
+
+    [Fact]
+    public void FilteredEntries_SearchTextIsCaseInsensitive()
+    {
+        var vm = new HistoryViewModel();
+        vm.Entries.Add(new HistoryEntry("Vacation-Clip.mp4", "MP4", 1000, true, DateTime.Now, "C:\\out\\Vacation-Clip.mp4"));
+
+        vm.SearchText = "VACATION";
+
+        vm.FilteredEntries.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void FilteredEntries_NoMatch_ReturnsEmpty()
+    {
+        var vm = new HistoryViewModel();
+        vm.Entries.Add(new HistoryEntry("a.mp4", "MP4", 1000, true, DateTime.Now, "C:\\out\\a.mp4"));
+
+        vm.SearchText = "zzz-no-match";
+
+        vm.FilteredEntries.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void TrackQueue_SuccessfulJob_RecordsSucceededEntryWithOutputPath()
+    {
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForHistoryTests()) { OutputFolder = "C:\\Output" };
+        var queue = new QueueViewModel(new FakeMediaProbeForHistoryTests(), new FakeConversionEngineForHistoryTests(), outputSettings);
+        var history = new HistoryViewModel();
+        history.TrackQueue(queue);
+
+        queue.AddFileCommand.Execute("C:\\a.mp4");
+        queue.StartQueueCommand.Execute(null);
+
+        SpinWaitForEntry(history);
+
+        history.Entries.Should().ContainSingle();
+        history.Entries[0].Succeeded.Should().BeTrue();
+        history.Entries[0].OutputFilePath.Should().Be(queue.GetJob(queue.Items[0].JobId)!.OutputFilePath);
+    }
+
+    [Fact]
+    public void TrackQueue_FailedJob_RecordsUnsucceededEntry()
+    {
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForHistoryTests()) { OutputFolder = "C:\\Output" };
+        var queue = new QueueViewModel(new FakeMediaProbeForHistoryTests(), new FakeConversionEngineForHistoryTests { ThrowError = true }, outputSettings);
+        var history = new HistoryViewModel();
+        history.TrackQueue(queue);
+
+        queue.AddFileCommand.Execute("C:\\a.mp4");
+        queue.StartQueueCommand.Execute(null);
+
+        SpinWaitForEntry(history);
+
+        history.Entries.Should().ContainSingle();
+        history.Entries[0].Succeeded.Should().BeFalse();
+    }
+
+    private static void SpinWaitForEntry(HistoryViewModel history)
+    {
+        for (var i = 0; i < 200 && history.Entries.Count == 0; i++)
+            Thread.Sleep(10);
+    }
+
+    [Fact]
+    public void OpenOutputFolderCommand_FileExists_InvokesRevealInExplorer()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"apriconverter-history-test-{Guid.NewGuid()}.mp4");
+        File.WriteAllBytes(path, new byte[] { 1 });
+        try
+        {
+            string? revealed = null;
+            var vm = new HistoryViewModel(p => revealed = p);
+            var entry = new HistoryEntry("a.mp4", "MP4", 1000, true, DateTime.Now, path);
+
+            vm.OpenOutputFolderCommand.Execute(entry);
+
+            revealed.Should().Be(path);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void OpenOutputFolderCommand_FileMissing_DoesNotInvokeRevealInExplorer()
+    {
+        string? revealed = null;
+        var vm = new HistoryViewModel(p => revealed = p);
+        var entry = new HistoryEntry("a.mp4", "MP4", 1000, true, DateTime.Now, "C:\\definitely\\does\\not\\exist.mp4");
+
+        vm.OpenOutputFolderCommand.Execute(entry);
+
+        revealed.Should().BeNull();
+    }
+}
