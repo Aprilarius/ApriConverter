@@ -2008,7 +2008,7 @@ In `src/ApriConverter.App/MainWindow.xaml`, find the closing `</Grid>` of the `<
                                                Stroke="{DynamicResource AccentBrush}" StrokeThickness="2" StrokeDashArray="4,2"
                                                Visibility="{Binding Editor.CropEnabled, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                     <Border Canvas.Left="{Binding Editor.WatermarkOverlayLeft}" Canvas.Top="{Binding Editor.WatermarkOverlayTop}"
-                                            Width="40" Height="40" Background="#802D2B2B" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
+                                            Width="40" Height="28" Background="#802D2B2B" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
                                             Visibility="{Binding Editor.WatermarkEnabled, Converter={StaticResource BoolToVisibilityConverter}}">
                                         <TextBlock Text="WM" FontSize="10" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
