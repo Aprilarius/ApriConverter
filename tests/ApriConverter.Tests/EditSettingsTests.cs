@@ -11,8 +11,8 @@ public class EditSettingsTests
     {
         var edit = new EditSettings();
 
-        edit.TrimStart.Should().BeNull();
-        edit.TrimEnd.Should().BeNull();
+        edit.TrimSegments.Should().BeEmpty();
+        edit.SpeedFactor.Should().Be(1.0);
         edit.Crop.Should().BeNull();
         edit.Watermark.Should().BeNull();
         edit.SubtitleFilePath.Should().BeNull();
@@ -25,6 +25,17 @@ public class EditSettingsTests
         edit.Rotation.Should().Be(RotationDegrees.None);
         edit.FlipHorizontal.Should().BeFalse();
         edit.FlipVertical.Should().BeFalse();
+    }
+
+    [Fact]
+    public void TrimSegment_RecordEquality_ComparesByValue()
+    {
+        var a = new TrimSegment(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5));
+        var b = new TrimSegment(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5));
+
+        a.Should().Be(b);
+        a.Start.Should().Be(TimeSpan.FromSeconds(1));
+        a.End.Should().Be(TimeSpan.FromSeconds(5));
     }
 
     [Fact]

@@ -4,8 +4,7 @@ public enum RotationDegrees { None, Rotate90, Rotate180, Rotate270 }
 
 public sealed record EditSettings
 {
-    public TimeSpan? TrimStart { get; init; }
-    public TimeSpan? TrimEnd { get; init; }
+    public IReadOnlyList<TrimSegment> TrimSegments { get; init; } = Array.Empty<TrimSegment>();
     public CropRect? Crop { get; init; }
     public WatermarkSettings? Watermark { get; init; }
     public string? SubtitleFilePath { get; init; }
@@ -18,4 +17,5 @@ public sealed record EditSettings
     public RotationDegrees Rotation { get; init; } = RotationDegrees.None;
     public bool FlipHorizontal { get; init; }
     public bool FlipVertical { get; init; }
+    public double SpeedFactor { get; init; } = 1.0;
 }
