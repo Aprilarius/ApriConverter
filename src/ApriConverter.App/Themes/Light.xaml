@@ -5,4 +5,9 @@
     <SolidColorBrush x:Key="OnSurfaceBrush" Color="#201E1D"/>
     <SolidColorBrush x:Key="OnAccentBrush" Color="#F3F2F2"/>
     <SolidColorBrush x:Key="DividerBrush" Color="#66201E1D"/>
+    <!-- Hover/pressed tints for secondary buttons and segmented controls — darken toward ink
+         on the light ground. Must invert in Dark.xaml (lighten toward the light-ink end of the
+         neutral ramp) or these become nearly invisible on a dark background. -->
+    <SolidColorBrush x:Key="HoverTintBrush" Color="#12201E1D"/>
+    <SolidColorBrush x:Key="PressedTintBrush" Color="#24201E1D"/>
 </ResourceDictionary>

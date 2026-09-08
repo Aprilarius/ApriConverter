@@ -8,4 +8,10 @@
     <SolidColorBrush x:Key="OnSurfaceBrush" Color="#F8F4F4"/>
     <SolidColorBrush x:Key="OnAccentBrush" Color="#2D2B2B"/>
     <SolidColorBrush x:Key="DividerBrush" Color="#2EF8F4F4"/>
+    <!-- Hover/pressed tints — lighten toward the light-ink end of the neutral ramp on this dark
+         ground. Previously these were hardcoded near-black overlays shared with Light (see git
+         history), which made secondary-button/segmented-control hover feedback nearly invisible
+         in Dark mode (black tint on an already-dark background). -->
+    <SolidColorBrush x:Key="HoverTintBrush" Color="#12F8F4F4"/>
+    <SolidColorBrush x:Key="PressedTintBrush" Color="#24F8F4F4"/>
 </ResourceDictionary>

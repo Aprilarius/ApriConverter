@@ -51,32 +51,34 @@
     <Style TargetType="{x:Type Window}">
         <Setter Property="Background" Value="{DynamicResource BackgroundBrush}"/>
         <Setter Property="FontFamily" Value="{DynamicResource BodyFontFamily}"/>
-        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="FontSize" Value="16"/>
         <Setter Property="TextElement.Foreground" Value="{DynamicResource OnSurfaceBrush}"/>
     </Style>
 
-    <!-- Type scale: Archivo ExtraBold headings, tight tracking, per modernist-styles.css h1..h6 -->
+    <!-- Type scale: Archivo ExtraBold headings, tight tracking, per modernist-styles.css h1..h6.
+         Bumped ~10% across the board (26/19/13/14 -> 28/20/14/15) for a slightly larger overall
+         UI scale, per explicit request — proportions preserved, nothing rebalanced ad hoc. -->
     <Style x:Key="H1Style" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{DynamicResource HeadingFontFamily}"/>
         <Setter Property="FontWeight" Value="ExtraBold"/>
-        <Setter Property="FontSize" Value="26"/>
+        <Setter Property="FontSize" Value="28"/>
         <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}"/>
     </Style>
     <Style x:Key="H4Style" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{DynamicResource HeadingFontFamily}"/>
         <Setter Property="FontWeight" Value="ExtraBold"/>
-        <Setter Property="FontSize" Value="19"/>
+        <Setter Property="FontSize" Value="20"/>
         <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}"/>
     </Style>
     <Style x:Key="H6Style" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{DynamicResource HeadingFontFamily}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="Foreground" Value="{DynamicResource Accent700Brush}"/>
     </Style>
     <Style x:Key="BodyMutedStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{DynamicResource BodyFontFamily}"/>
-        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontSize" Value="15"/>
         <Setter Property="Opacity" Value="0.55"/>
         <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}"/>
     </Style>

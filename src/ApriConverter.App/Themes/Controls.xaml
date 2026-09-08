@@ -29,8 +29,8 @@
     <Style x:Key="BtnBase" TargetType="Button">
         <Setter Property="FontFamily" Value="{DynamicResource HeadingFontFamily}"/>
         <Setter Property="FontWeight" Value="ExtraBold"/>
-        <Setter Property="FontSize" Value="14"/>
-        <Setter Property="Padding" Value="15,8"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="Padding" Value="18,10"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="HorizontalContentAlignment" Value="Center"/>
         <Setter Property="Template">
@@ -74,10 +74,10 @@
         <Setter Property="BorderThickness" Value="1"/>
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#12201E1D"/>
+                <Setter Property="Background" Value="{DynamicResource HoverTintBrush}"/>
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
-                <Setter Property="Background" Value="#24201E1D"/>
+                <Setter Property="Background" Value="{DynamicResource PressedTintBrush}"/>
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -95,8 +95,8 @@
     </Style>
 
     <Style x:Key="BtnIconStyle" TargetType="Button" BasedOn="{StaticResource BtnGhostStyle}">
-        <Setter Property="Width" Value="32"/>
-        <Setter Property="Height" Value="32"/>
+        <Setter Property="Width" Value="36"/>
+        <Setter Property="Height" Value="36"/>
         <Setter Property="Padding" Value="0"/>
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
@@ -110,12 +110,12 @@
     <Style x:Key="SideNavButtonStyle" TargetType="Button">
         <Setter Property="FontFamily" Value="{DynamicResource HeadingFontFamily}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="HorizontalContentAlignment" Value="Left"/>
-        <Setter Property="Padding" Value="16,10"/>
+        <Setter Property="Padding" Value="18,12"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -193,17 +193,17 @@
 
     <!-- ==================== Tags ==================== -->
     <Style x:Key="TagBaseStyle" TargetType="Border">
-        <Setter Property="Padding" Value="10,3"/>
+        <Setter Property="Padding" Value="11,4"/>
     </Style>
     <Style x:Key="TagTextStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{DynamicResource BodyFontFamily}"/>
-        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="FontSize" Value="12"/>
     </Style>
 
     <!-- ==================== Form fields ==================== -->
     <Style x:Key="FieldLabelStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{DynamicResource BodyFontFamily}"/>
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontSize" Value="13"/>
         <Setter Property="Opacity" Value="0.7"/>
         <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}"/>
         <Setter Property="Margin" Value="0,0,0,5"/>
@@ -215,9 +215,9 @@
         <Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Padding" Value="10,7"/>
+        <Setter Property="Padding" Value="11,8"/>
         <Setter Property="FontFamily" Value="{DynamicResource BodyFontFamily}"/>
-        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontSize" Value="15"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
@@ -248,10 +248,10 @@
 
     <Style x:Key="SegOptionStyle" TargetType="RadioButton">
         <Setter Property="FontFamily" Value="{DynamicResource BodyFontFamily}"/>
-        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="Padding" Value="14,7"/>
+        <Setter Property="Padding" Value="16,9"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
@@ -269,7 +269,7 @@
                                 <Condition Property="IsMouseOver" Value="True"/>
                                 <Condition Property="IsChecked" Value="False"/>
                             </MultiTrigger.Conditions>
-                            <Setter TargetName="Chrome" Property="Background" Value="#12201E1D"/>
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource HoverTintBrush}"/>
                         </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -295,7 +295,7 @@
                                 <Condition Property="IsMouseOver" Value="True"/>
                                 <Condition Property="IsChecked" Value="False"/>
                             </MultiTrigger.Conditions>
-                            <Setter TargetName="Chrome" Property="Background" Value="#12201E1D"/>
+                            <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource HoverTintBrush}"/>
                         </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -316,12 +316,12 @@
     <Style x:Key="CardTitleStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{DynamicResource HeadingFontFamily}"/>
         <Setter Property="FontWeight" Value="ExtraBold"/>
-        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontSize" Value="15"/>
         <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}"/>
     </Style>
     <Style x:Key="CardMetaStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{DynamicResource BodyFontFamily}"/>
-        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="FontSize" Value="12.5"/>
         <Setter Property="Opacity" Value="0.65"/>
         <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}"/>
     </Style>
@@ -329,7 +329,7 @@
     <!-- ==================== Table row / header ==================== -->
     <Style x:Key="TableHeaderTextStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{DynamicResource BodyFontFamily}"/>
-        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="FontSize" Value="12"/>
         <Setter Property="Opacity" Value="0.6"/>
         <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}"/>
     </Style>
@@ -361,13 +361,13 @@
     <Style TargetType="CheckBox">
         <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}"/>
         <Setter Property="FontFamily" Value="{DynamicResource BodyFontFamily}"/>
-        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontSize" Value="15"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
                     <StackPanel Orientation="Horizontal">
-                        <Border x:Name="Box" Width="16" Height="16" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1.5">
+                        <Border x:Name="Box" Width="18" Height="18" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1.5">
                             <Path x:Name="Check" Data="M2,6 L5,9 L11,2" Stroke="{DynamicResource OnAccentBrush}" StrokeThickness="2"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Opacity="0"/>
                         </Border>
@@ -391,15 +391,15 @@
     <Style TargetType="RadioButton">
         <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}"/>
         <Setter Property="FontFamily" Value="{DynamicResource BodyFontFamily}"/>
-        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontSize" Value="15"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
                     <StackPanel Orientation="Horizontal">
-                        <Grid Width="16" Height="16">
+                        <Grid Width="18" Height="18">
                             <Ellipse x:Name="Ring" Stroke="{DynamicResource DividerBrush}" StrokeThickness="1.5"/>
-                            <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{DynamicResource AccentBrush}" Opacity="0"/>
+                            <Ellipse x:Name="Dot" Width="9" Height="9" Fill="{DynamicResource AccentBrush}" Opacity="0"/>
                         </Grid>
                         <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
@@ -428,6 +428,6 @@
 
     <Style TargetType="Slider">
         <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
-        <Setter Property="Height" Value="24"/>
+        <Setter Property="Height" Value="26"/>
     </Style>
 </ResourceDictionary>
