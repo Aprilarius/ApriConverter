@@ -1051,7 +1051,7 @@ Expected: FAIL — compile errors from the old `TrimEnabled`/`TrimStart`/`TrimEn
 
 - [ ] **Step 4: Write the implementation**
 
-In `src/ApriConverter.App/ViewModels/EditViewModel.cs`, add `using System.Collections.ObjectModel;` and `using System.Linq;` to the usings.
+In `src/ApriConverter.App/ViewModels/EditViewModel.cs`, add `using System.Collections.ObjectModel;` to the usings (`using System.Linq;` is already present, added by Phase 3's `AudioTrackOptions` — do not add it a second time).
 
 Add this new public class at the bottom of the file (after the closing `}` of `EditViewModel`):
 ```csharp
