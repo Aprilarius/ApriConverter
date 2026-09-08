@@ -229,7 +229,7 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
                                     <Button Content="Add more" Style="{StaticResource BtnSecondaryStyle}" Margin="0,0,10,0" Click="AddFilesButton_OnClick"/>
-                                    <Button Content="Convert all →" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding Queue.StartNextCommand}"/>
+                                    <Button Content="Convert all →" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding Queue.StartQueueCommand}"/>
                                 </StackPanel>
                             </Grid>
                         </Grid>
@@ -282,7 +282,7 @@
 
                             <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
                                 <Button Content="Pause all" Style="{StaticResource BtnSecondaryStyle}" Foreground="{DynamicResource Neutral100Brush}" BorderBrush="{DynamicResource Neutral600Brush}" Margin="0,0,10,0"
-                                        Command="{Binding Queue.PauseJobCommand}" CommandParameter="{Binding Queue.Items[0].JobId}"/>
+                                        Command="{Binding Queue.PauseAllCommand}"/>
                                 <Button Content="Finish &amp; view history" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding Navigation.NavigateToCommand}" CommandParameter="History"/>
                             </StackPanel>
                         </Grid>
@@ -551,6 +551,33 @@
                                     <RadioButton Content="MOV" GroupName="fmt" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding OutputSettings.Container, Converter={StaticResource ContainerEqualsConverter}, ConverterParameter=Mov}"/>
                                 </StackPanel>
                             </Border>
+
+                            <TextBlock Text="Способ задания качества" Style="{StaticResource FieldLabelStyle}"/>
+                            <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,0,0,8">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Content="По битрейту" GroupName="sizemode" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding OutputSettings.TargetSizeMode, Converter={StaticResource InverseBoolConverter}}"/>
+                                    <RadioButton Content="По размеру" GroupName="sizemode" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding OutputSettings.TargetSizeMode}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Grid Margin="0,0,0,16" Visibility="{Binding OutputSettings.TargetSizeMode, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                                <TextBlock FontFamily="{DynamicResource BodyFontFamily}" FontSize="13" Foreground="{DynamicResource OnSurfaceBrush}">
+                                    <Run Text="Битрейт видео (из пресета): "/>
+                                    <Run Text="{Binding OutputSettings.VideoBitrateKbps, Mode=OneWay}"/>
+                                    <Run Text=" кбит/с"/>
+                                </TextBlock>
+                            </Grid>
+                            <Grid Margin="0,0,0,16" Visibility="{Binding OutputSettings.TargetSizeMode, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <StackPanel>
+                                    <TextBlock Text="Целевой размер (МБ)" Style="{StaticResource FieldLabelStyle}"/>
+                                    <TextBox Text="{Binding OutputSettings.TargetSizeMb, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,4"/>
+                                    <TextBlock Style="{StaticResource BodyMutedStyle}" FontSize="12">
+                                        <Run Text="Расчётный битрейт видео: "/>
+                                        <Run Text="{Binding OutputSettings.VideoBitrateKbps, Mode=OneWay}"/>
+                                        <Run Text=" кбит/с"/>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Grid>
 
                             <TextBlock Text="Quality preset" Style="{StaticResource FieldLabelStyle}"/>
                             <ItemsControl ItemsSource="{Binding OutputSettings.Presets}" Margin="0,0,0,16">
