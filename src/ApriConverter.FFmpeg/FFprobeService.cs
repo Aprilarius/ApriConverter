@@ -56,11 +56,16 @@ public sealed class FFprobeService : IMediaProbe
 
             JsonElement? videoStream = null;
             JsonElement? audioStream = null;
+            var audioTrackCount = 0;
             foreach (var stream in streams.EnumerateArray())
             {
                 var codecType = stream.GetProperty("codec_type").GetString();
                 if (codecType == "video" && videoStream is null) videoStream = stream;
-                else if (codecType == "audio" && audioStream is null) audioStream = stream;
+                else if (codecType == "audio")
+                {
+                    if (audioStream is null) audioStream = stream;
+                    audioTrackCount++;
+                }
             }
 
             if (videoStream is null)
@@ -80,6 +85,7 @@ public sealed class FFprobeService : IMediaProbe
                 Height = videoStream.Value.GetProperty("height").GetInt32(),
                 VideoCodecName = videoStream.Value.GetProperty("codec_name").GetString() ?? "unknown",
                 AudioCodecName = audioStream?.GetProperty("codec_name").GetString(),
+                AudioTrackCount = audioTrackCount,
                 BitrateBps = bitrate,
                 FileSizeBytes = fileSize,
                 IsCorrupted = false
