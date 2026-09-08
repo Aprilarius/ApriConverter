@@ -608,25 +608,39 @@
                         <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
                             <StackPanel>
 
-                                <Expander Header="Обрезка по времени" IsExpanded="{Binding Editor.TrimEnabled, Mode=OneWay}" Margin="0,0,0,12">
+                                <Expander Header="Обрезка по времени" IsExpanded="{Binding Editor.HasTrimSegments, Mode=OneWay}" Margin="0,0,0,12">
                                     <StackPanel Margin="0,12,0,0">
-                                        <CheckBox Content="Включить обрезку" IsChecked="{Binding Editor.TrimEnabled}" Margin="0,0,0,8"/>
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="12"/>
-                                                <ColumnDefinition Width="*"/>
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel>
-                                                <TextBlock Text="Начало" Style="{StaticResource FieldLabelStyle}"/>
-                                                <TextBox Text="{Binding Editor.TrimStart, StringFormat=hh\\:mm\\:ss}"/>
-                                            </StackPanel>
-                                            <StackPanel Grid.Column="2">
-                                                <TextBlock Text="Конец" Style="{StaticResource FieldLabelStyle}"/>
-                                                <TextBox Text="{Binding Editor.TrimEnd, StringFormat=hh\\:mm\\:ss}"/>
-                                            </StackPanel>
-                                        </Grid>
-                                        <TextBlock Text="Начало должно быть раньше конца" Foreground="{DynamicResource AccentBrush}" FontSize="12" Margin="0,6,0,0"
+                                        <ItemsControl ItemsSource="{Binding Editor.TrimSegments}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="0,0,0,8">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="12"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="8"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel>
+                                                            <TextBlock Text="Начало" Style="{StaticResource FieldLabelStyle}"/>
+                                                            <TextBox Text="{Binding Start, StringFormat=hh\\:mm\\:ss}"/>
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="2">
+                                                            <TextBlock Text="Конец" Style="{StaticResource FieldLabelStyle}"/>
+                                                            <TextBox Text="{Binding End, StringFormat=hh\\:mm\\:ss}"/>
+                                                        </StackPanel>
+                                                        <Button Grid.Column="4" Style="{StaticResource BtnIconStyle}" VerticalAlignment="Bottom"
+                                                                Command="{Binding DataContext.Editor.RemoveSegmentCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}">
+                                                            <Path Width="14" Height="14" Stretch="Uniform" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="2"
+                                                                  Data="M18 6 L6 18 M6 6 L18 18"/>
+                                                        </Button>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <Button Content="Добавить отрезок" Style="{StaticResource BtnSecondaryStyle}" HorizontalAlignment="Left" Margin="0,0,0,8" Command="{Binding Editor.AddSegmentCommand}"/>
+                                        <TextBlock Text="Начало отрезка должно быть раньше конца" Foreground="{DynamicResource AccentBrush}" FontSize="12"
                                                    Visibility="{Binding Editor.CanSave, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
                                     </StackPanel>
                                 </Expander>
@@ -740,6 +754,13 @@
                                         </Border>
                                         <CheckBox Content="Зеркало по горизонтали" IsChecked="{Binding Editor.FlipHorizontal}" Margin="0,0,0,4"/>
                                         <CheckBox Content="Зеркало по вертикали" IsChecked="{Binding Editor.FlipVertical}"/>
+                                    </StackPanel>
+                                </Expander>
+
+                                <Expander Header="Скорость" Margin="0,0,0,12">
+                                    <StackPanel Margin="0,12,0,0">
+                                        <TextBlock Text="{Binding Editor.SpeedFactor, StringFormat='Скорость: {0:F2}x'}" Style="{StaticResource FieldLabelStyle}"/>
+                                        <Slider Minimum="0.5" Maximum="2.0" Value="{Binding Editor.SpeedFactor}" TickFrequency="0.1"/>
                                     </StackPanel>
                                 </Expander>
 
