@@ -112,6 +112,22 @@ public class EditViewModelTests
     }
 
     [Fact]
+    public void SaveCommand_CanExecute_ReflectsCanSaveAfterTrimRangeBecomesInvalid()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { })
+        {
+            TrimEnabled = true,
+            TrimStart = TimeSpan.FromSeconds(5),
+            TrimEnd = TimeSpan.FromSeconds(10)
+        };
+        vm.SaveCommand.CanExecute(null).Should().BeTrue();
+
+        vm.TrimStart = TimeSpan.FromSeconds(20);
+
+        vm.SaveCommand.CanExecute(null).Should().BeFalse("SaveCommand.NotifyCanExecuteChanged() must actually be called, not just CanSave's own PropertyChanged");
+    }
+
+    [Fact]
     public void SaveCommand_NoOperationsEnabled_PassesNullEditSettingsToCallback()
     {
         EditSettings? saved = "sentinel" is null ? null : new EditSettings { MuteAudio = true }; // placeholder overwritten below

@@ -124,9 +124,11 @@ public class FFmpegFilterGraphBuilderTests
             Watermark = new WatermarkSettings { ImagePath = "C:\\logo.png", Scale = 0.1, MarginPx = 16 }
         };
 
+        // Cropped width is 1280, not the 1920 source width -> target = 1280*0.1 = 128px, not 192px
+        // (see Build_WatermarkWithCrop_ScalesRelativeToCroppedWidthNotSourceWidth for the I4 fix this reflects).
         FFmpegFilterGraphBuilder.Build(edit, 1920, 1080).Should().Be(
             "[in]crop=1280:720:0:0,eq=brightness=0.1:contrast=1:saturation=1[base];" +
-            "movie=C\\:/logo.png,scale=192:-1[wm];[base][wm]overlay=main_w-overlay_w-16:main_h-overlay_h-16[out]");
+            "movie=C\\:/logo.png,scale=128:-1[wm];[base][wm]overlay=main_w-overlay_w-16:main_h-overlay_h-16[out]");
     }
 
     [Fact]
@@ -141,5 +143,51 @@ public class FFmpegFilterGraphBuilderTests
         FFmpegFilterGraphBuilder.Build(edit, 1920, 1080).Should().Be(
             "movie=C\\:/logo.png,scale=192:-1[wm];[in][wm]overlay=main_w-overlay_w-16:main_h-overlay_h-16[ov];" +
             "[ov]subtitles=C\\:/subs.srt[out]");
+    }
+
+    [Fact]
+    public void Build_SubtitlePathWithBracketsAndComma_EscapesAllFilterMetacharacters()
+    {
+        var edit = new EditSettings { SubtitleFilePath = "C:\\Media\\Season 1 [1080p], v2\\subs.srt" };
+
+        FFmpegFilterGraphBuilder.Build(edit, 1920, 1080).Should()
+            .Be("subtitles=C\\:/Media/Season 1 \\[1080p\\]\\, v2/subs.srt");
+    }
+
+    [Fact]
+    public void Build_WatermarkPathWithApostrophe_EscapesIt()
+    {
+        var edit = new EditSettings { Watermark = new WatermarkSettings { ImagePath = "C:\\Logos\\bob's logo.png", Scale = 0.1, MarginPx = 16 } };
+
+        FFmpegFilterGraphBuilder.Build(edit, 1920, 1080).Should()
+            .Be("movie=C\\:/Logos/bob\\'s logo.png,scale=192:-1[wm];[in][wm]overlay=main_w-overlay_w-16:main_h-overlay_h-16[out]");
+    }
+
+    [Fact]
+    public void Build_WatermarkWithCrop_ScalesRelativeToCroppedWidthNotSourceWidth()
+    {
+        var edit = new EditSettings
+        {
+            Crop = new CropRect(0, 0, 640, 480),
+            Watermark = new WatermarkSettings { ImagePath = "C:\\logo.png", Scale = 0.1, MarginPx = 16 }
+        };
+
+        // Cropped width is 640, not the 1920 source width -> target = 640*0.1 = 64px, not 192px.
+        FFmpegFilterGraphBuilder.Build(edit, 1920, 1080).Should().Be(
+            "[in]crop=640:480:0:0[base];movie=C\\:/logo.png,scale=64:-1[wm];[base][wm]overlay=main_w-overlay_w-16:main_h-overlay_h-16[out]");
+    }
+
+    [Fact]
+    public void Build_WatermarkWithRotate90_ScalesRelativeToPostRotationWidth()
+    {
+        var edit = new EditSettings
+        {
+            Rotation = RotationDegrees.Rotate90,
+            Watermark = new WatermarkSettings { ImagePath = "C:\\logo.png", Scale = 0.1, MarginPx = 16 }
+        };
+
+        // 1920x1080 source rotated 90 degrees becomes 1080 wide -> target = 1080*0.1 = 108px, not 192px.
+        FFmpegFilterGraphBuilder.Build(edit, 1920, 1080).Should().Be(
+            "[in]transpose=1[base];movie=C\\:/logo.png,scale=108:-1[wm];[base][wm]overlay=main_w-overlay_w-16:main_h-overlay_h-16[out]");
     }
 }

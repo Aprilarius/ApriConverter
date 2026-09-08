@@ -17,7 +17,10 @@ public static class FFmpegFilterGraphBuilder
         var preFilters = BuildPreOverlayFilters(edit, sourceWidth, sourceHeight);
 
         if (edit.Watermark is WatermarkSettings watermark)
-            return BuildWithWatermark(edit, watermark, preFilters, sourceWidth);
+        {
+            var (effectiveWidth, _) = EffectiveFrameSizeAfterPreFilters(edit, sourceWidth, sourceHeight);
+            return BuildWithWatermark(edit, watermark, preFilters, effectiveWidth);
+        }
 
         var allFilters = new List<string>(preFilters);
         if (edit.SubtitleFilePath is string subtitlePath)
@@ -32,11 +35,8 @@ public static class FFmpegFilterGraphBuilder
 
         if (edit.Crop is CropRect crop)
         {
-            var x = Math.Max(0, crop.X);
-            var y = Math.Max(0, crop.Y);
-            var w = Math.Max(1, Math.Min(crop.Width, sourceWidth - x));
-            var h = Math.Max(1, Math.Min(crop.Height, sourceHeight - y));
-            filters.Add(FormattableString.Invariant($"crop={w}:{h}:{x}:{y}"));
+            var (w, h) = ClampedCropSize(crop, sourceWidth, sourceHeight);
+            filters.Add(FormattableString.Invariant($"crop={w}:{h}:{Math.Max(0, crop.X)}:{Math.Max(0, crop.Y)}"));
         }
 
         switch (edit.Rotation)
@@ -58,9 +58,37 @@ public static class FFmpegFilterGraphBuilder
         return filters;
     }
 
-    private static string BuildWithWatermark(EditSettings edit, WatermarkSettings watermark, List<string> preFilters, int sourceWidth)
+    private static (int Width, int Height) ClampedCropSize(CropRect crop, int sourceWidth, int sourceHeight)
     {
-        var targetWidthPx = Math.Max(1, (int)Math.Round(sourceWidth * watermark.Scale));
+        var x = Math.Max(0, crop.X);
+        var y = Math.Max(0, crop.Y);
+        var w = Math.Max(1, Math.Min(crop.Width, sourceWidth - x));
+        var h = Math.Max(1, Math.Min(crop.Height, sourceHeight - y));
+        return (w, h);
+    }
+
+    /// <summary>Computes the frame dimensions AFTER crop and rotation (the two pre-overlay
+    /// operations that change frame size/orientation) — used so the watermark's Scale (a
+    /// fraction of "the frame") is measured against the frame the overlay actually composites
+    /// onto, not the untouched source. Flip and eq don't change dimensions, so they're ignored
+    /// here.</summary>
+    private static (int Width, int Height) EffectiveFrameSizeAfterPreFilters(EditSettings edit, int sourceWidth, int sourceHeight)
+    {
+        var width = sourceWidth;
+        var height = sourceHeight;
+
+        if (edit.Crop is CropRect crop)
+            (width, height) = ClampedCropSize(crop, sourceWidth, sourceHeight);
+
+        if (edit.Rotation is RotationDegrees.Rotate90 or RotationDegrees.Rotate270)
+            (width, height) = (height, width);
+
+        return (width, height);
+    }
+
+    private static string BuildWithWatermark(EditSettings edit, WatermarkSettings watermark, List<string> preFilters, int effectiveFrameWidth)
+    {
+        var targetWidthPx = Math.Max(1, (int)Math.Round(effectiveFrameWidth * watermark.Scale));
         var watermarkChain = FormattableString.Invariant($"movie={EscapeFilterPath(watermark.ImagePath)},scale={targetWidthPx}:-1");
         if (watermark.Opacity < 1.0)
             watermarkChain += FormattableString.Invariant($",format=rgba,colorchannelmixer=aa={watermark.Opacity}");
@@ -89,7 +117,19 @@ public static class FFmpegFilterGraphBuilder
         _ => throw new ArgumentOutOfRangeException(nameof(position))
     };
 
-    /// <summary>ffmpeg filter-option paths need forward slashes and an escaped drive-letter
-    /// colon (Windows "C:\..." paths would otherwise be parsed as a filter-option separator).</summary>
-    private static string EscapeFilterPath(string path) => path.Replace('\\', '/').Replace(":", "\\:");
+    /// <summary>ffmpeg filter-option paths need forward slashes, and every ffmpeg filtergraph
+    /// syntax character escaped with a backslash so it is treated as a literal path character
+    /// instead of a filter separator: the Windows drive-letter colon, plus '\'' ',' ';' '[' ']'
+    /// which are all valid in Windows filenames/folder names.</summary>
+    private static string EscapeFilterPath(string path)
+    {
+        var normalized = path.Replace('\\', '/');
+        var sb = new System.Text.StringBuilder(normalized.Length + 8);
+        foreach (var c in normalized)
+        {
+            if (c is ':' or '\'' or ',' or ';' or '[' or ']' or '\\') sb.Append('\\');
+            sb.Append(c);
+        }
+        return sb.ToString();
+    }
 }

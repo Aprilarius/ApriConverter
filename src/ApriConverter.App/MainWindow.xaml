@@ -598,7 +598,7 @@
                         <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
                             <StackPanel>
 
-                                <Expander Header="Обрезка по времени" IsExpanded="{Binding Editor.TrimEnabled}" Margin="0,0,0,12">
+                                <Expander Header="Обрезка по времени" IsExpanded="{Binding Editor.TrimEnabled, Mode=OneWay}" Margin="0,0,0,12">
                                     <StackPanel Margin="0,12,0,0">
                                         <CheckBox Content="Включить обрезку" IsChecked="{Binding Editor.TrimEnabled}" Margin="0,0,0,8"/>
                                         <Grid>
@@ -621,7 +621,7 @@
                                     </StackPanel>
                                 </Expander>
 
-                                <Expander Header="Кадрирование" IsExpanded="{Binding Editor.CropEnabled}" Margin="0,0,0,12">
+                                <Expander Header="Кадрирование" IsExpanded="{Binding Editor.CropEnabled, Mode=OneWay}" Margin="0,0,0,12">
                                     <StackPanel Margin="0,12,0,0">
                                         <CheckBox Content="Включить кадрирование" IsChecked="{Binding Editor.CropEnabled}" Margin="0,0,0,8"/>
                                         <Grid>
@@ -642,7 +642,7 @@
                                     </StackPanel>
                                 </Expander>
 
-                                <Expander Header="Водяной знак" IsExpanded="{Binding Editor.WatermarkEnabled}" Margin="0,0,0,12">
+                                <Expander Header="Водяной знак" IsExpanded="{Binding Editor.WatermarkEnabled, Mode=OneWay}" Margin="0,0,0,12">
                                     <StackPanel Margin="0,12,0,0">
                                         <CheckBox Content="Включить водяной знак" IsChecked="{Binding Editor.WatermarkEnabled}" Margin="0,0,0,8"/>
                                         <Grid Margin="0,0,0,8">
@@ -670,7 +670,7 @@
                                     </StackPanel>
                                 </Expander>
 
-                                <Expander Header="Субтитры" IsExpanded="{Binding Editor.SubtitlesEnabled}" Margin="0,0,0,12">
+                                <Expander Header="Субтитры" IsExpanded="{Binding Editor.SubtitlesEnabled, Mode=OneWay}" Margin="0,0,0,12">
                                     <StackPanel Margin="0,12,0,0">
                                         <CheckBox Content="Вжигать субтитры в видео" IsChecked="{Binding Editor.SubtitlesEnabled}" Margin="0,0,0,8"/>
                                         <Grid>

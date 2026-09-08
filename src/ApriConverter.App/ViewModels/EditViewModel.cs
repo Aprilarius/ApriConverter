@@ -84,9 +84,15 @@ public partial class EditViewModel : ObservableObject
         _ => 0
     };
 
-    partial void OnTrimEnabledChanged(bool value) => OnPropertyChanged(nameof(CanSave));
-    partial void OnTrimStartChanged(TimeSpan value) => OnPropertyChanged(nameof(CanSave));
-    partial void OnTrimEndChanged(TimeSpan value) => OnPropertyChanged(nameof(CanSave));
+    partial void OnTrimEnabledChanged(bool value) => RaiseCanSaveChanged();
+    partial void OnTrimStartChanged(TimeSpan value) => RaiseCanSaveChanged();
+    partial void OnTrimEndChanged(TimeSpan value) => RaiseCanSaveChanged();
+
+    private void RaiseCanSaveChanged()
+    {
+        OnPropertyChanged(nameof(CanSave));
+        SaveCommand.NotifyCanExecuteChanged();
+    }
 
     partial void OnCropXChanged(int value) => RaiseCropOverlayChanged();
     partial void OnCropYChanged(int value) => RaiseCropOverlayChanged();
