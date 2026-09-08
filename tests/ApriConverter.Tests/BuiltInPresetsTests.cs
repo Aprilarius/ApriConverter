@@ -8,9 +8,9 @@ namespace ApriConverter.Tests;
 public class BuiltInPresetsTests
 {
     [Fact]
-    public void All_ContainsFiveDistinctlyNamedPresets()
+    public void All_ContainsTwelveDistinctlyNamedPresets()
     {
-        BuiltInPresets.All.Should().HaveCount(5);
+        BuiltInPresets.All.Should().HaveCount(12);
         BuiltInPresets.All.Select(p => p.Name).Should().OnlyHaveUniqueItems();
     }
 
@@ -32,5 +32,24 @@ public class BuiltInPresetsTests
 
         preset.Settings.VideoCodec.Should().Be(VideoCodec.H265);
         preset.Settings.VideoBitrateKbps.Should().BeLessThan(1000);
+    }
+
+    [Fact]
+    public void InstagramReels_And_TikTok_BothTargetVerticalNineBySixteen()
+    {
+        var reels = BuiltInPresets.All.Single(p => p.Name == "Instagram Reels");
+        var tiktok = BuiltInPresets.All.Single(p => p.Name == "TikTok");
+
+        reels.Settings.Width.Should().Be(1080);
+        reels.Settings.Height.Should().Be(1920);
+        tiktok.Settings.Width.Should().Be(1080);
+        tiktok.Settings.Height.Should().Be(1920);
+    }
+
+    [Fact]
+    public void IPhonePreset_UsesH265ForBetterCompressionOnAppleHardware()
+    {
+        var preset = BuiltInPresets.All.Single(p => p.Name == "iPhone");
+        preset.Settings.VideoCodec.Should().Be(VideoCodec.H265);
     }
 }
