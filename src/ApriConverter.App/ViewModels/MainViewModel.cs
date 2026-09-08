@@ -72,7 +72,9 @@ public partial class MainViewModel : ObservableObject
                     catch (IOException) { /* best-effort cleanup — not fatal if the file is still locked */ }
                 }
                 Editor = null;
-            });
+            },
+            encoding: job.Encoding,
+            onEncodingChange: encoding => Queue.SetJobEncoding(jobId, encoding));
         Navigation.CurrentSection = AppSection.Edit;
         _ = Editor.LoadPreviewCommand.ExecuteAsync(null);
     }

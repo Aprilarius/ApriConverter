@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using ApriConverter.Core;
 using ApriConverter.Core.Abstractions;
 using ApriConverter.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -22,7 +23,10 @@ public partial class EditViewModel : ObservableObject
 
     private readonly IThumbnailService _thumbnailService;
     private readonly Action<EditSettings?> _onSave;
+    private readonly Action<EncodingSettings> _onEncodingChange;
     private readonly Action _onCancel;
+    private readonly EncodingSettings _encoding;
+    private bool _isRecalculatingEstimatedSize;
 
     public Guid JobId { get; }
     public MediaFile Source { get; }
@@ -60,6 +64,15 @@ public partial class EditViewModel : ObservableObject
     [ObservableProperty] private RotationDegrees _rotation = RotationDegrees.None;
     [ObservableProperty] private bool _flipHorizontal;
     [ObservableProperty] private bool _flipVertical;
+
+    [ObservableProperty] private int _videoBitrateKbps;
+    [ObservableProperty] private bool _targetSizeMode;
+    [ObservableProperty] private int _targetSizeMb = 25;
+    [ObservableProperty] private long _estimatedSizeBytes;
+
+    /// <summary>False when this job's VideoCodec is Copy — the stream is passed through
+    /// unre-encoded, so a bitrate has no effect and the Compression sliders are disabled.</summary>
+    public bool IsBitrateSliderEnabled => _encoding.VideoCodec != VideoCodec.Copy;
 
     public bool CanSave => TrimSegments.All(s => s.Start < s.End);
 
@@ -107,9 +120,46 @@ public partial class EditViewModel : ObservableObject
         OnPropertyChanged(nameof(CanAddSegment));
         SaveCommand.NotifyCanExecuteChanged();
         AddSegmentCommand.NotifyCanExecuteChanged();
+        RecalculateEstimatedSize();
     }
 
-    partial void OnSpeedFactorChanged(double value) => OnPropertyChanged(nameof(HasSpeedChange));
+    partial void OnSpeedFactorChanged(double value)
+    {
+        OnPropertyChanged(nameof(HasSpeedChange));
+        RecalculateEstimatedSize();
+    }
+
+    partial void OnVideoBitrateKbpsChanged(int value) => RecalculateEstimatedSize();
+    partial void OnTargetSizeModeChanged(bool value) => RecalculateEstimatedSize();
+    partial void OnTargetSizeMbChanged(int value) => RecalculateEstimatedSize();
+
+    /// <summary>Recomputes EstimatedSizeBytes (and, in target-size mode, VideoBitrateKbps) using
+    /// the REAL post-edit duration — EditSettings.EffectiveOutputDuration accounts for
+    /// TrimSegments/SpeedFactor, unlike the raw source duration the Output settings dialog's
+    /// (necessarily pre-edit) estimate uses.</summary>
+    private void RecalculateEstimatedSize()
+    {
+        if (_isRecalculatingEstimatedSize) return;
+        _isRecalculatingEstimatedSize = true;
+        try
+        {
+            var duration = (BuildEditSettings() ?? new EditSettings()).EffectiveOutputDuration(Source.Duration);
+            if (TargetSizeMode)
+            {
+                if (duration > TimeSpan.Zero)
+                    VideoBitrateKbps = SizeEstimator.CalculateBitrateForTargetSize(duration, (long)TargetSizeMb * 1024 * 1024, _encoding.AudioBitrateKbps);
+                EstimatedSizeBytes = (long)TargetSizeMb * 1024 * 1024;
+            }
+            else
+            {
+                EstimatedSizeBytes = SizeEstimator.EstimateBytes(duration, VideoBitrateKbps, _encoding.AudioBitrateKbps);
+            }
+        }
+        finally
+        {
+            _isRecalculatingEstimatedSize = false;
+        }
+    }
 
     partial void OnCropXChanged(int value) => RaiseCropOverlayChanged();
     partial void OnCropYChanged(int value) => RaiseCropOverlayChanged();
@@ -133,17 +183,26 @@ public partial class EditViewModel : ObservableObject
 
     partial void OnCropEnabledChanged(bool value) => OnPropertyChanged(nameof(CropExceedsSourceBounds));
 
-    public EditViewModel(Guid jobId, MediaFile source, EditSettings? initialEdit, IThumbnailService thumbnailService, Action<EditSettings?> onSave, Action onCancel)
+    /// <summary>encoding/onEncodingChange back the Compression section (VideoBitrateKbps
+    /// override + live size estimate). Both are optional/trailing so every pre-existing call
+    /// site — none of which cared about compression — keeps compiling unchanged; a caller that
+    /// omits `encoding` gets EncodingSettings' bare defaults (H264/AAC, 4000/128 kbps) purely as
+    /// a starting point for the sliders, and an omitted onEncodingChange is a no-op.</summary>
+    public EditViewModel(Guid jobId, MediaFile source, EditSettings? initialEdit, IThumbnailService thumbnailService,
+        Action<EditSettings?> onSave, Action onCancel, EncodingSettings? encoding = null, Action<EncodingSettings>? onEncodingChange = null)
     {
         JobId = jobId;
         Source = source;
         AudioTrackCount = source.AudioTrackCount;
+        _encoding = encoding ?? new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 };
         _thumbnailService = thumbnailService;
         _onSave = onSave;
+        _onEncodingChange = onEncodingChange ?? (_ => { });
         _onCancel = onCancel;
 
         CropWidth = source.Width;
         CropHeight = source.Height;
+        VideoBitrateKbps = _encoding.VideoBitrateKbps;
 
         TrimSegments.CollectionChanged += (_, _) =>
         {
@@ -153,6 +212,8 @@ public partial class EditViewModel : ObservableObject
 
         if (initialEdit is EditSettings edit)
             LoadFrom(edit);
+
+        RecalculateEstimatedSize();
     }
 
     private void LoadFrom(EditSettings edit)
@@ -222,6 +283,8 @@ public partial class EditViewModel : ObservableObject
     private void Save()
     {
         _onSave(BuildEditSettings());
+        if (VideoBitrateKbps != _encoding.VideoBitrateKbps)
+            _onEncodingChange(_encoding with { VideoBitrateKbps = VideoBitrateKbps });
         _onCancel();
     }
 
@@ -260,6 +323,8 @@ public partial class EditViewModel : ObservableObject
         AudioTrackIndex = null; MuteAudio = false; ReplacementAudioPath = null;
         BrightnessPercent = 0; ContrastPercent = 0; SaturationPercent = 0;
         Rotation = RotationDegrees.None; FlipHorizontal = false; FlipVertical = false;
+        TargetSizeMode = false; TargetSizeMb = 25;
+        VideoBitrateKbps = _encoding.VideoBitrateKbps;
     }
 
     [RelayCommand]

@@ -1,4 +1,5 @@
 using ApriConverter.App.ViewModels;
+using ApriConverter.Core;
 using ApriConverter.Core.Abstractions;
 using ApriConverter.Core.Models;
 using FluentAssertions;
@@ -453,5 +454,131 @@ public class EditViewModelTests
 
         vm.CanAddSegment.Should().BeTrue();
         vm.AddSegmentCommand.CanExecute(null).Should().BeTrue();
+    }
+
+    private static EncodingSettings MakeEncoding(VideoCodec videoCodec = VideoCodec.H264, int videoBitrateKbps = 4000, int audioBitrateKbps = 128) => new()
+    {
+        Container = ContainerFormat.Mp4, VideoCodec = videoCodec, AudioCodec = AudioCodec.Aac,
+        VideoBitrateKbps = videoBitrateKbps, AudioBitrateKbps = audioBitrateKbps
+    };
+
+    [Fact]
+    public void Constructor_NoEncodingProvided_SeedsVideoBitrateFromDefault()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { });
+
+        vm.VideoBitrateKbps.Should().Be(4000);
+    }
+
+    [Fact]
+    public void Constructor_EncodingProvided_SeedsVideoBitrateFromIt()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { }, MakeEncoding(videoBitrateKbps: 7500));
+
+        vm.VideoBitrateKbps.Should().Be(7500);
+    }
+
+    [Fact]
+    public void IsBitrateSliderEnabled_VideoCodecCopy_IsFalse()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { }, MakeEncoding(videoCodec: VideoCodec.Copy));
+
+        vm.IsBitrateSliderEnabled.Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsBitrateSliderEnabled_VideoCodecNotCopy_IsTrue()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { }, MakeEncoding(videoCodec: VideoCodec.H265));
+
+        vm.IsBitrateSliderEnabled.Should().BeTrue();
+    }
+
+    [Fact]
+    public void EstimatedSizeBytes_NoTrimOrSpeed_UsesFullSourceDuration()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { }, MakeEncoding());
+
+        vm.EstimatedSizeBytes.Should().Be(SizeEstimator.EstimateBytes(TimeSpan.FromSeconds(60), 4000, 128));
+    }
+
+    [Fact]
+    public void EstimatedSizeBytes_WithTrimSegment_UsesTrimmedDurationNotSourceDuration()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { }, MakeEncoding());
+
+        vm.AddSegmentCommand.Execute(null);
+        vm.TrimSegments[0].End = TimeSpan.FromSeconds(20);
+
+        vm.EstimatedSizeBytes.Should().Be(SizeEstimator.EstimateBytes(TimeSpan.FromSeconds(20), 4000, 128));
+    }
+
+    [Fact]
+    public void EstimatedSizeBytes_WithSpeedFactor_UsesEffectiveOutputDuration()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { }, MakeEncoding())
+        {
+            SpeedFactor = 2.0
+        };
+
+        vm.EstimatedSizeBytes.Should().Be(SizeEstimator.EstimateBytes(TimeSpan.FromSeconds(30), 4000, 128));
+    }
+
+    [Fact]
+    public void TargetSizeMode_On_ComputesVideoBitrateFromTargetSizeAndTrimmedDuration()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { }, MakeEncoding());
+        vm.AddSegmentCommand.Execute(null);
+        vm.TrimSegments[0].End = TimeSpan.FromSeconds(30);
+
+        vm.TargetSizeMode = true;
+        vm.TargetSizeMb = 10;
+
+        vm.VideoBitrateKbps.Should().Be(SizeEstimator.CalculateBitrateForTargetSize(TimeSpan.FromSeconds(30), 10L * 1024 * 1024, 128));
+        vm.EstimatedSizeBytes.Should().Be(10L * 1024 * 1024);
+    }
+
+    [Fact]
+    public void Save_VideoBitrateUnchanged_DoesNotInvokeOnEncodingChange()
+    {
+        EncodingSettings? changed = null;
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { }, MakeEncoding(), e => changed = e);
+
+        vm.SaveCommand.Execute(null);
+
+        changed.Should().BeNull();
+    }
+
+    [Fact]
+    public void Save_VideoBitrateChanged_InvokesOnEncodingChangeWithUpdatedBitrate()
+    {
+        EncodingSettings? changed = null;
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { }, MakeEncoding(), e => changed = e)
+        {
+            VideoBitrateKbps = 9000
+        };
+
+        vm.SaveCommand.Execute(null);
+
+        changed.Should().NotBeNull();
+        changed!.VideoBitrateKbps.Should().Be(9000);
+        changed.Container.Should().Be(ContainerFormat.Mp4, "every other encoding field should be preserved unchanged");
+    }
+
+    [Fact]
+    public void Reset_RestoresVideoBitrateToOriginalEncodingValue()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { }, MakeEncoding(videoBitrateKbps: 5000))
+        {
+            VideoBitrateKbps = 9000,
+            TargetSizeMode = true,
+            TargetSizeMb = 100
+        };
+
+        vm.ResetCommand.Execute(null);
+
+        vm.VideoBitrateKbps.Should().Be(5000);
+        vm.TargetSizeMode.Should().BeFalse();
+        vm.TargetSizeMb.Should().Be(25);
     }
 }

@@ -472,6 +472,31 @@ public class QueueViewModelTests
     }
 
     [Fact]
+    public async Task SetJobEncoding_ExistingJob_UpdatesJobEncoding()
+    {
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = "C:\\Output" };
+        var vm = new QueueViewModel(new FakeMediaProbe(), new FakeConversionEngine(), outputSettings);
+        await vm.AddFileCommand.ExecuteAsync("C:\\a.mp4");
+        var jobId = vm.Items[0].JobId;
+        var newEncoding = vm.GetJob(jobId)!.Encoding with { VideoBitrateKbps = 9000 };
+
+        vm.SetJobEncoding(jobId, newEncoding);
+
+        vm.GetJob(jobId)!.Encoding.VideoBitrateKbps.Should().Be(9000);
+    }
+
+    [Fact]
+    public async Task SetJobEncoding_UnknownJobId_DoesNotThrow()
+    {
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = "C:\\Output" };
+        var vm = new QueueViewModel(new FakeMediaProbe(), new FakeConversionEngine(), outputSettings);
+
+        var act = () => vm.SetJobEncoding(Guid.NewGuid(), new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 });
+
+        act.Should().NotThrow();
+    }
+
+    [Fact]
     public async Task SetJobEdit_NullEdit_ClearsHasEdit()
     {
         var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = "C:\\Output" };

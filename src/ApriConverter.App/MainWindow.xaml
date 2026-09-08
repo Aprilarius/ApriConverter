@@ -608,6 +608,49 @@
                         <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
                             <StackPanel>
 
+                                <Expander Header="Сжатие" IsExpanded="True" Margin="0,0,0,12">
+                                    <StackPanel Margin="0,12,0,0">
+                                        <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,0,0,12">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton Content="По битрейту" GroupName="editsizemode" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Editor.TargetSizeMode, Converter={StaticResource InverseBoolConverter}}"/>
+                                                <RadioButton Content="По размеру" GroupName="editsizemode" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.TargetSizeMode}"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <StackPanel Visibility="{Binding Editor.TargetSizeMode, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                                            <TextBlock Style="{StaticResource FieldLabelStyle}">
+                                                <Run Text="Битрейт видео: "/>
+                                                <Run Text="{Binding Editor.VideoBitrateKbps, Mode=OneWay}"/>
+                                                <Run Text=" кбит/с"/>
+                                            </TextBlock>
+                                            <Slider Minimum="500" Maximum="25000" TickFrequency="100" IsSnapToTickEnabled="True"
+                                                    Value="{Binding Editor.VideoBitrateKbps}"
+                                                    IsEnabled="{Binding Editor.IsBitrateSliderEnabled}"/>
+                                            <TextBlock Text="Копирование потока (Copy) — без перекодирования, битрейт не задаётся" Style="{StaticResource BodyMutedStyle}" FontSize="12" Margin="0,4,0,0"
+                                                       Visibility="{Binding Editor.IsBitrateSliderEnabled, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                                        </StackPanel>
+                                        <StackPanel Visibility="{Binding Editor.TargetSizeMode, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <TextBlock Text="Целевой размер (МБ)" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox Text="{Binding Editor.TargetSizeMb, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,4"/>
+                                            <Slider Minimum="1" Maximum="2000" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                    Value="{Binding Editor.TargetSizeMb}" Margin="0,0,0,4"/>
+                                            <TextBlock Style="{StaticResource BodyMutedStyle}" FontSize="12">
+                                                <Run Text="Расчётный битрейт видео: "/>
+                                                <Run Text="{Binding Editor.VideoBitrateKbps, Mode=OneWay}"/>
+                                                <Run Text=" кбит/с"/>
+                                            </TextBlock>
+                                        </StackPanel>
+
+                                        <Border Background="{DynamicResource Accent100Brush}" Padding="12" Margin="0,12,0,0">
+                                            <TextBlock FontFamily="{DynamicResource HeadingFontFamily}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource Accent700Brush}">
+                                                <Run Text="Примерный размер файла: "/>
+                                                <Run Text="{Binding Editor.EstimatedSizeBytes, Mode=OneWay, Converter={StaticResource BytesToSizeConverter}}"/>
+                                            </TextBlock>
+                                        </Border>
+                                        <TextBlock Text="Учитывает текущую обрезку и скорость этого файла" Style="{StaticResource BodyMutedStyle}" FontSize="12" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </Expander>
+
                                 <Expander Header="Обрезка по времени" IsExpanded="{Binding Editor.HasTrimSegments, Mode=OneWay}" Margin="0,0,0,12">
                                     <StackPanel Margin="0,12,0,0">
                                         <ItemsControl ItemsSource="{Binding Editor.TrimSegments}">

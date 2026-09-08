@@ -78,6 +78,16 @@ public partial class QueueViewModel : ObservableObject
         Items.First(i => i.JobId == jobId).RefreshFromJob();
     }
 
+    /// <summary>Applies a per-job encoding override — currently used by the Edit screen's
+    /// Compression section, which lets the user adjust one queued file's VideoBitrateKbps
+    /// without affecting the global Output settings default used for files added afterward.</summary>
+    public void SetJobEncoding(Guid jobId, EncodingSettings encoding)
+    {
+        if (!_jobsById.TryGetValue(jobId, out var job)) return;
+        job.Encoding = encoding;
+        Items.First(i => i.JobId == jobId).RefreshFromJob();
+    }
+
     [RelayCommand]
     public async Task AddFileAsync(string filePath)
     {
