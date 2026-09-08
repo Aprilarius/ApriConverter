@@ -549,6 +549,185 @@
                     </StackPanel>
                 </ScrollViewer>
 
+                <!-- ============ EDIT SECTION ============ -->
+                <Grid Margin="48,40" Visibility="{Binding Navigation.IsEditActive, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0" Margin="0,0,0,24">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Редактировать" Style="{StaticResource H1Style}"/>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <Button Content="Сбросить" Style="{StaticResource BtnSecondaryStyle}" Margin="0,0,10,0" Command="{Binding Editor.ResetCommand}"/>
+                            <Button Content="Отмена" Style="{StaticResource BtnSecondaryStyle}" Margin="0,0,10,0" Command="{Binding Editor.CancelCommand}"/>
+                            <Button Content="Сохранить" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding Editor.SaveCommand}"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="24"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Static preview + overlay indicators -->
+                        <Border Grid.Column="0" Width="480" Height="{Binding Editor.PreviewDisplayHeight}" Background="{DynamicResource Neutral900Brush}" VerticalAlignment="Top">
+                            <Grid>
+                                <Image Source="{Binding Editor.PreviewImagePath}" Stretch="Uniform"/>
+                                <Canvas>
+                                    <Rectangle Canvas.Left="{Binding Editor.CropOverlayLeft}" Canvas.Top="{Binding Editor.CropOverlayTop}"
+                                               Width="{Binding Editor.CropOverlayWidth}" Height="{Binding Editor.CropOverlayHeight}"
+                                               Stroke="{DynamicResource AccentBrush}" StrokeThickness="2" StrokeDashArray="4,2"
+                                               Visibility="{Binding Editor.CropEnabled, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                    <Border Canvas.Left="{Binding Editor.WatermarkOverlayLeft}" Canvas.Top="{Binding Editor.WatermarkOverlayTop}"
+                                            Width="40" Height="28" Background="#802D2B2B" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
+                                            Visibility="{Binding Editor.WatermarkEnabled, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <TextBlock Text="WM" FontSize="10" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                </Canvas>
+                            </Grid>
+                        </Border>
+
+                        <!-- Setting groups -->
+                        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+
+                                <Expander Header="Обрезка по времени" IsExpanded="{Binding Editor.TrimEnabled}" Margin="0,0,0,12">
+                                    <StackPanel Margin="0,12,0,0">
+                                        <CheckBox Content="Включить обрезку" IsChecked="{Binding Editor.TrimEnabled}" Margin="0,0,0,8"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="12"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="Начало" Style="{StaticResource FieldLabelStyle}"/>
+                                                <TextBox Text="{Binding Editor.TrimStart, StringFormat=hh\\:mm\\:ss}"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="Конец" Style="{StaticResource FieldLabelStyle}"/>
+                                                <TextBox Text="{Binding Editor.TrimEnd, StringFormat=hh\\:mm\\:ss}"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock Text="Начало должно быть раньше конца" Foreground="{DynamicResource AccentBrush}" FontSize="12" Margin="0,6,0,0"
+                                                   Visibility="{Binding Editor.CanSave, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                                    </StackPanel>
+                                </Expander>
+
+                                <Expander Header="Кадрирование" IsExpanded="{Binding Editor.CropEnabled}" Margin="0,0,0,12">
+                                    <StackPanel Margin="0,12,0,0">
+                                        <CheckBox Content="Включить кадрирование" IsChecked="{Binding Editor.CropEnabled}" Margin="0,0,0,8"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="12"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="12"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="12"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0"><TextBlock Text="X" Style="{StaticResource FieldLabelStyle}"/><TextBox Text="{Binding Editor.CropX}"/></StackPanel>
+                                            <StackPanel Grid.Column="2"><TextBlock Text="Y" Style="{StaticResource FieldLabelStyle}"/><TextBox Text="{Binding Editor.CropY}"/></StackPanel>
+                                            <StackPanel Grid.Column="4"><TextBlock Text="Ширина" Style="{StaticResource FieldLabelStyle}"/><TextBox Text="{Binding Editor.CropWidth}"/></StackPanel>
+                                            <StackPanel Grid.Column="6"><TextBlock Text="Высота" Style="{StaticResource FieldLabelStyle}"/><TextBox Text="{Binding Editor.CropHeight}"/></StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </Expander>
+
+                                <Expander Header="Водяной знак" IsExpanded="{Binding Editor.WatermarkEnabled}" Margin="0,0,0,12">
+                                    <StackPanel Margin="0,12,0,0">
+                                        <CheckBox Content="Включить водяной знак" IsChecked="{Binding Editor.WatermarkEnabled}" Margin="0,0,0,8"/>
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Text="{Binding Editor.WatermarkImagePath, Mode=OneWay}" IsReadOnly="True"/>
+                                            <Button Grid.Column="1" Content="Обзор" Style="{StaticResource BtnSecondaryStyle}" Margin="8,0,0,0" Command="{Binding Editor.BrowseWatermarkImageCommand}"/>
+                                        </Grid>
+                                        <TextBlock Text="Позиция" Style="{StaticResource FieldLabelStyle}"/>
+                                        <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,0,0,8">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton Content="Слева сверху" GroupName="wmpos" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Editor.WatermarkPosition, Converter={StaticResource WatermarkPositionEqualsConverter}, ConverterParameter=TopLeft}"/>
+                                                <RadioButton Content="Справа сверху" GroupName="wmpos" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.WatermarkPosition, Converter={StaticResource WatermarkPositionEqualsConverter}, ConverterParameter=TopRight}"/>
+                                                <RadioButton Content="Центр" GroupName="wmpos" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.WatermarkPosition, Converter={StaticResource WatermarkPositionEqualsConverter}, ConverterParameter=Center}"/>
+                                                <RadioButton Content="Слева снизу" GroupName="wmpos" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.WatermarkPosition, Converter={StaticResource WatermarkPositionEqualsConverter}, ConverterParameter=BottomLeft}"/>
+                                                <RadioButton Content="Справа снизу" GroupName="wmpos" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.WatermarkPosition, Converter={StaticResource WatermarkPositionEqualsConverter}, ConverterParameter=BottomRight}"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <TextBlock Text="Масштаб (% от ширины кадра)" Style="{StaticResource FieldLabelStyle}"/>
+                                        <Slider Minimum="5" Maximum="50" Value="{Binding Editor.WatermarkScalePercent}" Margin="0,0,0,8"/>
+                                        <TextBlock Text="Непрозрачность (%)" Style="{StaticResource FieldLabelStyle}"/>
+                                        <Slider Minimum="10" Maximum="100" Value="{Binding Editor.WatermarkOpacityPercent}"/>
+                                    </StackPanel>
+                                </Expander>
+
+                                <Expander Header="Субтитры" IsExpanded="{Binding Editor.SubtitlesEnabled}" Margin="0,0,0,12">
+                                    <StackPanel Margin="0,12,0,0">
+                                        <CheckBox Content="Вжигать субтитры в видео" IsChecked="{Binding Editor.SubtitlesEnabled}" Margin="0,0,0,8"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Text="{Binding Editor.SubtitleFilePath, Mode=OneWay}" IsReadOnly="True"/>
+                                            <Button Grid.Column="1" Content="Обзор" Style="{StaticResource BtnSecondaryStyle}" Margin="8,0,0,0" Command="{Binding Editor.BrowseSubtitleFileCommand}"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Expander>
+
+                                <Expander Header="Аудио" Margin="0,0,0,12">
+                                    <StackPanel Margin="0,12,0,0">
+                                        <TextBlock Text="{Binding Editor.AudioTrackCount, StringFormat='Найдено аудиодорожек: {0}'}" Style="{StaticResource BodyMutedStyle}" Margin="0,0,0,8"/>
+                                        <TextBlock Text="Номер дорожки (пусто = по умолчанию)" Style="{StaticResource FieldLabelStyle}"/>
+                                        <TextBox Text="{Binding Editor.AudioTrackIndex, TargetNullValue=''}" Margin="0,0,0,8"/>
+                                        <CheckBox Content="Без звука" IsChecked="{Binding Editor.MuteAudio}" Margin="0,0,0,8"/>
+                                        <Grid IsEnabled="{Binding Editor.MuteAudio, Converter={StaticResource InverseBoolConverter}}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Text="{Binding Editor.ReplacementAudioPath, Mode=OneWay}" IsReadOnly="True"/>
+                                            <Button Grid.Column="1" Content="Заменить на файл…" Style="{StaticResource BtnSecondaryStyle}" Margin="8,0,0,0" Command="{Binding Editor.BrowseReplacementAudioCommand}"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Expander>
+
+                                <Expander Header="Фильтры" Margin="0,0,0,12">
+                                    <StackPanel Margin="0,12,0,0">
+                                        <TextBlock Text="Яркость" Style="{StaticResource FieldLabelStyle}"/>
+                                        <Slider Minimum="-100" Maximum="100" Value="{Binding Editor.BrightnessPercent}" Margin="0,0,0,8"/>
+                                        <TextBlock Text="Контраст" Style="{StaticResource FieldLabelStyle}"/>
+                                        <Slider Minimum="-100" Maximum="100" Value="{Binding Editor.ContrastPercent}" Margin="0,0,0,8"/>
+                                        <TextBlock Text="Насыщенность" Style="{StaticResource FieldLabelStyle}"/>
+                                        <Slider Minimum="-100" Maximum="100" Value="{Binding Editor.SaturationPercent}" Margin="0,0,0,12"/>
+                                        <TextBlock Text="Поворот" Style="{StaticResource FieldLabelStyle}"/>
+                                        <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,0,0,8">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton Content="0°" GroupName="rot" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Editor.Rotation, Converter={StaticResource RotationDegreesEqualsConverter}, ConverterParameter=None}"/>
+                                                <RadioButton Content="90°" GroupName="rot" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.Rotation, Converter={StaticResource RotationDegreesEqualsConverter}, ConverterParameter=Rotate90}"/>
+                                                <RadioButton Content="180°" GroupName="rot" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.Rotation, Converter={StaticResource RotationDegreesEqualsConverter}, ConverterParameter=Rotate180}"/>
+                                                <RadioButton Content="270°" GroupName="rot" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.Rotation, Converter={StaticResource RotationDegreesEqualsConverter}, ConverterParameter=Rotate270}"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <CheckBox Content="Зеркало по горизонтали" IsChecked="{Binding Editor.FlipHorizontal}" Margin="0,0,0,4"/>
+                                        <CheckBox Content="Зеркало по вертикали" IsChecked="{Binding Editor.FlipVertical}"/>
+                                    </StackPanel>
+                                </Expander>
+
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Grid>
+
                 <!-- ============ OUTPUT SETTINGS MODAL ============ -->
                 <Grid Background="#802D2B2B" Visibility="{Binding OutputSettings.IsDialogOpen, Converter={StaticResource BoolToVisibilityConverter}}">
                     <Border Background="{DynamicResource SurfaceBrush}" Width="520" MaxHeight="620" Padding="24" Effect="{DynamicResource ShadowLg}">

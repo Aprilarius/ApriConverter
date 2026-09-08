@@ -11,6 +11,8 @@
     <conv:IntEqualsConverter x:Key="IntEqualsConverter"/>
     <conv:NullableIntEqualsConverter x:Key="NullableIntEqualsConverter"/>
     <conv:ContainerEqualsConverter x:Key="ContainerEqualsConverter"/>
+    <conv:WatermarkPositionEqualsConverter x:Key="WatermarkPositionEqualsConverter"/>
+    <conv:RotationDegreesEqualsConverter x:Key="RotationDegreesEqualsConverter"/>
     <conv:InverseBoolConverter x:Key="InverseBoolConverter"/>
     <conv:PresetSelectedBorderConverter x:Key="PresetSelectedBorderConverter"/>
     <conv:BoolToAccentOrNeutralBrushConverter x:Key="BoolToAccentOrNeutralBrushConverter"/>
