@@ -103,7 +103,69 @@ public class FFprobeServiceTests
     }
 
     [Fact]
-    public void ParseProbeJson_NeitherFormatNorStreamDuration_ReturnsCorruptedMediaFile()
+    public void ParseProbeJson_NeitherFormatNorStreamDuration_FallsBackToDurationTsTimesTimeBase()
+    {
+        // duration_ts + time_base is derived directly from the decoded stream, not container
+        // metadata — present far more often than the human-readable "duration" field even on
+        // files where BOTH format.duration and stream.duration are missing.
+        var json = """
+        {
+          "streams": [
+            { "codec_type": "video", "codec_name": "h264", "width": 1920, "height": 1080,
+              "duration_ts": 600000, "time_base": "1/30000" }
+          ],
+          "format": { "size": "1000", "bit_rate": "500000" }
+        }
+        """;
+
+        var mediaFile = FFprobeService.ParseProbeJson("C:\\ts_only.mp4", json);
+
+        mediaFile.IsCorrupted.Should().BeFalse();
+        mediaFile.Duration.Should().Be(TimeSpan.FromSeconds(20));
+    }
+
+    [Fact]
+    public void ParseProbeJson_OnlyFrameCountAndFrameRateAvailable_FallsBackToNbFramesOverFrameRate()
+    {
+        var json = """
+        {
+          "streams": [
+            { "codec_type": "video", "codec_name": "h264", "width": 1920, "height": 1080,
+              "nb_frames": "600", "avg_frame_rate": "30000/1001" }
+          ],
+          "format": { "size": "1000", "bit_rate": "500000" }
+        }
+        """;
+
+        var mediaFile = FFprobeService.ParseProbeJson("C:\\frames_only.mp4", json);
+
+        mediaFile.IsCorrupted.Should().BeFalse();
+        mediaFile.Duration.TotalSeconds.Should().BeApproximately(20.02, 0.01);
+    }
+
+    [Fact]
+    public void ParseProbeJson_FrameRateIsZeroOverZero_DoesNotThrowAndFallsThroughToCorrupted()
+    {
+        // ffprobe reports "0/0" for avg_frame_rate when it genuinely doesn't know — a naive
+        // division would produce NaN, which must not silently become a "valid" NaN duration.
+        var json = """
+        {
+          "streams": [
+            { "codec_type": "video", "codec_name": "h264", "width": 1920, "height": 1080,
+              "nb_frames": "600", "avg_frame_rate": "0/0" }
+          ],
+          "format": { "size": "1000", "bit_rate": "500000" }
+        }
+        """;
+
+        var act = () => FFprobeService.ParseProbeJson("C:\\zero_frame_rate.mp4", json);
+
+        act.Should().NotThrow();
+        act().IsCorrupted.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ParseProbeJson_AllDurationSourcesMissing_ReturnsCorruptedMediaFile()
     {
         var json = """
         {
