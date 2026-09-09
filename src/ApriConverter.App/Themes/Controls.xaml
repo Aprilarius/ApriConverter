@@ -19,6 +19,7 @@
     <conv:PresetCategoryEqualsConverter x:Key="PresetCategoryEqualsConverter"/>
     <conv:QualityLevelEqualsConverter x:Key="QualityLevelEqualsConverter"/>
     <conv:ThumbnailFallbackVisibilityConverter x:Key="ThumbnailFallbackVisibilityConverter"/>
+    <conv:JobStatusLabelConverter x:Key="JobStatusLabelConverter"/>
     <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
 
     <!-- ==================== .hr — a strong 2px rule ==================== -->
@@ -234,7 +235,15 @@
                 <ControlTemplate TargetType="TextBox">
                     <Border x:Name="Chrome" Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
-                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+                        <Grid>
+                            <!-- Watermark: the Tag property carries the placeholder text (set per-TextBox
+                                 in MainWindow.xaml, e.g. the History search box) — previously nothing in
+                                 this template ever read Tag, so every such placeholder was set but never
+                                 actually shown. -->
+                            <TextBlock x:Name="Placeholder" Text="{TemplateBinding Tag}" Margin="{TemplateBinding Padding}"
+                                       VerticalAlignment="Center" Opacity="0.5" IsHitTestVisible="False" Visibility="Collapsed"/>
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+                        </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsKeyboardFocusWithin" Value="True">
@@ -242,6 +251,9 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.6"/>
+                        </Trigger>
+                        <Trigger Property="Text" Value="">
+                            <Setter TargetName="Placeholder" Property="Visibility" Value="Visible"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

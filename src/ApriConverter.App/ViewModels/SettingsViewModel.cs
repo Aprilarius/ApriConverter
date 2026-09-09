@@ -1,3 +1,4 @@
+using ApriConverter.App.Resources;
 using ApriConverter.Core.Abstractions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -7,13 +8,21 @@ namespace ApriConverter.App.ViewModels;
 
 /// <summary>Backs the Settings screen. Persists every field via ISettingsStore.
 /// GpuAcceleration/SimultaneousConversions/PreferredHardwareAccel/MaxCpuThreads/ProcessPriority/
-/// MaxSimultaneousGpuJobs are all fully consumed by the encoding pipeline as of Phase 2.
-/// DeleteOriginalsAfterConversion/NotifyWhenBatchFinishes remain persisted-but-not-yet-consumed —
-/// that wiring is a later phase (delete-after-convert, toast notifications).</summary>
+/// MaxSimultaneousGpuJobs/DeleteOriginalsAfterConversion/NotifyWhenBatchFinishes are all fully
+/// consumed by the encoding pipeline (see QueueViewModel.Configure, .RunJobAsync,
+/// OutputSettingsViewModel.RefreshHardwareAccel).</summary>
 public partial class SettingsViewModel : ObservableObject
 {
+    /// <summary>The only values ThemeService.ApplyTheme recognizes. Anything else read back from
+    /// disk (a stale value from before a rename, hand-edited settings.json, etc.) is normalized to
+    /// "Light" on load — otherwise none of the three Appearance RadioButtons show as checked, and
+    /// ThemeService silently treats the unknown value as Light anyway, just without any visible
+    /// indication of which option is actually in effect.</summary>
+    private static readonly string[] KnownThemes = { "Light", "Dark", "System" };
+
     private readonly ISettingsStore _settingsStore;
     private readonly MainViewModel _mainViewModel;
+    private bool _isLoading;
 
     [ObservableProperty] private string _defaultOutputFolder = string.Empty;
     [ObservableProperty] private string _appearance = "Light";
@@ -37,19 +46,36 @@ public partial class SettingsViewModel : ObservableObject
 
     private void LoadFromStore()
     {
-        var settings = _settingsStore.Load();
-        DefaultOutputFolder = settings.DefaultOutputFolder
-            ?? Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
-        Appearance = settings.Theme;
-        Language = settings.Language;
-        GpuAcceleration = settings.GpuAcceleration;
-        SimultaneousConversions = settings.SimultaneousConversions;
-        DeleteOriginalsAfterConversion = settings.DeleteOriginalsAfterConversion;
-        NotifyWhenBatchFinishes = settings.NotifyWhenBatchFinishes;
-        PreferredHardwareAccel = settings.PreferredHardwareAccel;
-        MaxCpuThreads = settings.MaxCpuThreads;
-        ProcessPriority = settings.ProcessPriority;
-        MaxSimultaneousGpuJobs = settings.MaxSimultaneousGpuJobs;
+        _isLoading = true;
+        try
+        {
+            var settings = _settingsStore.Load();
+            DefaultOutputFolder = settings.DefaultOutputFolder
+                ?? Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+            Appearance = Array.IndexOf(KnownThemes, settings.Theme) >= 0 ? settings.Theme : "Light";
+            Language = settings.Language;
+            GpuAcceleration = settings.GpuAcceleration;
+            SimultaneousConversions = settings.SimultaneousConversions;
+            DeleteOriginalsAfterConversion = settings.DeleteOriginalsAfterConversion;
+            NotifyWhenBatchFinishes = settings.NotifyWhenBatchFinishes;
+            PreferredHardwareAccel = settings.PreferredHardwareAccel;
+            MaxCpuThreads = settings.MaxCpuThreads;
+            ProcessPriority = settings.ProcessPriority;
+            MaxSimultaneousGpuJobs = settings.MaxSimultaneousGpuJobs;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    /// <summary>Applies the selected appearance live, the moment the user picks Light/Dark/System —
+    /// previously this only happened inside Save(), so choosing a theme and not also remembering to
+    /// click "Save changes" looked exactly like the picker doing nothing at all. Save() still persists
+    /// it to disk (and still re-applies it, harmlessly) so the choice survives a restart.</summary>
+    partial void OnAppearanceChanged(string value)
+    {
+        if (!_isLoading) _mainViewModel.ApplyTheme(value);
     }
 
     [RelayCommand]
@@ -91,7 +117,7 @@ public partial class SettingsViewModel : ObservableObject
         if (languageChanged)
         {
             System.Windows.MessageBox.Show(
-                "Перезапустите приложение, чтобы изменения языка вступили в силу.",
+                Strings.Settings_LanguageRestartNotice,
                 "ApriConverter",
                 System.Windows.MessageBoxButton.OK,
                 System.Windows.MessageBoxImage.Information);

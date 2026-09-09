@@ -117,39 +117,6 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="QueueTitle" xml:space="preserve">
-    <value>ОЧЕРЕДЬ</value>
-  </data>
-  <data name="AddFiles" xml:space="preserve">
-    <value>Добавить файлы…</value>
-  </data>
-  <data name="PreviewPlaceholder" xml:space="preserve">
-    <value>Превью видео</value>
-  </data>
-  <data name="StartConversion" xml:space="preserve">
-    <value>Начать конвертацию</value>
-  </data>
-  <data name="OutputSettingsTitle" xml:space="preserve">
-    <value>НАСТРОЙКИ ВЫВОДА</value>
-  </data>
-  <data name="PresetLabel" xml:space="preserve">
-    <value>Пресет</value>
-  </data>
-  <data name="VideoBitrateLabel" xml:space="preserve">
-    <value>Битрейт видео (кбит/с)</value>
-  </data>
-  <data name="OutputFolderLabel" xml:space="preserve">
-    <value>Папка сохранения</value>
-  </data>
-  <data name="HardwareTitle" xml:space="preserve">
-    <value>ЖЕЛЕЗО</value>
-  </data>
-  <data name="EstimatedSizeTitle" xml:space="preserve">
-    <value>~ ИТОГОВЫЙ РАЗМЕР</value>
-  </data>
-  <data name="ThemeTitle" xml:space="preserve">
-    <value>ТЕМА</value>
-  </data>
   <data name="VideoFilesFilter" xml:space="preserve">
     <value>Видеофайлы</value>
   </data>
@@ -158,5 +125,434 @@
   </data>
   <data name="UnexpectedErrorMessage" xml:space="preserve">
     <value>Произошла непредвиденная ошибка. Подробности записаны в лог.</value>
+  </data>
+  <data name="Nav_Settings" xml:space="preserve">
+    <value>Настройки</value>
+  </data>
+  <data name="Convert_Title" xml:space="preserve">
+    <value>Конвертация</value>
+  </data>
+  <data name="Convert_Subtitle" xml:space="preserve">
+    <value>Перетащите файлы или выберите их — и вперёд.</value>
+  </data>
+  <data name="Convert_DropHint" xml:space="preserve">
+    <value>Перетащите медиафайлы сюда</value>
+  </data>
+  <data name="Convert_DropSubHint" xml:space="preserve">
+    <value>Видео, аудио, изображения и GIF</value>
+  </data>
+  <data name="Convert_BrowseButton" xml:space="preserve">
+    <value>Выбрать файлы →</value>
+  </data>
+  <data name="Convert_FilesQueuedSuffix" xml:space="preserve">
+    <value> файлов в очереди</value>
+  </data>
+  <data name="Convert_OutputSettingsButton" xml:space="preserve">
+    <value>Настройки вывода</value>
+  </data>
+  <data name="Table_File" xml:space="preserve">
+    <value>ФАЙЛ</value>
+  </data>
+  <data name="Table_Size" xml:space="preserve">
+    <value>РАЗМЕР</value>
+  </data>
+  <data name="Table_Output" xml:space="preserve">
+    <value>ФОРМАТ</value>
+  </data>
+  <data name="Table_Preset" xml:space="preserve">
+    <value>ПРЕСЕТ</value>
+  </data>
+  <data name="Tooltip_ChangeFormat" xml:space="preserve">
+    <value>Изменить формат этого файла</value>
+  </data>
+  <data name="Tooltip_Edit" xml:space="preserve">
+    <value>Редактировать</value>
+  </data>
+  <data name="Tooltip_RemoveFromQueue" xml:space="preserve">
+    <value>Удалить из очереди</value>
+  </data>
+  <data name="Tooltip_OpenOutputFolder" xml:space="preserve">
+    <value>Открыть папку с файлом</value>
+  </data>
+  <data name="GpuAccelerationOn" xml:space="preserve">
+    <value>Аппаратное ускорение включено</value>
+  </data>
+  <data name="Convert_ConvertAllButton" xml:space="preserve">
+    <value>Конвертировать всё →</value>
+  </data>
+  <data name="Progress_ConvertingTitle" xml:space="preserve">
+    <value>Конвертация…</value>
+  </data>
+  <data name="Progress_ConvertingSubtitle" xml:space="preserve">
+    <value>Идёт конвертация текущего файла…</value>
+  </data>
+  <data name="Progress_PauseAll" xml:space="preserve">
+    <value>Приостановить всё</value>
+  </data>
+  <data name="Progress_ResumeAll" xml:space="preserve">
+    <value>Возобновить всё</value>
+  </data>
+  <data name="Compress_Title" xml:space="preserve">
+    <value>Сжатие</value>
+  </data>
+  <data name="Compress_Subtitle" xml:space="preserve">
+    <value>Перетащите файл или выберите его — задайте битрейт или размер и сожмите, формат останется прежним.</value>
+  </data>
+  <data name="Compress_DropHint" xml:space="preserve">
+    <value>Перетащите файл сюда</value>
+  </data>
+  <data name="Compress_DropSubHint" xml:space="preserve">
+    <value>Видео, которое нужно сжать</value>
+  </data>
+  <data name="Compress_SelectFileButton" xml:space="preserve">
+    <value>Выбрать файл →</value>
+  </data>
+  <data name="Compress_AddMoreButton" xml:space="preserve">
+    <value>Добавить ещё</value>
+  </data>
+  <data name="Compress_CompressAllButton" xml:space="preserve">
+    <value>Сжать всё →</value>
+  </data>
+  <data name="CompressProgress_Title" xml:space="preserve">
+    <value>Сжимаем…</value>
+  </data>
+  <data name="CompressProgress_Subtitle" xml:space="preserve">
+    <value>Идёт сжатие файлов…</value>
+  </data>
+  <data name="CompressProgress_FinishButton" xml:space="preserve">
+    <value>Завершить и открыть историю</value>
+  </data>
+  <data name="History_Title" xml:space="preserve">
+    <value>История</value>
+  </data>
+  <data name="History_SearchPlaceholder" xml:space="preserve">
+    <value>Поиск конвертаций…</value>
+  </data>
+  <data name="History_Done" xml:space="preserve">
+    <value>Готово</value>
+  </data>
+  <data name="History_Failed" xml:space="preserve">
+    <value>Ошибка</value>
+  </data>
+  <data name="Settings_General" xml:space="preserve">
+    <value>ОБЩИЕ</value>
+  </data>
+  <data name="Settings_DefaultOutputFolder" xml:space="preserve">
+    <value>Папка вывода по умолчанию</value>
+  </data>
+  <data name="Settings_Browse" xml:space="preserve">
+    <value>Обзор</value>
+  </data>
+  <data name="Settings_Appearance" xml:space="preserve">
+    <value>Тема оформления</value>
+  </data>
+  <data name="Settings_ThemeLight" xml:space="preserve">
+    <value>Светлая</value>
+  </data>
+  <data name="Settings_ThemeDark" xml:space="preserve">
+    <value>Тёмная</value>
+  </data>
+  <data name="Settings_ThemeSystem" xml:space="preserve">
+    <value>Как в системе</value>
+  </data>
+  <data name="Settings_Language" xml:space="preserve">
+    <value>Язык</value>
+  </data>
+  <data name="Settings_LanguageRu" xml:space="preserve">
+    <value>Русский</value>
+  </data>
+  <data name="Settings_LanguageEn" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="Settings_Performance" xml:space="preserve">
+    <value>ПРОИЗВОДИТЕЛЬНОСТЬ</value>
+  </data>
+  <data name="Settings_HwAccelTitle" xml:space="preserve">
+    <value>Аппаратное ускорение</value>
+  </data>
+  <data name="Settings_HwAccelDesc" xml:space="preserve">
+    <value>Использовать аппаратное кодирование, когда доступно</value>
+  </data>
+  <data name="Settings_On" xml:space="preserve">
+    <value>Вкл</value>
+  </data>
+  <data name="Settings_Off" xml:space="preserve">
+    <value>Выкл</value>
+  </data>
+  <data name="Settings_ConcurrentTitle" xml:space="preserve">
+    <value>Одновременные конвертации</value>
+  </data>
+  <data name="Settings_ConcurrentDesc" xml:space="preserve">
+    <value>Больше значение — больше нагрузка на CPU/GPU одновременно</value>
+  </data>
+  <data name="Settings_GpuJobsTitle" xml:space="preserve">
+    <value>Одновременные GPU-задачи</value>
+  </data>
+  <data name="Settings_GpuJobsDesc" xml:space="preserve">
+    <value>Сколько из одновременных конвертаций могут использовать GPU-ускорение</value>
+  </data>
+  <data name="Settings_PriorityTitle" xml:space="preserve">
+    <value>Приоритет процесса кодирования</value>
+  </data>
+  <data name="Settings_PriorityDesc" xml:space="preserve">
+    <value>Ниже приоритет — меньше тормозит остальные программы</value>
+  </data>
+  <data name="Settings_PriorityLow" xml:space="preserve">
+    <value>Низкий</value>
+  </data>
+  <data name="Settings_PriorityNormal" xml:space="preserve">
+    <value>Обычный</value>
+  </data>
+  <data name="Settings_PriorityHigh" xml:space="preserve">
+    <value>Высокий</value>
+  </data>
+  <data name="Settings_ThreadsTitle" xml:space="preserve">
+    <value>Лимит CPU-потоков на задание</value>
+  </data>
+  <data name="Settings_ThreadsDesc" xml:space="preserve">
+    <value>Авто — ffmpeg сам выберет оптимальное число</value>
+  </data>
+  <data name="Settings_Auto" xml:space="preserve">
+    <value>Авто</value>
+  </data>
+  <data name="Settings_PreferredAccel" xml:space="preserve">
+    <value>Предпочитаемое ускорение</value>
+  </data>
+  <data name="Settings_AccelNone" xml:space="preserve">
+    <value>Нет</value>
+  </data>
+  <data name="Settings_BenchmarkTitle" xml:space="preserve">
+    <value>Проверка производительности</value>
+  </data>
+  <data name="Settings_BenchmarkButton" xml:space="preserve">
+    <value>Проверить производительность</value>
+  </data>
+  <data name="Settings_BenchmarkRecommendation" xml:space="preserve">
+    <value>Рекомендация: </value>
+  </data>
+  <data name="Settings_BenchmarkRecommendationSuffix" xml:space="preserve">
+    <value> одновременных конвертаций</value>
+  </data>
+  <data name="Settings_Behavior" xml:space="preserve">
+    <value>ПОВЕДЕНИЕ</value>
+  </data>
+  <data name="Settings_DeleteOriginalsTitle" xml:space="preserve">
+    <value>Удалять исходники после конвертации</value>
+  </data>
+  <data name="Settings_DeleteOriginalsDesc" xml:space="preserve">
+    <value>Исходные файлы переносятся в корзину</value>
+  </data>
+  <data name="Settings_NotifyTitle" xml:space="preserve">
+    <value>Уведомлять по завершении пакета</value>
+  </data>
+  <data name="Settings_NotifyDesc" xml:space="preserve">
+    <value>Показывать уведомление Windows</value>
+  </data>
+  <data name="Settings_SaveButton" xml:space="preserve">
+    <value>Сохранить изменения</value>
+  </data>
+  <data name="Settings_LanguageRestartNotice" xml:space="preserve">
+    <value>Перезапустите приложение, чтобы изменения языка вступили в силу.</value>
+  </data>
+  <data name="Edit_Reset" xml:space="preserve">
+    <value>Сбросить</value>
+  </data>
+  <data name="Edit_Cancel" xml:space="preserve">
+    <value>Отмена</value>
+  </data>
+  <data name="Edit_Save" xml:space="preserve">
+    <value>Сохранить</value>
+  </data>
+  <data name="Edit_TrimTitle" xml:space="preserve">
+    <value>Обрезка по времени</value>
+  </data>
+  <data name="Edit_AddSegment" xml:space="preserve">
+    <value>Добавить отрезок</value>
+  </data>
+  <data name="Edit_Start" xml:space="preserve">
+    <value>Начало</value>
+  </data>
+  <data name="Edit_End" xml:space="preserve">
+    <value>Конец</value>
+  </data>
+  <data name="Edit_StartBeforeEndError" xml:space="preserve">
+    <value>Начало отрезка должно быть раньше конца</value>
+  </data>
+  <data name="Edit_CropTitle" xml:space="preserve">
+    <value>Кадрирование</value>
+  </data>
+  <data name="Edit_CropEnable" xml:space="preserve">
+    <value>Включить кадрирование</value>
+  </data>
+  <data name="Edit_CropWidth" xml:space="preserve">
+    <value>Ширина</value>
+  </data>
+  <data name="Edit_CropHeight" xml:space="preserve">
+    <value>Высота</value>
+  </data>
+  <data name="Edit_CropClampNotice" xml:space="preserve">
+    <value>Значения будут обрезаны по границам кадра при конвертации</value>
+  </data>
+  <data name="Edit_WatermarkTitle" xml:space="preserve">
+    <value>Водяной знак</value>
+  </data>
+  <data name="Edit_WatermarkEnable" xml:space="preserve">
+    <value>Включить водяной знак</value>
+  </data>
+  <data name="Edit_WatermarkPosition" xml:space="preserve">
+    <value>Позиция</value>
+  </data>
+  <data name="Edit_PosTopLeft" xml:space="preserve">
+    <value>Слева сверху</value>
+  </data>
+  <data name="Edit_PosTopRight" xml:space="preserve">
+    <value>Справа сверху</value>
+  </data>
+  <data name="Edit_PosBottomLeft" xml:space="preserve">
+    <value>Слева снизу</value>
+  </data>
+  <data name="Edit_PosBottomRight" xml:space="preserve">
+    <value>Справа снизу</value>
+  </data>
+  <data name="Edit_PosCenter" xml:space="preserve">
+    <value>Центр</value>
+  </data>
+  <data name="Edit_WatermarkScale" xml:space="preserve">
+    <value>Масштаб (% от ширины кадра)</value>
+  </data>
+  <data name="Edit_WatermarkOpacity" xml:space="preserve">
+    <value>Непрозрачность (%)</value>
+  </data>
+  <data name="Edit_SubtitlesTitle" xml:space="preserve">
+    <value>Субтитры</value>
+  </data>
+  <data name="Edit_SubtitlesEmbed" xml:space="preserve">
+    <value>Встроить субтитры в видео</value>
+  </data>
+  <data name="Edit_AudioTitle" xml:space="preserve">
+    <value>Аудио</value>
+  </data>
+  <data name="Edit_AudioTrack" xml:space="preserve">
+    <value>Аудиодорожка</value>
+  </data>
+  <data name="Edit_MuteAudio" xml:space="preserve">
+    <value>Без звука</value>
+  </data>
+  <data name="Edit_ReplaceAudioFile" xml:space="preserve">
+    <value>Заменить на файл…</value>
+  </data>
+  <data name="Edit_FiltersTitle" xml:space="preserve">
+    <value>Фильтры</value>
+  </data>
+  <data name="Edit_Brightness" xml:space="preserve">
+    <value>Яркость</value>
+  </data>
+  <data name="Edit_Contrast" xml:space="preserve">
+    <value>Контраст</value>
+  </data>
+  <data name="Edit_Saturation" xml:space="preserve">
+    <value>Насыщенность</value>
+  </data>
+  <data name="Edit_Rotation" xml:space="preserve">
+    <value>Поворот</value>
+  </data>
+  <data name="Edit_FlipHorizontal" xml:space="preserve">
+    <value>Зеркало по горизонтали</value>
+  </data>
+  <data name="Edit_FlipVertical" xml:space="preserve">
+    <value>Зеркало по вертикали</value>
+  </data>
+  <data name="Edit_SpeedTitle" xml:space="preserve">
+    <value>Скорость</value>
+  </data>
+  <data name="OutputDialog_Preset" xml:space="preserve">
+    <value>Пресет</value>
+  </data>
+  <data name="OutputDialog_CategoryQuality" xml:space="preserve">
+    <value>Качество</value>
+  </data>
+  <data name="OutputDialog_CategoryDevices" xml:space="preserve">
+    <value>Устройства</value>
+  </data>
+  <data name="OutputDialog_CategorySocial" xml:space="preserve">
+    <value>Соцсети</value>
+  </data>
+  <data name="OutputDialog_CustomSettings" xml:space="preserve">
+    <value>Свои настройки</value>
+  </data>
+  <data name="OutputDialog_Format" xml:space="preserve">
+    <value>Формат вывода</value>
+  </data>
+  <data name="OutputDialog_QualityLow" xml:space="preserve">
+    <value>Низкое</value>
+  </data>
+  <data name="OutputDialog_QualityMedium" xml:space="preserve">
+    <value>Среднее</value>
+  </data>
+  <data name="OutputDialog_QualityHigh" xml:space="preserve">
+    <value>Высокое</value>
+  </data>
+  <data name="OutputDialog_QualityOriginal" xml:space="preserve">
+    <value>Как в оригинале</value>
+  </data>
+  <data name="OutputDialog_Advanced" xml:space="preserve">
+    <value>Расширенные настройки</value>
+  </data>
+  <data name="OutputDialog_QualityMode" xml:space="preserve">
+    <value>Способ задания качества</value>
+  </data>
+  <data name="OutputDialog_ByBitrate" xml:space="preserve">
+    <value>По битрейту</value>
+  </data>
+  <data name="OutputDialog_BySize" xml:space="preserve">
+    <value>По размеру</value>
+  </data>
+  <data name="OutputDialog_VideoBitrateLabel" xml:space="preserve">
+    <value>Битрейт видео: </value>
+  </data>
+  <data name="OutputDialog_KbpsSuffix" xml:space="preserve">
+    <value> кбит/с</value>
+  </data>
+  <data name="OutputDialog_CopyStreamNotice" xml:space="preserve">
+    <value>Копирование потока (Copy) — без перекодирования, битрейт не задаётся</value>
+  </data>
+  <data name="OutputDialog_TargetSize" xml:space="preserve">
+    <value>Целевой размер (МБ)</value>
+  </data>
+  <data name="OutputDialog_CalculatedBitrate" xml:space="preserve">
+    <value>Расчётный битрейт видео: </value>
+  </data>
+  <data name="OutputDialog_EstimatedSize" xml:space="preserve">
+    <value>Примерный размер файла: </value>
+  </data>
+  <data name="OutputDialog_SaveTo" xml:space="preserve">
+    <value>Сохранить в</value>
+  </data>
+  <data name="OutputDialog_Apply" xml:space="preserve">
+    <value>Применить</value>
+  </data>
+  <data name="Compress_SettingsTitle" xml:space="preserve">
+    <value>Настройки сжатия</value>
+  </data>
+  <data name="Edit_PreviewNotice" xml:space="preserve">
+    <value>Учитывает текущую обрезку и скорость этого файла</value>
+  </data>
+  <data name="JobStatus_Queued" xml:space="preserve">
+    <value>В очереди</value>
+  </data>
+  <data name="JobStatus_Running" xml:space="preserve">
+    <value>Идёт конвертация</value>
+  </data>
+  <data name="JobStatus_Paused" xml:space="preserve">
+    <value>Пауза</value>
+  </data>
+  <data name="JobStatus_Completed" xml:space="preserve">
+    <value>Готово</value>
+  </data>
+  <data name="JobStatus_Failed" xml:space="preserve">
+    <value>Ошибка</value>
+  </data>
+  <data name="JobStatus_Cancelled" xml:space="preserve">
+    <value>Отменено</value>
   </data>
 </root>

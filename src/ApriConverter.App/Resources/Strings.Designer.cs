@@ -59,130 +59,297 @@ namespace ApriConverter.App.Resources {
             }
         }
 
-        /// <summary>
-        ///   Looks up a localized string similar to Все файлы.
-        /// </summary>
-        public static string AllFilesFilter {
-            get {
-                return ResourceManager.GetString("AllFilesFilter", resourceCulture);
-            }
-        }
+        public static string AllFilesFilter => ResourceManager.GetString("AllFilesFilter", resourceCulture)!;
 
-        /// <summary>
-        ///   Looks up a localized string similar to Добавить файлы….
-        /// </summary>
-        public static string AddFiles {
-            get {
-                return ResourceManager.GetString("AddFiles", resourceCulture);
-            }
-        }
+        public static string VideoFilesFilter => ResourceManager.GetString("VideoFilesFilter", resourceCulture)!;
 
-        /// <summary>
-        ///   Looks up a localized string similar to ~ ИТОГОВЫЙ РАЗМЕР.
-        /// </summary>
-        public static string EstimatedSizeTitle {
-            get {
-                return ResourceManager.GetString("EstimatedSizeTitle", resourceCulture);
-            }
-        }
+        public static string UnexpectedErrorMessage => ResourceManager.GetString("UnexpectedErrorMessage", resourceCulture)!;
 
-        /// <summary>
-        ///   Looks up a localized string similar to ЖЕЛЕЗО.
-        /// </summary>
-        public static string HardwareTitle {
-            get {
-                return ResourceManager.GetString("HardwareTitle", resourceCulture);
-            }
-        }
+        public static string Nav_Settings => ResourceManager.GetString("Nav_Settings", resourceCulture)!;
 
-        /// <summary>
-        ///   Looks up a localized string similar to Папка сохранения.
-        /// </summary>
-        public static string OutputFolderLabel {
-            get {
-                return ResourceManager.GetString("OutputFolderLabel", resourceCulture);
-            }
-        }
+        public static string Convert_Title => ResourceManager.GetString("Convert_Title", resourceCulture)!;
 
-        /// <summary>
-        ///   Looks up a localized string similar to НАСТРОЙКИ ВЫВОДА.
-        /// </summary>
-        public static string OutputSettingsTitle {
-            get {
-                return ResourceManager.GetString("OutputSettingsTitle", resourceCulture);
-            }
-        }
+        public static string Convert_Subtitle => ResourceManager.GetString("Convert_Subtitle", resourceCulture)!;
 
-        /// <summary>
-        ///   Looks up a localized string similar to Пресет.
-        /// </summary>
-        public static string PresetLabel {
-            get {
-                return ResourceManager.GetString("PresetLabel", resourceCulture);
-            }
-        }
+        public static string Convert_DropHint => ResourceManager.GetString("Convert_DropHint", resourceCulture)!;
 
-        /// <summary>
-        ///   Looks up a localized string similar to Превью видео.
-        /// </summary>
-        public static string PreviewPlaceholder {
-            get {
-                return ResourceManager.GetString("PreviewPlaceholder", resourceCulture);
-            }
-        }
+        public static string Convert_DropSubHint => ResourceManager.GetString("Convert_DropSubHint", resourceCulture)!;
 
-        /// <summary>
-        ///   Looks up a localized string similar to ОЧЕРЕДЬ.
-        /// </summary>
-        public static string QueueTitle {
-            get {
-                return ResourceManager.GetString("QueueTitle", resourceCulture);
-            }
-        }
+        public static string Convert_BrowseButton => ResourceManager.GetString("Convert_BrowseButton", resourceCulture)!;
 
-        /// <summary>
-        ///   Looks up a localized string similar to Начать конвертацию.
-        /// </summary>
-        public static string StartConversion {
-            get {
-                return ResourceManager.GetString("StartConversion", resourceCulture);
-            }
-        }
+        public static string Convert_FilesQueuedSuffix => ResourceManager.GetString("Convert_FilesQueuedSuffix", resourceCulture)!;
 
-        /// <summary>
-        ///   Looks up a localized string similar to ТЕМА.
-        /// </summary>
-        public static string ThemeTitle {
-            get {
-                return ResourceManager.GetString("ThemeTitle", resourceCulture);
-            }
-        }
+        public static string Convert_OutputSettingsButton => ResourceManager.GetString("Convert_OutputSettingsButton", resourceCulture)!;
 
-        /// <summary>
-        ///   Looks up a localized string similar to Произошла непредвиденная ошибка. Подробности записаны в лог..
-        /// </summary>
-        public static string UnexpectedErrorMessage {
-            get {
-                return ResourceManager.GetString("UnexpectedErrorMessage", resourceCulture);
-            }
-        }
+        public static string Table_File => ResourceManager.GetString("Table_File", resourceCulture)!;
 
-        /// <summary>
-        ///   Looks up a localized string similar to Битрейт видео (кбит/с).
-        /// </summary>
-        public static string VideoBitrateLabel {
-            get {
-                return ResourceManager.GetString("VideoBitrateLabel", resourceCulture);
-            }
-        }
+        public static string Table_Size => ResourceManager.GetString("Table_Size", resourceCulture)!;
 
-        /// <summary>
-        ///   Looks up a localized string similar to Видеофайлы.
-        /// </summary>
-        public static string VideoFilesFilter {
-            get {
-                return ResourceManager.GetString("VideoFilesFilter", resourceCulture);
-            }
-        }
+        public static string Table_Output => ResourceManager.GetString("Table_Output", resourceCulture)!;
+
+        public static string Table_Preset => ResourceManager.GetString("Table_Preset", resourceCulture)!;
+
+        public static string Tooltip_ChangeFormat => ResourceManager.GetString("Tooltip_ChangeFormat", resourceCulture)!;
+
+        public static string Tooltip_Edit => ResourceManager.GetString("Tooltip_Edit", resourceCulture)!;
+
+        public static string Tooltip_RemoveFromQueue => ResourceManager.GetString("Tooltip_RemoveFromQueue", resourceCulture)!;
+
+        public static string Tooltip_OpenOutputFolder => ResourceManager.GetString("Tooltip_OpenOutputFolder", resourceCulture)!;
+
+        public static string GpuAccelerationOn => ResourceManager.GetString("GpuAccelerationOn", resourceCulture)!;
+
+        public static string Convert_ConvertAllButton => ResourceManager.GetString("Convert_ConvertAllButton", resourceCulture)!;
+
+        public static string Progress_ConvertingTitle => ResourceManager.GetString("Progress_ConvertingTitle", resourceCulture)!;
+
+        public static string Progress_ConvertingSubtitle => ResourceManager.GetString("Progress_ConvertingSubtitle", resourceCulture)!;
+
+        public static string Progress_PauseAll => ResourceManager.GetString("Progress_PauseAll", resourceCulture)!;
+
+        public static string Progress_ResumeAll => ResourceManager.GetString("Progress_ResumeAll", resourceCulture)!;
+
+        public static string Compress_Title => ResourceManager.GetString("Compress_Title", resourceCulture)!;
+
+        public static string Compress_Subtitle => ResourceManager.GetString("Compress_Subtitle", resourceCulture)!;
+
+        public static string Compress_DropHint => ResourceManager.GetString("Compress_DropHint", resourceCulture)!;
+
+        public static string Compress_DropSubHint => ResourceManager.GetString("Compress_DropSubHint", resourceCulture)!;
+
+        public static string Compress_SelectFileButton => ResourceManager.GetString("Compress_SelectFileButton", resourceCulture)!;
+
+        public static string Compress_AddMoreButton => ResourceManager.GetString("Compress_AddMoreButton", resourceCulture)!;
+
+        public static string Compress_CompressAllButton => ResourceManager.GetString("Compress_CompressAllButton", resourceCulture)!;
+
+        public static string CompressProgress_Title => ResourceManager.GetString("CompressProgress_Title", resourceCulture)!;
+
+        public static string CompressProgress_Subtitle => ResourceManager.GetString("CompressProgress_Subtitle", resourceCulture)!;
+
+        public static string CompressProgress_FinishButton => ResourceManager.GetString("CompressProgress_FinishButton", resourceCulture)!;
+
+        public static string History_Title => ResourceManager.GetString("History_Title", resourceCulture)!;
+
+        public static string History_SearchPlaceholder => ResourceManager.GetString("History_SearchPlaceholder", resourceCulture)!;
+
+        public static string History_Done => ResourceManager.GetString("History_Done", resourceCulture)!;
+
+        public static string History_Failed => ResourceManager.GetString("History_Failed", resourceCulture)!;
+
+        public static string Settings_General => ResourceManager.GetString("Settings_General", resourceCulture)!;
+
+        public static string Settings_DefaultOutputFolder => ResourceManager.GetString("Settings_DefaultOutputFolder", resourceCulture)!;
+
+        public static string Settings_Browse => ResourceManager.GetString("Settings_Browse", resourceCulture)!;
+
+        public static string Settings_Appearance => ResourceManager.GetString("Settings_Appearance", resourceCulture)!;
+
+        public static string Settings_ThemeLight => ResourceManager.GetString("Settings_ThemeLight", resourceCulture)!;
+
+        public static string Settings_ThemeDark => ResourceManager.GetString("Settings_ThemeDark", resourceCulture)!;
+
+        public static string Settings_ThemeSystem => ResourceManager.GetString("Settings_ThemeSystem", resourceCulture)!;
+
+        public static string Settings_Language => ResourceManager.GetString("Settings_Language", resourceCulture)!;
+
+        public static string Settings_LanguageRu => ResourceManager.GetString("Settings_LanguageRu", resourceCulture)!;
+
+        public static string Settings_LanguageEn => ResourceManager.GetString("Settings_LanguageEn", resourceCulture)!;
+
+        public static string Settings_Performance => ResourceManager.GetString("Settings_Performance", resourceCulture)!;
+
+        public static string Settings_HwAccelTitle => ResourceManager.GetString("Settings_HwAccelTitle", resourceCulture)!;
+
+        public static string Settings_HwAccelDesc => ResourceManager.GetString("Settings_HwAccelDesc", resourceCulture)!;
+
+        public static string Settings_On => ResourceManager.GetString("Settings_On", resourceCulture)!;
+
+        public static string Settings_Off => ResourceManager.GetString("Settings_Off", resourceCulture)!;
+
+        public static string Settings_ConcurrentTitle => ResourceManager.GetString("Settings_ConcurrentTitle", resourceCulture)!;
+
+        public static string Settings_ConcurrentDesc => ResourceManager.GetString("Settings_ConcurrentDesc", resourceCulture)!;
+
+        public static string Settings_GpuJobsTitle => ResourceManager.GetString("Settings_GpuJobsTitle", resourceCulture)!;
+
+        public static string Settings_GpuJobsDesc => ResourceManager.GetString("Settings_GpuJobsDesc", resourceCulture)!;
+
+        public static string Settings_PriorityTitle => ResourceManager.GetString("Settings_PriorityTitle", resourceCulture)!;
+
+        public static string Settings_PriorityDesc => ResourceManager.GetString("Settings_PriorityDesc", resourceCulture)!;
+
+        public static string Settings_PriorityLow => ResourceManager.GetString("Settings_PriorityLow", resourceCulture)!;
+
+        public static string Settings_PriorityNormal => ResourceManager.GetString("Settings_PriorityNormal", resourceCulture)!;
+
+        public static string Settings_PriorityHigh => ResourceManager.GetString("Settings_PriorityHigh", resourceCulture)!;
+
+        public static string Settings_ThreadsTitle => ResourceManager.GetString("Settings_ThreadsTitle", resourceCulture)!;
+
+        public static string Settings_ThreadsDesc => ResourceManager.GetString("Settings_ThreadsDesc", resourceCulture)!;
+
+        public static string Settings_Auto => ResourceManager.GetString("Settings_Auto", resourceCulture)!;
+
+        public static string Settings_PreferredAccel => ResourceManager.GetString("Settings_PreferredAccel", resourceCulture)!;
+
+        public static string Settings_AccelNone => ResourceManager.GetString("Settings_AccelNone", resourceCulture)!;
+
+        public static string Settings_BenchmarkTitle => ResourceManager.GetString("Settings_BenchmarkTitle", resourceCulture)!;
+
+        public static string Settings_BenchmarkButton => ResourceManager.GetString("Settings_BenchmarkButton", resourceCulture)!;
+
+        public static string Settings_BenchmarkRecommendation => ResourceManager.GetString("Settings_BenchmarkRecommendation", resourceCulture)!;
+
+        public static string Settings_BenchmarkRecommendationSuffix => ResourceManager.GetString("Settings_BenchmarkRecommendationSuffix", resourceCulture)!;
+
+        public static string Settings_Behavior => ResourceManager.GetString("Settings_Behavior", resourceCulture)!;
+
+        public static string Settings_DeleteOriginalsTitle => ResourceManager.GetString("Settings_DeleteOriginalsTitle", resourceCulture)!;
+
+        public static string Settings_DeleteOriginalsDesc => ResourceManager.GetString("Settings_DeleteOriginalsDesc", resourceCulture)!;
+
+        public static string Settings_NotifyTitle => ResourceManager.GetString("Settings_NotifyTitle", resourceCulture)!;
+
+        public static string Settings_NotifyDesc => ResourceManager.GetString("Settings_NotifyDesc", resourceCulture)!;
+
+        public static string Settings_SaveButton => ResourceManager.GetString("Settings_SaveButton", resourceCulture)!;
+
+        public static string Settings_LanguageRestartNotice => ResourceManager.GetString("Settings_LanguageRestartNotice", resourceCulture)!;
+
+        public static string Edit_Reset => ResourceManager.GetString("Edit_Reset", resourceCulture)!;
+
+        public static string Edit_Cancel => ResourceManager.GetString("Edit_Cancel", resourceCulture)!;
+
+        public static string Edit_Save => ResourceManager.GetString("Edit_Save", resourceCulture)!;
+
+        public static string Edit_TrimTitle => ResourceManager.GetString("Edit_TrimTitle", resourceCulture)!;
+
+        public static string Edit_AddSegment => ResourceManager.GetString("Edit_AddSegment", resourceCulture)!;
+
+        public static string Edit_Start => ResourceManager.GetString("Edit_Start", resourceCulture)!;
+
+        public static string Edit_End => ResourceManager.GetString("Edit_End", resourceCulture)!;
+
+        public static string Edit_StartBeforeEndError => ResourceManager.GetString("Edit_StartBeforeEndError", resourceCulture)!;
+
+        public static string Edit_CropTitle => ResourceManager.GetString("Edit_CropTitle", resourceCulture)!;
+
+        public static string Edit_CropEnable => ResourceManager.GetString("Edit_CropEnable", resourceCulture)!;
+
+        public static string Edit_CropWidth => ResourceManager.GetString("Edit_CropWidth", resourceCulture)!;
+
+        public static string Edit_CropHeight => ResourceManager.GetString("Edit_CropHeight", resourceCulture)!;
+
+        public static string Edit_CropClampNotice => ResourceManager.GetString("Edit_CropClampNotice", resourceCulture)!;
+
+        public static string Edit_WatermarkTitle => ResourceManager.GetString("Edit_WatermarkTitle", resourceCulture)!;
+
+        public static string Edit_WatermarkEnable => ResourceManager.GetString("Edit_WatermarkEnable", resourceCulture)!;
+
+        public static string Edit_WatermarkPosition => ResourceManager.GetString("Edit_WatermarkPosition", resourceCulture)!;
+
+        public static string Edit_PosTopLeft => ResourceManager.GetString("Edit_PosTopLeft", resourceCulture)!;
+
+        public static string Edit_PosTopRight => ResourceManager.GetString("Edit_PosTopRight", resourceCulture)!;
+
+        public static string Edit_PosBottomLeft => ResourceManager.GetString("Edit_PosBottomLeft", resourceCulture)!;
+
+        public static string Edit_PosBottomRight => ResourceManager.GetString("Edit_PosBottomRight", resourceCulture)!;
+
+        public static string Edit_PosCenter => ResourceManager.GetString("Edit_PosCenter", resourceCulture)!;
+
+        public static string Edit_WatermarkScale => ResourceManager.GetString("Edit_WatermarkScale", resourceCulture)!;
+
+        public static string Edit_WatermarkOpacity => ResourceManager.GetString("Edit_WatermarkOpacity", resourceCulture)!;
+
+        public static string Edit_SubtitlesTitle => ResourceManager.GetString("Edit_SubtitlesTitle", resourceCulture)!;
+
+        public static string Edit_SubtitlesEmbed => ResourceManager.GetString("Edit_SubtitlesEmbed", resourceCulture)!;
+
+        public static string Edit_AudioTitle => ResourceManager.GetString("Edit_AudioTitle", resourceCulture)!;
+
+        public static string Edit_AudioTrack => ResourceManager.GetString("Edit_AudioTrack", resourceCulture)!;
+
+        public static string Edit_MuteAudio => ResourceManager.GetString("Edit_MuteAudio", resourceCulture)!;
+
+        public static string Edit_ReplaceAudioFile => ResourceManager.GetString("Edit_ReplaceAudioFile", resourceCulture)!;
+
+        public static string Edit_FiltersTitle => ResourceManager.GetString("Edit_FiltersTitle", resourceCulture)!;
+
+        public static string Edit_Brightness => ResourceManager.GetString("Edit_Brightness", resourceCulture)!;
+
+        public static string Edit_Contrast => ResourceManager.GetString("Edit_Contrast", resourceCulture)!;
+
+        public static string Edit_Saturation => ResourceManager.GetString("Edit_Saturation", resourceCulture)!;
+
+        public static string Edit_Rotation => ResourceManager.GetString("Edit_Rotation", resourceCulture)!;
+
+        public static string Edit_FlipHorizontal => ResourceManager.GetString("Edit_FlipHorizontal", resourceCulture)!;
+
+        public static string Edit_FlipVertical => ResourceManager.GetString("Edit_FlipVertical", resourceCulture)!;
+
+        public static string Edit_SpeedTitle => ResourceManager.GetString("Edit_SpeedTitle", resourceCulture)!;
+
+        public static string OutputDialog_Preset => ResourceManager.GetString("OutputDialog_Preset", resourceCulture)!;
+
+        public static string OutputDialog_CategoryQuality => ResourceManager.GetString("OutputDialog_CategoryQuality", resourceCulture)!;
+
+        public static string OutputDialog_CategoryDevices => ResourceManager.GetString("OutputDialog_CategoryDevices", resourceCulture)!;
+
+        public static string OutputDialog_CategorySocial => ResourceManager.GetString("OutputDialog_CategorySocial", resourceCulture)!;
+
+        public static string OutputDialog_CustomSettings => ResourceManager.GetString("OutputDialog_CustomSettings", resourceCulture)!;
+
+        public static string OutputDialog_Format => ResourceManager.GetString("OutputDialog_Format", resourceCulture)!;
+
+        public static string OutputDialog_QualityLow => ResourceManager.GetString("OutputDialog_QualityLow", resourceCulture)!;
+
+        public static string OutputDialog_QualityMedium => ResourceManager.GetString("OutputDialog_QualityMedium", resourceCulture)!;
+
+        public static string OutputDialog_QualityHigh => ResourceManager.GetString("OutputDialog_QualityHigh", resourceCulture)!;
+
+        public static string OutputDialog_QualityOriginal => ResourceManager.GetString("OutputDialog_QualityOriginal", resourceCulture)!;
+
+        public static string OutputDialog_Advanced => ResourceManager.GetString("OutputDialog_Advanced", resourceCulture)!;
+
+        public static string OutputDialog_QualityMode => ResourceManager.GetString("OutputDialog_QualityMode", resourceCulture)!;
+
+        public static string OutputDialog_ByBitrate => ResourceManager.GetString("OutputDialog_ByBitrate", resourceCulture)!;
+
+        public static string OutputDialog_BySize => ResourceManager.GetString("OutputDialog_BySize", resourceCulture)!;
+
+        public static string OutputDialog_VideoBitrateLabel => ResourceManager.GetString("OutputDialog_VideoBitrateLabel", resourceCulture)!;
+
+        public static string OutputDialog_KbpsSuffix => ResourceManager.GetString("OutputDialog_KbpsSuffix", resourceCulture)!;
+
+        public static string OutputDialog_CopyStreamNotice => ResourceManager.GetString("OutputDialog_CopyStreamNotice", resourceCulture)!;
+
+        public static string OutputDialog_TargetSize => ResourceManager.GetString("OutputDialog_TargetSize", resourceCulture)!;
+
+        public static string OutputDialog_CalculatedBitrate => ResourceManager.GetString("OutputDialog_CalculatedBitrate", resourceCulture)!;
+
+        public static string OutputDialog_EstimatedSize => ResourceManager.GetString("OutputDialog_EstimatedSize", resourceCulture)!;
+
+        public static string OutputDialog_SaveTo => ResourceManager.GetString("OutputDialog_SaveTo", resourceCulture)!;
+
+        public static string OutputDialog_Apply => ResourceManager.GetString("OutputDialog_Apply", resourceCulture)!;
+
+        public static string Compress_SettingsTitle => ResourceManager.GetString("Compress_SettingsTitle", resourceCulture)!;
+
+        public static string Edit_PreviewNotice => ResourceManager.GetString("Edit_PreviewNotice", resourceCulture)!;
+
+        public static string JobStatus_Queued => ResourceManager.GetString("JobStatus_Queued", resourceCulture)!;
+
+        public static string JobStatus_Running => ResourceManager.GetString("JobStatus_Running", resourceCulture)!;
+
+        public static string JobStatus_Paused => ResourceManager.GetString("JobStatus_Paused", resourceCulture)!;
+
+        public static string JobStatus_Completed => ResourceManager.GetString("JobStatus_Completed", resourceCulture)!;
+
+        public static string JobStatus_Failed => ResourceManager.GetString("JobStatus_Failed", resourceCulture)!;
+
+        public static string JobStatus_Cancelled => ResourceManager.GetString("JobStatus_Cancelled", resourceCulture)!;
+
     }
 }

@@ -8,9 +8,10 @@ using Xunit;
 
 namespace ApriConverter.Tests;
 
-file sealed class FakeThemeServiceForSettingsTests : IThemeService
+internal sealed class FakeThemeServiceForSettingsTests : IThemeService
 {
-    public void ApplyTheme(string themeName) { }
+    public List<string> AppliedThemes { get; } = new();
+    public void ApplyTheme(string themeName) => AppliedThemes.Add(themeName);
 }
 
 file sealed class ThrowingHardwareBenchmarkService : IHardwareBenchmarkService
@@ -29,7 +30,7 @@ public class SettingsViewModelTests : IDisposable
 {
     private readonly string _settingsFile = Path.Combine(Path.GetTempPath(), $"apriconverter-settings-vm-{Guid.NewGuid()}.json");
 
-    private (SettingsViewModel Settings, ISettingsStore Store) Make()
+    private (SettingsViewModel Settings, ISettingsStore Store, FakeThemeServiceForSettingsTests Theme) Make()
     {
         var store = new JsonSettingsStore(_settingsFile);
         var navigation = new NavigationViewModel();
@@ -39,8 +40,9 @@ public class SettingsViewModelTests : IDisposable
         var history = new HistoryViewModel();
         var compressionSettings = new CompressionSettingsViewModel(new HardwareCapabilities(), store);
         var compressQueue = new CompressQueueViewModel(new ThrowingMediaProbe(), new ThrowingConversionEngine(), compressionSettings);
-        var mainViewModel = new MainViewModel(navigation, queue, outputSettings, hardwareInfo, history, new ThrowingHardwareBenchmarkService(), new ThrowingThumbnailServiceForSettingsViewModelTests(), store, new FakeThemeServiceForSettingsTests(), compressionSettings, compressQueue);
-        return (mainViewModel.Settings, store);
+        var theme = new FakeThemeServiceForSettingsTests();
+        var mainViewModel = new MainViewModel(navigation, queue, outputSettings, hardwareInfo, history, new ThrowingHardwareBenchmarkService(), new ThrowingThumbnailServiceForSettingsViewModelTests(), store, theme, compressionSettings, compressQueue);
+        return (mainViewModel.Settings, store, theme);
     }
 
     [Fact]
@@ -49,7 +51,7 @@ public class SettingsViewModelTests : IDisposable
         var store = new JsonSettingsStore(_settingsFile);
         store.Save(new AppSettings { PreferredHardwareAccel = "Nvenc", MaxCpuThreads = 4, ProcessPriority = "High", MaxSimultaneousGpuJobs = 2 });
 
-        var (settings, _) = Make();
+        var (settings, _, _) = Make();
 
         settings.PreferredHardwareAccel.Should().Be("Nvenc");
         settings.MaxCpuThreads.Should().Be(4);
@@ -60,7 +62,7 @@ public class SettingsViewModelTests : IDisposable
     [Fact]
     public void Save_PersistsPerformanceFields()
     {
-        var (settings, store) = Make();
+        var (settings, store, _) = Make();
         settings.PreferredHardwareAccel = "QuickSync";
         settings.MaxCpuThreads = 8;
         settings.ProcessPriority = "BelowNormal";
@@ -73,6 +75,57 @@ public class SettingsViewModelTests : IDisposable
         loaded.MaxCpuThreads.Should().Be(8);
         loaded.ProcessPriority.Should().Be("BelowNormal");
         loaded.MaxSimultaneousGpuJobs.Should().Be(3);
+    }
+
+    [Fact]
+    public void Constructor_UnknownPersistedTheme_NormalizesToLight()
+    {
+        var store = new JsonSettingsStore(_settingsFile);
+        store.Save(new AppSettings { Theme = "Black" });
+
+        var (settings, _, theme) = Make();
+
+        settings.Appearance.Should().Be("Light");
+        // Normalizing on load must not itself count as a live theme-apply.
+        theme.AppliedThemes.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    [InlineData("System")]
+    public void Constructor_KnownPersistedTheme_LoadsAsIs(string persisted)
+    {
+        var store = new JsonSettingsStore(_settingsFile);
+        store.Save(new AppSettings { Theme = persisted });
+
+        var (settings, _, _) = Make();
+
+        settings.Appearance.Should().Be(persisted);
+    }
+
+    [Fact]
+    public void ChangingAppearance_AppliesThemeImmediately_WithoutRequiringSave()
+    {
+        var (settings, store, theme) = Make();
+        theme.AppliedThemes.Clear();
+
+        settings.Appearance = "Dark";
+
+        theme.AppliedThemes.Should().ContainSingle().Which.Should().Be("Dark");
+        // Live-apply is a preview — it must not silently persist ahead of Save().
+        store.Load().Theme.Should().NotBe("Dark");
+    }
+
+    [Fact]
+    public void Save_PersistsTheAlreadyLiveAppliedTheme()
+    {
+        var (settings, store, _) = Make();
+        settings.Appearance = "Dark";
+
+        settings.SaveCommand.Execute(null);
+
+        store.Load().Theme.Should().Be("Dark");
     }
 
     public void Dispose()

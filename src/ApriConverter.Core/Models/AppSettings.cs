@@ -12,8 +12,8 @@ public sealed class AppSettings
     // Performance/behavior preferences (Settings screen). GpuAcceleration and
     // SimultaneousConversions are fully wired into the encoding pipeline as of Phase 2
     // (see QueueViewModel.Configure, OutputSettingsViewModel.RefreshHardwareAccel).
-    // "Delete originals"/"notify on finish" remain persisted-but-not-yet-consumed —
-    // that wiring is a later phase.
+    // DeleteOriginalsAfterConversion and NotifyWhenBatchFinishes are consumed by
+    // QueueViewModel.RunJobAsync (delete-after-convert guard, batch-finished callback).
     public bool GpuAcceleration { get; set; } = true;
     public int SimultaneousConversions { get; set; } = 1;
     public bool DeleteOriginalsAfterConversion { get; set; }
