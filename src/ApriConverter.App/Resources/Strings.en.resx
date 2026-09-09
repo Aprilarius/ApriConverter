@@ -535,4 +535,10 @@
   <data name="Tooltip_CancelJob" xml:space="preserve">
     <value>Cancel</value>
   </data>
+  <data name="Table_Status" xml:space="preserve">
+    <value>STATUS</value>
+  </data>
+  <data name="Table_Date" xml:space="preserve">
+    <value>DATE</value>
+  </data>
 </root>

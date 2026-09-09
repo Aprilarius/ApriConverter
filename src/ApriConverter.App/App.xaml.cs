@@ -79,7 +79,18 @@ public partial class App : Application
         Host.Start();
 
         var settings = Host.Services.GetRequiredService<ISettingsStore>().Load();
-        System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo(settings.Language);
+        var culture = new System.Globalization.CultureInfo(settings.Language);
+        System.Threading.Thread.CurrentThread.CurrentUICulture = culture;
+        // CurrentCulture (not just CurrentUICulture) so date/number StringFormat bindings match —
+        // WPF's own date/number formatting for XAML bindings ignores the thread culture entirely
+        // and uses FrameworkElement.Language, which defaults to en-US, regardless of either
+        // culture setting above. Without this override, History's "d MMM" date column (and any
+        // other date-formatted binding) always showed English month names even with the whole
+        // rest of the UI correctly switched to Russian.
+        System.Threading.Thread.CurrentThread.CurrentCulture = culture;
+        System.Windows.FrameworkElement.LanguageProperty.OverrideMetadata(
+            typeof(System.Windows.FrameworkElement),
+            new System.Windows.FrameworkPropertyMetadata(System.Windows.Markup.XmlLanguage.GetLanguage(culture.IetfLanguageTag)));
         Host.Services.GetRequiredService<IThemeService>().ApplyTheme(settings.Theme);
 
         var queue = Host.Services.GetRequiredService<QueueViewModel>();

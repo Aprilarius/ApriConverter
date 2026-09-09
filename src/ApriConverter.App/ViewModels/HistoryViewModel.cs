@@ -10,7 +10,7 @@ namespace ApriConverter.App.ViewModels;
 /// <summary>One finished conversion, shown in the History table.
 /// Session-only for Phase 1 (not persisted to disk across app restarts) — a JSON-backed
 /// history log is a reasonable Phase 2+ addition once the format is worth committing to.</summary>
-public sealed record HistoryEntry(string FileName, string TargetLabel, long SizeBytes, bool Succeeded, DateTime FinishedAt, string OutputFilePath);
+public sealed record HistoryEntry(string FileName, string TargetLabel, long SizeBytes, bool Succeeded, DateTime FinishedAt, string OutputFilePath, string? ErrorMessage = null);
 
 public partial class HistoryViewModel : ObservableObject
 {
@@ -45,13 +45,27 @@ public partial class HistoryViewModel : ObservableObject
 
     private void Add(JobItemViewModel item)
     {
+        var succeeded = item.Status == JobStatus.Completed;
         Entries.Insert(0, new HistoryEntry(
             FileName: item.FileName,
             TargetLabel: item.TargetLabel,
-            SizeBytes: item.SourceSizeBytes,
-            Succeeded: item.Status == JobStatus.Completed,
+            // The RESULT's size, not the source's — previously this was item.SourceSizeBytes,
+            // which for Compress (the entire point of which is a smaller file) meant every
+            // History row showed the size the file was BEFORE compressing, making it impossible
+            // to tell whether compression did anything at all. Falls back to the source size
+            // only when there's no real output to measure (a failed job).
+            SizeBytes: succeeded ? SafeFileLength(item.OutputFilePath, item.SourceSizeBytes) : item.SourceSizeBytes,
+            Succeeded: succeeded,
             FinishedAt: DateTime.Now,
-            OutputFilePath: item.OutputFilePath));
+            OutputFilePath: item.OutputFilePath,
+            ErrorMessage: item.ErrorMessage));
+    }
+
+    private static long SafeFileLength(string path, long fallback)
+    {
+        try { return File.Exists(path) ? new FileInfo(path).Length : fallback; }
+        catch (IOException) { return fallback; }
+        catch (UnauthorizedAccessException) { return fallback; }
     }
 
     [RelayCommand]

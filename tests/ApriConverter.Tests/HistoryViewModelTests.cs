@@ -29,10 +29,17 @@ file sealed class FakeConversionEngineForHistoryTests : IConversionEngine
 {
     public bool ThrowError { get; set; }
 
+    /// <summary>When set, RunAsync writes this many bytes to job.OutputFilePath before
+    /// completing — standing in for whatever ffmpeg would actually have produced, so History's
+    /// "record the real output size" behavior has something real to measure.</summary>
+    public int? WriteOutputBytes { get; set; }
+
     public async Task RunAsync(ConversionJob job, IProgress<ConversionProgress> progress, CancellationToken cancellationToken)
     {
         await Task.Delay(1, cancellationToken);
         if (ThrowError) throw new ApriConverter.Core.Exceptions.FFmpegConversionException("boom");
+        if (WriteOutputBytes is int count)
+            File.WriteAllBytes(job.OutputFilePath, new byte[count]);
         progress.Report(new ConversionProgress(100, TimeSpan.Zero, 30, 1.0, TimeSpan.Zero));
     }
 }
@@ -116,6 +123,69 @@ public class HistoryViewModelTests
 
         history.Entries.Should().ContainSingle();
         history.Entries[0].Succeeded.Should().BeFalse();
+    }
+
+    [Fact]
+    public void TrackQueue_FailedJob_CapturesErrorMessageForDisplay()
+    {
+        // Previously HistoryEntry had no ErrorMessage field at all — a failed job's "Failed" tag
+        // in History carried no indication of why, unlike the same tag everywhere else in the app.
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForHistoryTests()) { OutputFolder = "C:\\Output" };
+        var queue = new QueueViewModel(new FakeMediaProbeForHistoryTests(), new FakeConversionEngineForHistoryTests { ThrowError = true }, outputSettings);
+        var history = new HistoryViewModel();
+        history.TrackQueue(queue);
+
+        queue.AddFileCommand.Execute("C:\\a.mp4");
+        queue.StartQueueCommand.Execute(null);
+
+        SpinWaitForEntry(history);
+
+        history.Entries[0].ErrorMessage.Should().NotBeNullOrEmpty();
+    }
+
+    [Fact]
+    public void TrackQueue_SuccessfulJob_RecordsTheActualOutputFileSize_NotTheSourceSize()
+    {
+        // Previously this recorded item.SourceSizeBytes — for Compress specifically (the whole
+        // point of which is a smaller file) every History row showed the size the file was
+        // BEFORE compressing, making it impossible to tell whether compression did anything.
+        var tempFolder = Path.Combine(Path.GetTempPath(), $"apriconverter-history-test-{Guid.NewGuid()}");
+        Directory.CreateDirectory(tempFolder);
+        try
+        {
+            var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForHistoryTests())
+                { OutputFolder = tempFolder };
+            var engine = new FakeConversionEngineForHistoryTests { WriteOutputBytes = 12_345 }; // far from the 10_000_000-byte source
+            var queue = new QueueViewModel(new FakeMediaProbeForHistoryTests(), engine, outputSettings);
+            var history = new HistoryViewModel();
+            history.TrackQueue(queue);
+            queue.AddFileCommand.Execute("C:\\a.mp4");
+
+            queue.StartQueueCommand.Execute(null);
+            SpinWaitForEntry(history);
+
+            history.Entries[0].SizeBytes.Should().Be(12_345);
+        }
+        finally
+        {
+            if (Directory.Exists(tempFolder)) Directory.Delete(tempFolder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void TrackQueue_SuccessfulJob_OutputFileMissing_FallsBackToSourceSize()
+    {
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForHistoryTests()) { OutputFolder = "C:\\Output" };
+        var queue = new QueueViewModel(new FakeMediaProbeForHistoryTests(), new FakeConversionEngineForHistoryTests(), outputSettings);
+        var history = new HistoryViewModel();
+        history.TrackQueue(queue);
+
+        queue.AddFileCommand.Execute("C:\\a.mp4");
+        queue.StartQueueCommand.Execute(null);
+        SpinWaitForEntry(history);
+
+        // FakeConversionEngineForHistoryTests never actually writes a file at OutputFilePath.
+        history.Entries[0].SizeBytes.Should().Be(10_000_000);
     }
 
     private static void SpinWaitForEntry(HistoryViewModel history)

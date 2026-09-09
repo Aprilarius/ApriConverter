@@ -377,5 +377,9 @@ namespace ApriConverter.App.Resources {
 
         public static string Tooltip_CancelJob => ResourceManager.GetString("Tooltip_CancelJob", resourceCulture)!;
 
+        public static string Table_Status => ResourceManager.GetString("Table_Status", resourceCulture)!;
+
+        public static string Table_Date => ResourceManager.GetString("Table_Date", resourceCulture)!;
+
     }
 }

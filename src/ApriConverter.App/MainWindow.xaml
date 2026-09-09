@@ -608,6 +608,21 @@
                     </Grid>
                     <ScrollViewer Grid.Row="1">
                         <StackPanel>
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="140"/>
+                                    <ColumnDefinition Width="90"/>
+                                    <ColumnDefinition Width="90"/>
+                                    <ColumnDefinition Width="160"/>
+                                    <ColumnDefinition Width="32"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{x:Static res:Strings.Table_File}" Style="{StaticResource TableHeaderTextStyle}"/>
+                                <TextBlock Grid.Column="1" Text="{x:Static res:Strings.Table_Output}" Style="{StaticResource TableHeaderTextStyle}"/>
+                                <TextBlock Grid.Column="2" Text="{x:Static res:Strings.Table_Size}" Style="{StaticResource TableHeaderTextStyle}"/>
+                                <TextBlock Grid.Column="3" Text="{x:Static res:Strings.Table_Status}" Style="{StaticResource TableHeaderTextStyle}"/>
+                                <TextBlock Grid.Column="4" Text="{x:Static res:Strings.Table_Date}" Style="{StaticResource TableHeaderTextStyle}"/>
+                            </Grid>
                             <Border Style="{StaticResource HrStyle}" Margin="0,0,0,0"/>
                             <ItemsControl ItemsSource="{Binding History.FilteredEntries}">
                                 <ItemsControl.ItemTemplate>
@@ -630,7 +645,8 @@
                                             </Border>
                                             <Border Grid.Column="3" Style="{StaticResource TagBaseStyle}" HorizontalAlignment="Left" VerticalAlignment="Center"
                                                     BorderBrush="{DynamicResource Neutral400Brush}" BorderThickness="1" Background="Transparent"
-                                                    Visibility="{Binding Succeeded, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                                                    Visibility="{Binding Succeeded, Converter={StaticResource InverseBoolToVisibilityConverter}}"
+                                                    ToolTip="{Binding ErrorMessage}">
                                                 <TextBlock Text="{x:Static res:Strings.History_Failed}" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Neutral700Brush}"/>
                                             </Border>
                                             <TextBlock Grid.Column="4" Text="{Binding FinishedAt, StringFormat='{}{0:HH:mm, d MMM}'}" Style="{StaticResource BodyMutedStyle}" FontSize="14" VerticalAlignment="Center"/>
