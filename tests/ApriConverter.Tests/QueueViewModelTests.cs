@@ -131,6 +131,20 @@ file sealed class FailOnceThenSucceedConversionEngine : IConversionEngine
     }
 }
 
+file sealed class FakeThumbnailServiceForQueueTests : IThumbnailService
+{
+    public List<string> RequestedSourcePaths { get; } = new();
+    public bool ShouldThrow { get; set; }
+
+    public Task GenerateThumbnailAsync(string sourceFilePath, TimeSpan atTime, string outputImagePath, CancellationToken cancellationToken = default)
+    {
+        RequestedSourcePaths.Add(sourceFilePath);
+        if (ShouldThrow) throw new InvalidOperationException("simulated thumbnail failure");
+        File.WriteAllBytes(outputImagePath, new byte[] { 1, 2, 3 });
+        return Task.CompletedTask;
+    }
+}
+
 public class QueueViewModelTests
 {
     private static QueueViewModel MakeViewModel(IConversionEngine? engine = null)
@@ -867,6 +881,47 @@ public class QueueViewModelTests
         {
             Directory.Delete(outputFolder, recursive: true);
         }
+    }
+
+    [Fact]
+    public async Task AddFileAsync_WithThumbnailService_SetsThumbnailPathOnceGenerated()
+    {
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = "C:\\Output" };
+        var thumbnailService = new FakeThumbnailServiceForQueueTests();
+        var vm = new QueueViewModel(new FakeMediaProbe(), new FakeConversionEngine(), outputSettings, thumbnailService: thumbnailService);
+
+        await vm.AddFileCommand.ExecuteAsync("C:\\video.mp4");
+        for (var i = 0; i < 50 && vm.Items[0].ThumbnailPath is null; i++)
+            await Task.Delay(10);
+
+        vm.Items[0].ThumbnailPath.Should().NotBeNull();
+        File.Exists(vm.Items[0].ThumbnailPath).Should().BeTrue();
+        thumbnailService.RequestedSourcePaths.Should().ContainSingle().Which.Should().Be("C:\\video.mp4");
+
+        if (vm.Items[0].ThumbnailPath is string path && File.Exists(path)) File.Delete(path);
+    }
+
+    [Fact]
+    public async Task AddFileAsync_WithoutThumbnailService_DoesNotThrowAndThumbnailPathStaysNull()
+    {
+        var vm = MakeViewModel(); // no thumbnailService argument — the default null must be safe
+
+        await vm.AddFileCommand.ExecuteAsync("C:\\video.mp4");
+
+        vm.Items[0].ThumbnailPath.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task AddFileAsync_ThumbnailServiceThrows_DoesNotFailTheAddOrCrash()
+    {
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForQueueViewModelTests()) { OutputFolder = "C:\\Output" };
+        var thumbnailService = new FakeThumbnailServiceForQueueTests { ShouldThrow = true };
+        var vm = new QueueViewModel(new FakeMediaProbe(), new FakeConversionEngine(), outputSettings, thumbnailService: thumbnailService);
+
+        var act = async () => await vm.AddFileCommand.ExecuteAsync("C:\\video.mp4");
+
+        await act.Should().NotThrowAsync();
+        vm.Items[0].ThumbnailPath.Should().BeNull();
     }
 
     [Fact]

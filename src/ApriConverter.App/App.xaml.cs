@@ -51,7 +51,8 @@ public partial class App : Application
                     sp.GetRequiredService<OutputSettingsViewModel>(),
                     sp.GetService<ILogger<QueueViewModel>>(),
                     sp.GetRequiredService<ISettingsStore>(),
-                    message => MessageBox.Show(message, "ApriConverter", MessageBoxButton.OK, MessageBoxImage.Information)));
+                    message => MessageBox.Show(message, "ApriConverter", MessageBoxButton.OK, MessageBoxImage.Information),
+                    sp.GetRequiredService<IThumbnailService>()));
                 services.AddSingleton<CompressionSettingsViewModel>();
                 services.AddSingleton(sp => new CompressQueueViewModel(
                     sp.GetRequiredService<IMediaProbe>(),
@@ -59,7 +60,8 @@ public partial class App : Application
                     sp.GetRequiredService<CompressionSettingsViewModel>(),
                     sp.GetService<ILogger<QueueViewModel>>(),
                     sp.GetRequiredService<ISettingsStore>(),
-                    message => MessageBox.Show(message, "ApriConverter", MessageBoxButton.OK, MessageBoxImage.Information)));
+                    message => MessageBox.Show(message, "ApriConverter", MessageBoxButton.OK, MessageBoxImage.Information),
+                    sp.GetRequiredService<IThumbnailService>()));
                 services.AddSingleton<HardwareInfoViewModel>();
                 services.AddSingleton<HistoryViewModel>();
                 services.AddSingleton<MainViewModel>();

@@ -35,6 +35,7 @@ public partial class JobItemViewModel : ObservableObject
     [ObservableProperty] private TimeSpan? _eta;
     [ObservableProperty] private string? _errorMessage;
     [ObservableProperty] private bool _hasEdit;
+    [ObservableProperty] private string? _thumbnailPath;
 
     public JobItemViewModel(ConversionJob job)
     {

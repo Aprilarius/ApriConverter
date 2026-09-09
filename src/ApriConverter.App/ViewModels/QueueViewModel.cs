@@ -21,6 +21,7 @@ public partial class QueueViewModel : ObservableObject
     private readonly ILogger<QueueViewModel> _logger;
     private readonly ISettingsStore? _settingsStore;
     private readonly Action<string> _notifyBatchFinished;
+    private readonly IThumbnailService? _thumbnailService;
     private readonly Dictionary<Guid, CancellationTokenSource> _runningJobs = new();
     private readonly Dictionary<Guid, ConversionJob> _jobsById = new();
     private int _maxConcurrency = 1;
@@ -66,7 +67,7 @@ public partial class QueueViewModel : ObservableObject
     /// (treated as both toggles off), and an omitted notifyBatchFinished is a no-op — this
     /// matters for tests, which must never trigger a real MessageBox popup.</summary>
     public QueueViewModel(IMediaProbe mediaProbe, IConversionEngine engine, IJobDefaultsSource jobDefaults, ILogger<QueueViewModel>? logger = null,
-        ISettingsStore? settingsStore = null, Action<string>? notifyBatchFinished = null)
+        ISettingsStore? settingsStore = null, Action<string>? notifyBatchFinished = null, IThumbnailService? thumbnailService = null)
     {
         _mediaProbe = mediaProbe;
         _engine = engine;
@@ -74,6 +75,7 @@ public partial class QueueViewModel : ObservableObject
         _logger = logger ?? NullLogger<QueueViewModel>.Instance;
         _settingsStore = settingsStore;
         _notifyBatchFinished = notifyBatchFinished ?? (_ => { });
+        _thumbnailService = thumbnailService;
         Items.CollectionChanged += (_, _) => HasItems = Items.Count > 0;
     }
 
@@ -118,7 +120,10 @@ public partial class QueueViewModel : ObservableObject
         };
         _queue.Add(job);
         _jobsById[job.Id] = job;
-        Items.Add(new JobItemViewModel(job));
+        var itemVm = new JobItemViewModel(job);
+        Items.Add(itemVm);
+        if (_thumbnailService is not null)
+            _ = GenerateThumbnailAsync(itemVm, mediaFile);
     }
 
     /// <summary>Fills every free concurrency slot with the next runnable queued job, respecting
@@ -405,6 +410,22 @@ public partial class QueueViewModel : ObservableObject
                 return true;
         }
         return false;
+    }
+
+    private async Task GenerateThumbnailAsync(JobItemViewModel itemVm, MediaFile mediaFile)
+    {
+        try
+        {
+            var path = Path.Combine(Path.GetTempPath(), $"apriconverter-queuethumb-{itemVm.JobId}.jpg");
+            var atTime = mediaFile.Duration > TimeSpan.Zero ? TimeSpan.FromSeconds(mediaFile.Duration.TotalSeconds * 0.1) : TimeSpan.Zero;
+            await _thumbnailService!.GenerateThumbnailAsync(mediaFile.FilePath, atTime, path);
+            itemVm.ThumbnailPath = path;
+        }
+        catch (Exception)
+        {
+            // Best-effort — a missing thumbnail just means the queue row falls back to the generic
+            // file icon (see MainWindow.xaml's Visibility="{Binding ThumbnailPath, ...}" fallback).
+        }
     }
 
     private static string SafeFullPath(string path)

@@ -11,8 +11,9 @@ namespace ApriConverter.App.ViewModels;
 public sealed class CompressQueueViewModel : QueueViewModel
 {
     public CompressQueueViewModel(IMediaProbe mediaProbe, IConversionEngine engine, IJobDefaultsSource jobDefaults,
-        ILogger<QueueViewModel>? logger = null, ISettingsStore? settingsStore = null, Action<string>? notifyBatchFinished = null)
-        : base(mediaProbe, engine, jobDefaults, logger, settingsStore, notifyBatchFinished)
+        ILogger<QueueViewModel>? logger = null, ISettingsStore? settingsStore = null, Action<string>? notifyBatchFinished = null,
+        IThumbnailService? thumbnailService = null)
+        : base(mediaProbe, engine, jobDefaults, logger, settingsStore, notifyBatchFinished, thumbnailService)
     {
     }
 }
