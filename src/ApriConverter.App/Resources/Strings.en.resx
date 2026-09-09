@@ -553,4 +553,19 @@
   <data name="Benchmark_FailedFormat" xml:space="preserve">
     <value>Performance check failed: {0}</value>
   </data>
+  <data name="ImageFilesFilter" xml:space="preserve">
+    <value>Images</value>
+  </data>
+  <data name="SubtitleFilesFilter" xml:space="preserve">
+    <value>Subtitles</value>
+  </data>
+  <data name="AudioFilesFilter" xml:space="preserve">
+    <value>Audio files</value>
+  </data>
+  <data name="Edit_AudioTrackFormat" xml:space="preserve">
+    <value>Track {0}</value>
+  </data>
+  <data name="Edit_AudioTrackDefault" xml:space="preserve">
+    <value>Default</value>
+  </data>
 </root>

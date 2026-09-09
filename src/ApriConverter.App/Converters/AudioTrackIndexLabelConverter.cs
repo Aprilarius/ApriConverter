@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Windows.Data;
+using ApriConverter.App.Resources;
 
 namespace ApriConverter.App.Converters;
 
@@ -8,7 +9,7 @@ namespace ApriConverter.App.Converters;
 public sealed class AudioTrackIndexLabelConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        value is int index ? $"Дорожка {index + 1}" : "По умолчанию";
+        value is int index ? string.Format(culture, Strings.Edit_AudioTrackFormat, index + 1) : Strings.Edit_AudioTrackDefault;
 
     public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();

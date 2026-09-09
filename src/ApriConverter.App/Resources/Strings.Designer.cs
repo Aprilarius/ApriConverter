@@ -389,5 +389,15 @@ namespace ApriConverter.App.Resources {
 
         public static string Benchmark_FailedFormat => ResourceManager.GetString("Benchmark_FailedFormat", resourceCulture)!;
 
+        public static string ImageFilesFilter => ResourceManager.GetString("ImageFilesFilter", resourceCulture)!;
+
+        public static string SubtitleFilesFilter => ResourceManager.GetString("SubtitleFilesFilter", resourceCulture)!;
+
+        public static string AudioFilesFilter => ResourceManager.GetString("AudioFilesFilter", resourceCulture)!;
+
+        public static string Edit_AudioTrackFormat => ResourceManager.GetString("Edit_AudioTrackFormat", resourceCulture)!;
+
+        public static string Edit_AudioTrackDefault => ResourceManager.GetString("Edit_AudioTrackDefault", resourceCulture)!;
+
     }
 }

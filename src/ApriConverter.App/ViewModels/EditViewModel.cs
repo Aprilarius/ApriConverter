@@ -370,21 +370,21 @@ public partial class EditViewModel : ObservableObject
     [RelayCommand]
     private void BrowseWatermarkImage()
     {
-        var dialog = new OpenFileDialog { Filter = "Изображения|*.png;*.jpg;*.jpeg" };
+        var dialog = new OpenFileDialog { Filter = $"{Resources.Strings.ImageFilesFilter}|*.png;*.jpg;*.jpeg" };
         if (dialog.ShowDialog() == true) WatermarkImagePath = dialog.FileName;
     }
 
     [RelayCommand]
     private void BrowseSubtitleFile()
     {
-        var dialog = new OpenFileDialog { Filter = "Субтитры|*.srt" };
+        var dialog = new OpenFileDialog { Filter = $"{Resources.Strings.SubtitleFilesFilter}|*.srt" };
         if (dialog.ShowDialog() == true) SubtitleFilePath = dialog.FileName;
     }
 
     [RelayCommand]
     private void BrowseReplacementAudio()
     {
-        var dialog = new OpenFileDialog { Filter = "Аудиофайлы|*.mp3;*.aac;*.wav;*.flac;*.m4a" };
+        var dialog = new OpenFileDialog { Filter = $"{Resources.Strings.AudioFilesFilter}|*.mp3;*.aac;*.wav;*.flac;*.m4a" };
         if (dialog.ShowDialog() == true) ReplacementAudioPath = dialog.FileName;
     }
 

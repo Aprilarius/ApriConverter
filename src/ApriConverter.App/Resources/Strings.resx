@@ -612,4 +612,19 @@
   <data name="Benchmark_FailedFormat" xml:space="preserve">
     <value>Не удалось выполнить проверку: {0}</value>
   </data>
+  <data name="ImageFilesFilter" xml:space="preserve">
+    <value>Изображения</value>
+  </data>
+  <data name="SubtitleFilesFilter" xml:space="preserve">
+    <value>Субтитры</value>
+  </data>
+  <data name="AudioFilesFilter" xml:space="preserve">
+    <value>Аудиофайлы</value>
+  </data>
+  <data name="Edit_AudioTrackFormat" xml:space="preserve">
+    <value>Дорожка {0}</value>
+  </data>
+  <data name="Edit_AudioTrackDefault" xml:space="preserve">
+    <value>По умолчанию</value>
+  </data>
 </root>
