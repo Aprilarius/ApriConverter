@@ -233,6 +233,20 @@ public class QueueViewModelTests
     }
 
     [Fact]
+    public void CancelJob_UnknownJobId_DoesNotThrow()
+    {
+        // Regression test: CancelJob previously used .First()/.First() with no prior existence
+        // check, so an id that isn't in the queue (a stale CommandParameter from a row removed a
+        // moment earlier, e.g. by a race with RemoveJob) threw InvalidOperationException straight
+        // out of a fire-and-forget RelayCommand execution instead of silently no-op'ing.
+        var vm = MakeViewModel();
+
+        var act = () => vm.CancelJob(Guid.NewGuid());
+
+        act.Should().NotThrow();
+    }
+
+    [Fact]
     public async Task StartQueueAsync_ProgressReport_PropagatesFpsAndSpeedToTheQueueItem()
     {
         // FakeConversionEngine reports fps=30/speed=1.0 on its final ConversionProgress before

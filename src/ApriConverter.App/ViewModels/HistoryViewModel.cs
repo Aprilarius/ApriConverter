@@ -43,6 +43,16 @@ public partial class HistoryViewModel : ObservableObject
         queue.JobFinished += (_, item) => Add(item);
     }
 
+    /// <summary>Same as TrackQueue, for the Download screen — a separate overload because
+    /// DownloadJobItemViewModel isn't a JobItemViewModel (different underlying job shape; see
+    /// DownloadQueueViewModel's own class comment for why they aren't unified). Previously
+    /// missing entirely: nothing ever called this, so a finished download never appeared in
+    /// History at all, with no search/size/"open folder" for it anywhere in the app.</summary>
+    public void TrackDownloadQueue(DownloadQueueViewModel queue)
+    {
+        queue.JobFinished += (_, item) => Add(item);
+    }
+
     private void Add(JobItemViewModel item)
     {
         var succeeded = item.Status == JobStatus.Completed;
@@ -55,6 +65,22 @@ public partial class HistoryViewModel : ObservableObject
             // to tell whether compression did anything at all. Falls back to the source size
             // only when there's no real output to measure (a failed job).
             SizeBytes: succeeded ? SafeFileLength(item.OutputFilePath, item.SourceSizeBytes) : item.SourceSizeBytes,
+            Succeeded: succeeded,
+            FinishedAt: DateTime.Now,
+            OutputFilePath: item.OutputFilePath,
+            ErrorMessage: item.ErrorMessage));
+    }
+
+    private void Add(DownloadJobItemViewModel item)
+    {
+        var succeeded = item.Status == JobStatus.Completed;
+        Entries.Insert(0, new HistoryEntry(
+            FileName: item.Title,
+            TargetLabel: item.FormatLabel,
+            // A download has no separate "source" size to fall back to — a failed/cancelled
+            // download's partial output is always deleted by DownloadQueueViewModel.RunJobAsync,
+            // so there is nothing left on disk to measure for a failed entry either way.
+            SizeBytes: succeeded ? SafeFileLength(item.OutputFilePath, 0) : 0,
             Succeeded: succeeded,
             FinishedAt: DateTime.Now,
             OutputFilePath: item.OutputFilePath,

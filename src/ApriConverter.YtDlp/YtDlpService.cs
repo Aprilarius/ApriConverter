@@ -37,7 +37,13 @@ public sealed class YtDlpService : ApriConverter.Core.Abstractions.IYtDlpService
             UseShellExecute = false,
             CreateNoWindow = true
         };
-        foreach (var arg in new[] { "--dump-single-json", "--no-warnings", "--skip-download", "--flat-playlist", url })
+        // "--" marks the end of options for yt-dlp's argument parser — without it, a URL that
+        // happens to start with "-" (a user pasting attacker-supplied text, e.g. from a malicious
+        // page's "copy link" button) is parsed as an option/flag instead of the URL, which is a
+        // real argument-injection surface (confirmed empirically: the same string is silently
+        // swallowed as an unrecognized option without "--", and correctly rejected as "not a
+        // valid URL" with it).
+        foreach (var arg in new[] { "--dump-single-json", "--no-warnings", "--skip-download", "--flat-playlist", "--", url })
             psi.ArgumentList.Add(arg);
 
         using var process = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start yt-dlp");
@@ -179,7 +185,7 @@ public sealed class YtDlpService : ApriConverter.Core.Abstractions.IYtDlpService
         }
     }
 
-    private IEnumerable<string> BuildArguments(DownloadJob job)
+    internal IEnumerable<string> BuildArguments(DownloadJob job)
     {
         yield return "--newline";
         yield return "--no-warnings";
@@ -205,6 +211,9 @@ public sealed class YtDlpService : ApriConverter.Core.Abstractions.IYtDlpService
 
         yield return "-o";
         yield return job.OutputFilePath;
+        // "--" ends option parsing before the URL — see the matching comment in FetchInfoAsync;
+        // job.Url ultimately comes from the same untrusted URL-input textbox.
+        yield return "--";
         yield return job.Url;
     }
 

@@ -335,9 +335,16 @@ public partial class QueueViewModel : ObservableObject
     [RelayCommand]
     public void CancelJob(Guid jobId)
     {
+        // Guarded lookups (not .First()/.First()) — a stale CommandParameter from a UI element
+        // whose row was already removed (e.g. RemoveJob raced ahead of this click) must no-op
+        // instead of throwing InvalidOperationException out of a fire-and-forget command
+        // execution, which would otherwise surface as a generic "Unexpected error" popup for
+        // what should just be silently ignored.
+        var job = _queue.Jobs.FirstOrDefault(j => j.Id == jobId);
+        var item = Items.FirstOrDefault(i => i.JobId == jobId);
+        if (job is null || item is null) return;
+
         _queue.Cancel(jobId);
-        var item = Items.First(i => i.JobId == jobId);
-        var job = _queue.Jobs.First(j => j.Id == jobId);
         if (job.Status == JobStatus.Cancelled && _runningJobs.TryGetValue(jobId, out var cts))
             cts.Cancel();
         item.RefreshFromJob();

@@ -129,6 +129,51 @@ public class SettingsViewModelTests : IDisposable
         store.Load().Theme.Should().Be("Dark");
     }
 
+    [Fact]
+    public async Task Save_UpdatesDownloadQueueConcurrency()
+    {
+        // Regression test: Save() previously called Configure on Queue/CompressQueue but never on
+        // Download — the Download queue's concurrency limit stayed stuck at whatever it was set to
+        // at app startup (App.xaml.cs, once) no matter how many times "Simultaneous conversions"
+        // was changed and saved afterward.
+        var store = new JsonSettingsStore(_settingsFile);
+        var navigation = new NavigationViewModel();
+        var outputSettings = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), store);
+        var queue = new QueueViewModel(new ThrowingMediaProbe(), new ThrowingConversionEngine(), outputSettings);
+        var hardwareInfo = new HardwareInfoViewModel(new FixedHardwareInfoProvider());
+        var history = new HistoryViewModel();
+        var compressionSettings = new CompressionSettingsViewModel(new HardwareCapabilities(), store);
+        var compressQueue = new CompressQueueViewModel(new ThrowingMediaProbe(), new ThrowingConversionEngine(), compressionSettings);
+        var theme = new FakeThemeServiceForSettingsTests();
+        var ytDlp = new ControllableYtDlpService { BlockDownloadUntil = new TaskCompletionSource<bool>() };
+        var download = new DownloadQueueViewModel(ytDlp);
+        download.Configure(1); // starting limit, same as App.xaml.cs's real startup call
+        var mainViewModel = new MainViewModel(navigation, queue, outputSettings, hardwareInfo, history,
+            new ThrowingHardwareBenchmarkService(), new ThrowingThumbnailServiceForSettingsViewModelTests(), store, theme, compressionSettings, compressQueue, download);
+        download.OutputFolder = Path.GetTempPath();
+
+        mainViewModel.Settings.SimultaneousConversions = 3;
+        mainViewModel.Settings.SaveCommand.Execute(null);
+
+        await download.AddUrlAsync("https://www.youtube.com/watch?v=1");
+        await download.AddUrlAsync("https://www.youtube.com/watch?v=2");
+        await download.AddUrlAsync("https://www.youtube.com/watch?v=3");
+        await download.StartQueueCommand.ExecuteAsync(null);
+        await WaitUntilAsync(() => download.Items.Count(i => i.Status == JobStatus.Running) == 3);
+
+        download.Items.Count(i => i.Status == JobStatus.Running).Should().Be(3);
+
+        ytDlp.BlockDownloadUntil!.TrySetResult(true); // release the blocked downloads for cleanliness
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition, int timeoutMs = 2000)
+    {
+        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        while (!condition() && DateTime.UtcNow < deadline)
+            await Task.Delay(10);
+        condition().Should().BeTrue("condition should become true within the timeout");
+    }
+
     public void Dispose()
     {
         if (File.Exists(_settingsFile)) File.Delete(_settingsFile);

@@ -126,6 +126,9 @@
   <data name="UnexpectedErrorMessage" xml:space="preserve">
     <value>Произошла непредвиденная ошибка. Подробности записаны в лог.</value>
   </data>
+  <data name="Error_FFmpegNotFoundOnAddFile" xml:space="preserve">
+    <value>FFmpeg не найден — проверьте установку приложения или укажите путь к FFmpeg в настройках. Остальные файлы из этого добавления не были обработаны.</value>
+  </data>
   <data name="Nav_Settings" xml:space="preserve">
     <value>Настройки</value>
   </data>

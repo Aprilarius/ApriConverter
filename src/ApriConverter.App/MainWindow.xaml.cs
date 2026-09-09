@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using ApriConverter.App.Resources;
 using ApriConverter.App.ViewModels;
+using ApriConverter.Core.Exceptions;
 using ApriConverter.Core.Models;
 using Microsoft.Win32;
 
@@ -62,8 +63,7 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog() != true) return;
 
         var viewModel = (MainViewModel)DataContext;
-        foreach (var path in dialog.FileNames)
-            await viewModel.Queue.AddFileCommand.ExecuteAsync(path);
+        await AddFilesAsync(viewModel.Queue, dialog.FileNames);
     }
 
     private async void AddCompressFilesButton_OnClick(object sender, RoutedEventArgs e)
@@ -76,8 +76,7 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog() != true) return;
 
         var viewModel = (MainViewModel)DataContext;
-        foreach (var path in dialog.FileNames)
-            await viewModel.CompressQueue.AddFileCommand.ExecuteAsync(path);
+        await AddFilesAsync(viewModel.CompressQueue, dialog.FileNames);
     }
 
     private async void MainWindow_OnDrop(object sender, DragEventArgs e)
@@ -89,8 +88,30 @@ public partial class MainWindow : Window
         var targetQueue = viewModel.Navigation.CurrentSection == AppSection.Compress
             ? viewModel.CompressQueue
             : viewModel.Queue;
+        await AddFilesAsync(targetQueue, paths);
+    }
+
+    /// <summary>Adds each path one at a time (not Task.WhenAll — QueueViewModel's own dictionaries
+    /// aren't safe for concurrent AddFileAsync calls) and stops at the first FFmpeg-missing error
+    /// instead of letting it propagate out of this async void handler. Previously, an exception
+    /// probing ANY file in a multi-file batch (a real possibility if the bundled ffmpeg.exe was
+    /// quarantined by antivirus, for example) silently aborted the whole loop: remaining files in
+    /// the same drop/selection were never added and never explained, and the user saw only the
+    /// generic global "Unexpected error" popup instead of anything naming the actual cause.</summary>
+    private static async Task AddFilesAsync(QueueViewModel queue, IEnumerable<string> paths)
+    {
         foreach (var path in paths)
-            await targetQueue.AddFileCommand.ExecuteAsync(path);
+        {
+            try
+            {
+                await queue.AddFileCommand.ExecuteAsync(path);
+            }
+            catch (FFmpegNotFoundException)
+            {
+                MessageBox.Show(Strings.Error_FFmpegNotFoundOnAddFile, "ApriConverter", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+        }
     }
 
     private void PresetCard_OnClick(object sender, MouseButtonEventArgs e)

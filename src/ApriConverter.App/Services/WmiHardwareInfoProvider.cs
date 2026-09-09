@@ -1,4 +1,5 @@
 using System.Management;
+using System.Runtime.InteropServices;
 using ApriConverter.Core.Abstractions;
 using ApriConverter.Core.Models;
 
@@ -8,12 +9,27 @@ public sealed class WmiHardwareInfoProvider : IHardwareInfoProvider
 {
     public HardwareInfo GetHardwareInfo()
     {
-        var cpuName = QuerySingle("SELECT Name FROM Win32_Processor", "Name") ?? "Неизвестный CPU";
-        var gpuNames = QueryMultiple("SELECT Name FROM Win32_VideoController", "Name");
-        var totalRamRaw = QuerySingle("SELECT TotalPhysicalMemory FROM Win32_ComputerSystem", "TotalPhysicalMemory");
-        var totalRamBytes = long.TryParse(totalRamRaw, out var ram) ? ram : 0L;
+        // WMI can be entirely unavailable — a locked-down corporate GPO, a corrupted WMI
+        // repository, or a restricted sandbox/container environment all disable or break it.
+        // This provider is constructed synchronously inside HardwareInfoViewModel's constructor,
+        // which MainViewModel's own constructor chain pulls in via DI at app startup — an
+        // unguarded ManagementException/COMException/UnauthorizedAccessException here previously
+        // meant the ENTIRE APP FAILED TO LAUNCH on any such machine, not just the (separately
+        // already-guarded) Benchmark screen that also calls this. Environment.ProcessorCount
+        // needs no WMI at all, so that one field stays accurate even in the total-failure case.
+        try
+        {
+            var cpuName = QuerySingle("SELECT Name FROM Win32_Processor", "Name") ?? "Неизвестный CPU";
+            var gpuNames = QueryMultiple("SELECT Name FROM Win32_VideoController", "Name");
+            var totalRamRaw = QuerySingle("SELECT TotalPhysicalMemory FROM Win32_ComputerSystem", "TotalPhysicalMemory");
+            var totalRamBytes = long.TryParse(totalRamRaw, out var ram) ? ram : 0L;
 
-        return new HardwareInfo(cpuName, gpuNames, totalRamBytes, Environment.ProcessorCount);
+            return new HardwareInfo(cpuName, gpuNames, totalRamBytes, Environment.ProcessorCount);
+        }
+        catch (Exception ex) when (ex is System.Management.ManagementException or UnauthorizedAccessException or InvalidOperationException or COMException)
+        {
+            return new HardwareInfo("Неизвестный CPU", Array.Empty<string>(), 0, Environment.ProcessorCount);
+        }
     }
 
     private static string? QuerySingle(string query, string property)

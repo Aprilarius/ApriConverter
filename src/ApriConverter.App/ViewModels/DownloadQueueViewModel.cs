@@ -43,6 +43,13 @@ public partial class DownloadQueueViewModel : ObservableObject
 
     public ObservableCollection<DownloadJobItemViewModel> Items { get; } = new();
 
+    /// <summary>Raised whenever a job finishes (Completed or Failed), for History to record it —
+    /// mirrors QueueViewModel.JobFinished exactly. Previously absent entirely: HistoryViewModel
+    /// only ever subscribed to Convert/Compress's QueueViewModel instances, so a finished download
+    /// never appeared in History no matter how many videos were downloaded — the History screen's
+    /// search, size column, and "open folder" action were all silently unavailable for downloads.</summary>
+    public event EventHandler<DownloadJobItemViewModel>? JobFinished;
+
     public IReadOnlyList<VideoQuality> AvailableQualities { get; } = Enum.GetValues<VideoQuality>();
 
     public bool ShowEmptyState => !HasItems;
@@ -138,8 +145,13 @@ public partial class DownloadQueueViewModel : ObservableObject
             await File.WriteAllBytesAsync(path, bytes);
             itemVm.ThumbnailPath = path;
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException or UriFormatException)
         {
+            // UriFormatException: yt-dlp's own JSON is semi-trusted third-party output, not
+            // guaranteed to be a well-formed absolute URL — GetByteArrayAsync(string) constructs
+            // a Uri internally and throws this, uncaught, for a malformed one. This runs
+            // fire-and-forget (never awaited by its caller), so an uncaught exception here would
+            // become an unobserved task exception instead of a loggable, debuggable failure.
             _logger.LogWarning(ex, "Thumbnail download failed for {Url}", thumbnailUrl);
         }
     }
@@ -240,6 +252,8 @@ public partial class DownloadQueueViewModel : ObservableObject
             _runningJobs.Remove(job.Id);
             IsConverting = _runningJobs.Count > 0;
             RecalculateOverallProgress();
+            if (job.Status is JobStatus.Completed or JobStatus.Failed)
+                JobFinished?.Invoke(this, itemVm);
             if (!IsQueuePaused) await StartQueueAsync();
         }
     }

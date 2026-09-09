@@ -226,4 +226,35 @@ public class HistoryViewModelTests
 
         revealed.Should().BeNull();
     }
+
+    [Fact]
+    public async Task TrackDownloadQueue_SuccessfulDownload_RecordsAnEntry()
+    {
+        // Regression test: DownloadQueueViewModel previously had no JobFinished event at all, and
+        // nothing ever called a method like this — a finished download never appeared in History
+        // no matter how many videos were downloaded.
+        var tempDir = Path.Combine(Path.GetTempPath(), $"apriconverter-history-download-test-{Guid.NewGuid()}");
+        Directory.CreateDirectory(tempDir);
+        var service = new ControllableYtDlpService();
+        var download = new DownloadQueueViewModel(service) { OutputFolder = tempDir };
+        download.Configure(1);
+        var history = new HistoryViewModel();
+        history.TrackDownloadQueue(download);
+
+        await download.AddUrlAsync("https://www.youtube.com/watch?v=abc");
+        await download.StartQueueAsync();
+        await WaitUntilAsync(() => download.Items[0].Status == JobStatus.Completed);
+
+        history.Entries.Should().ContainSingle();
+        history.Entries[0].FileName.Should().Be(download.Items[0].Title);
+        history.Entries[0].Succeeded.Should().BeTrue();
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition, int timeoutMs = 2000)
+    {
+        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        while (!condition() && DateTime.UtcNow < deadline)
+            await Task.Delay(10);
+        condition().Should().BeTrue("condition should become true within the timeout");
+    }
 }

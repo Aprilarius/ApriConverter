@@ -67,6 +67,9 @@
   <data name="UnexpectedErrorMessage" xml:space="preserve">
     <value>An unexpected error occurred. Details were written to the log.</value>
   </data>
+  <data name="Error_FFmpegNotFoundOnAddFile" xml:space="preserve">
+    <value>FFmpeg was not found — check the app installation or set the FFmpeg path in Settings. The remaining files from this batch were not added.</value>
+  </data>
   <data name="Nav_Settings" xml:space="preserve">
     <value>Settings</value>
   </data>

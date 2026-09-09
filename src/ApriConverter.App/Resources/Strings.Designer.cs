@@ -65,6 +65,8 @@ namespace ApriConverter.App.Resources {
 
         public static string UnexpectedErrorMessage => ResourceManager.GetString("UnexpectedErrorMessage", resourceCulture)!;
 
+        public static string Error_FFmpegNotFoundOnAddFile => ResourceManager.GetString("Error_FFmpegNotFoundOnAddFile", resourceCulture)!;
+
         public static string Nav_Settings => ResourceManager.GetString("Nav_Settings", resourceCulture)!;
 
         public static string Convert_Title => ResourceManager.GetString("Convert_Title", resourceCulture)!;

@@ -56,6 +56,22 @@ public class JsonSettingsStoreTests : IDisposable
         settings.Should().BeEquivalentTo(new AppSettings());
     }
 
+    [Fact]
+    public void Load_FileLockedByAnotherProcess_ReturnsDefaultSettingsInsteadOfThrowing()
+    {
+        // Regression test: Load() previously only caught JsonException — a locked settings.json
+        // (this exact scenario: another handle open with no read-sharing, but also realistic as
+        // "antivirus scanning it" or "another instance mid-write") threw IOException straight out
+        // of Load(), which App.xaml.cs's OnStartup calls unguarded before the window even exists.
+        File.WriteAllText(_tempFile, "{}");
+        using var exclusiveHandle = new FileStream(_tempFile, FileMode.Open, FileAccess.Read, FileShare.None);
+        var store = new JsonSettingsStore(_tempFile);
+
+        var settings = store.Load();
+
+        settings.Should().BeEquivalentTo(new AppSettings());
+    }
+
     public void Dispose()
     {
         if (File.Exists(_tempFile)) File.Delete(_tempFile);

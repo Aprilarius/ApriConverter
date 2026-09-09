@@ -117,6 +117,11 @@ public partial class SettingsViewModel : ObservableObject
         _mainViewModel.CompressQueue.Configure(SimultaneousConversions, MaxSimultaneousGpuJobs);
         _mainViewModel.CompressionSettings.RefreshFromSettings();
         _mainViewModel.CompressionSettings.OutputFolder = DefaultOutputFolder;
+        // Previously missing: Download.Configure was only ever called once, at app startup (see
+        // App.xaml.cs) — changing "Simultaneous conversions" here updated Convert/Compress
+        // immediately but left the Download queue's concurrency limit stuck at whatever it was
+        // when the app launched, with no way to change it short of restarting.
+        _mainViewModel.Download.Configure(SimultaneousConversions);
 
         JustSaved = true;
 

@@ -1,8 +1,14 @@
+using ApriConverter.Core.Models;
 using ApriConverter.YtDlp;
 using FluentAssertions;
 using Xunit;
 
 namespace ApriConverter.Tests;
+
+file sealed class NullYtDlpLocator : IYtDlpLocator
+{
+    public string? Locate() => null;
+}
 
 public class YtDlpServiceTests
 {
@@ -136,6 +142,33 @@ public class YtDlpServiceTests
         var info = YtDlpService.ParseVideoInfoJson(json);
 
         info.ThumbnailUrl.Should().Be("https://example.com/large.jpg");
+    }
+
+    [Fact]
+    public void BuildArguments_EndsWithDashDashThenTheUrl_PreventingArgumentInjection()
+    {
+        // Security regression test: without a literal "--" immediately before the URL, yt-dlp's
+        // own argument parser treats a URL starting with "-" as an option/flag instead of a
+        // positional URL — confirmed empirically against the real yt-dlp binary this session
+        // (a dash-prefixed string was silently swallowed as an unrecognized option without "--",
+        // and correctly reported as "not a valid URL" with it). A user pasting attacker-supplied
+        // text (e.g. from a malicious page's "copy link" button) into the URL field must never be
+        // able to smuggle in a yt-dlp flag this way.
+        var service = new YtDlpService(new NullYtDlpLocator(), "C:\\fake\\ffmpeg");
+        var job = new DownloadJob
+        {
+            Url = "--exec=calc.exe",
+            Title = "Suspicious",
+            Format = DownloadFormat.Video,
+            Quality = VideoQuality.Best,
+            OutputFilePath = "C:\\out\\video.mp4"
+        };
+
+        var args = service.BuildArguments(job).ToList();
+
+        args.Should().HaveCountGreaterThanOrEqualTo(2);
+        args[^2].Should().Be("--", "the URL must be preceded by an end-of-options marker");
+        args[^1].Should().Be(job.Url);
     }
 
     [Fact]

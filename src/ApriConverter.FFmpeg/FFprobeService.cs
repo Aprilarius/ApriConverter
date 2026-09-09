@@ -115,8 +115,16 @@ public sealed class FFprobeService : IMediaProbe
                 return CorruptedMediaFile(filePath);
             }
 
-            var bitrate = format.TryGetProperty("bit_rate", out var br) && long.TryParse(br.GetString(), out var brVal) ? brVal : 0L;
-            var fileSize = format.TryGetProperty("size", out var sz) && long.TryParse(sz.GetString(), out var szVal)
+            // TryGetPropertyString (not a raw GetString() call) — this file already treats
+            // ffprobe's numeric-field type as inconsistent across builds/fields (that's the whole
+            // reason duration_ts needed its own JsonValueKind.Number/.String-tolerant TryGetInt64
+            // above); bit_rate/size deserve the same tolerance instead of risking an
+            // InvalidOperationException from GetString() on a build that emits either as a bare
+            // JSON number, which would mark an otherwise perfectly valid file as corrupted.
+            var bitrate = TryGetPropertyString(format, "bit_rate") is string brText && long.TryParse(brText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var brVal)
+                ? brVal
+                : 0L;
+            var fileSize = TryGetPropertyString(format, "size") is string szText && long.TryParse(szText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var szVal)
                 ? szVal
                 : SafeFileLength(filePath);
 

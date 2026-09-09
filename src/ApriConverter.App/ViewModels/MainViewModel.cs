@@ -52,6 +52,7 @@ public partial class MainViewModel : ObservableObject
 
         History.TrackQueue(Queue);
         History.TrackQueue(CompressQueue);
+        History.TrackDownloadQueue(Download);
 
         var settings = settingsStore.Load();
         OutputSettings.OutputFolder = settings.DefaultOutputFolder
