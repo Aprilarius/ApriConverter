@@ -69,6 +69,8 @@ public partial class EditViewModel : ObservableObject
     [ObservableProperty] private bool _targetSizeMode;
     [ObservableProperty] private int _targetSizeMb = 25;
     [ObservableProperty] private long _estimatedSizeBytes;
+    [ObservableProperty] private QualityLevel _selectedQualityLevel = QualityLevel.Medium;
+    private bool _isApplyingQualityLevel;
 
     /// <summary>False when this job's VideoCodec is Copy — the stream is passed through
     /// unre-encoded, so a bitrate has no effect and the Compression sliders are disabled.</summary>
@@ -129,9 +131,43 @@ public partial class EditViewModel : ObservableObject
         RecalculateEstimatedSize();
     }
 
-    partial void OnVideoBitrateKbpsChanged(int value) => RecalculateEstimatedSize();
-    partial void OnTargetSizeModeChanged(bool value) => RecalculateEstimatedSize();
-    partial void OnTargetSizeMbChanged(int value) => RecalculateEstimatedSize();
+    partial void OnVideoBitrateKbpsChanged(int value)
+    {
+        RecalculateEstimatedSize();
+        if (!_isApplyingQualityLevel) SelectedQualityLevel = QualityLevel.Custom;
+    }
+    partial void OnTargetSizeModeChanged(bool value)
+    {
+        RecalculateEstimatedSize();
+        if (!_isApplyingQualityLevel) SelectedQualityLevel = QualityLevel.Custom;
+    }
+    partial void OnTargetSizeMbChanged(int value)
+    {
+        RecalculateEstimatedSize();
+        if (!_isApplyingQualityLevel) SelectedQualityLevel = QualityLevel.Custom;
+    }
+
+    partial void OnSelectedQualityLevelChanged(QualityLevel value)
+    {
+        if (value == QualityLevel.Custom) return;
+        _isApplyingQualityLevel = true;
+        try
+        {
+            TargetSizeMode = false;
+            VideoBitrateKbps = value switch
+            {
+                QualityLevel.Low => 1500,
+                QualityLevel.Medium => 4000,
+                QualityLevel.High => 8000,
+                QualityLevel.Original => Source.BitrateBps > 0 ? (int)(Source.BitrateBps / 1000) : 4000,
+                _ => VideoBitrateKbps
+            };
+        }
+        finally
+        {
+            _isApplyingQualityLevel = false;
+        }
+    }
 
     /// <summary>Recomputes EstimatedSizeBytes (and, in target-size mode, VideoBitrateKbps) using
     /// the REAL post-edit duration — EditSettings.EffectiveOutputDuration accounts for

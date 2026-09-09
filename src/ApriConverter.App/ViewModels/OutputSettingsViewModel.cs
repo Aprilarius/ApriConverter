@@ -30,6 +30,9 @@ public partial class OutputSettingsViewModel : ObservableObject, IJobDefaultsSou
     [ObservableProperty] private double? _fps;
     [ObservableProperty] private string _outputFolder = string.Empty;
     [ObservableProperty] private TimeSpan _sourceDuration;
+    [ObservableProperty] private long _sourceBitrateBps;
+    [ObservableProperty] private QualityLevel _selectedQualityLevel = QualityLevel.Medium;
+    private bool _isApplyingQualityLevel;
 
     /// <summary>A general pre-edit planning estimate (source duration × chosen bitrate/preset) —
     /// intentionally does NOT account for any individual job's TrimSegments/SpeedFactor, since
@@ -74,11 +77,46 @@ public partial class OutputSettingsViewModel : ObservableObject, IJobDefaultsSou
         Fps = value.Settings.Fps;
     }
 
-    partial void OnVideoBitrateKbpsChanged(int value) => RecalculateEstimate();
+    partial void OnVideoBitrateKbpsChanged(int value)
+    {
+        RecalculateEstimate();
+        if (!_isApplyingQualityLevel) SelectedQualityLevel = QualityLevel.Custom;
+    }
     partial void OnAudioBitrateKbpsChanged(int value) => RecalculateEstimate();
     partial void OnSourceDurationChanged(TimeSpan value) => RecalculateEstimate();
-    partial void OnTargetSizeModeChanged(bool value) => RecalculateEstimate();
-    partial void OnTargetSizeMbChanged(int value) => RecalculateEstimate();
+    partial void OnTargetSizeModeChanged(bool value)
+    {
+        RecalculateEstimate();
+        if (!_isApplyingQualityLevel) SelectedQualityLevel = QualityLevel.Custom;
+    }
+    partial void OnTargetSizeMbChanged(int value)
+    {
+        RecalculateEstimate();
+        if (!_isApplyingQualityLevel) SelectedQualityLevel = QualityLevel.Custom;
+    }
+
+    partial void OnSelectedQualityLevelChanged(QualityLevel value)
+    {
+        if (value == QualityLevel.Custom) return;
+        _isApplyingQualityLevel = true;
+        try
+        {
+            TargetSizeMode = false;
+            (VideoBitrateKbps, AudioBitrateKbps) = value switch
+            {
+                QualityLevel.Low => (1500, 96),
+                QualityLevel.Medium => (4000, 128),
+                QualityLevel.High => (8000, 192),
+                QualityLevel.Original => (SourceBitrateBps > 0 ? (int)(SourceBitrateBps / 1000) : 4000, 192),
+                _ => (VideoBitrateKbps, AudioBitrateKbps)
+            };
+        }
+        finally
+        {
+            _isApplyingQualityLevel = false;
+        }
+    }
+
     partial void OnVideoCodecChanged(VideoCodec value)
     {
         RefreshHardwareAccel();
@@ -253,7 +291,11 @@ public partial class OutputSettingsViewModel : ObservableObject, IJobDefaultsSou
         ProcessPriority = ProcessPriority
     };
 
-    public void OnFileProbed(MediaFile mediaFile) => SourceDuration = mediaFile.Duration;
+    public void OnFileProbed(MediaFile mediaFile)
+    {
+        SourceDuration = mediaFile.Duration;
+        SourceBitrateBps = mediaFile.BitrateBps;
+    }
 
     public EncodingSettings BuildEncodingSettings(MediaFile mediaFile) => ToEncodingSettings();
 }

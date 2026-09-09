@@ -145,4 +145,44 @@ public class CompressionSettingsViewModelTests
         vm.MaxThreads.Should().Be(4);
         vm.ProcessPriority.Should().Be(System.Diagnostics.ProcessPriorityClass.AboveNormal);
     }
+
+    [Fact]
+    public void SelectedQualityLevel_Medium_SetsFixedBitrates()
+    {
+        var vm = new CompressionSettingsViewModel(new HardwareCapabilities(), new FakeSettingsStoreForCompressionTests());
+
+        vm.SelectedQualityLevel = QualityLevel.Medium;
+
+        vm.VideoBitrateKbps.Should().Be(4000);
+        vm.AudioBitrateKbps.Should().Be(128);
+        vm.TargetSizeMode.Should().BeFalse();
+    }
+
+    [Fact]
+    public void SelectedQualityLevel_Original_UsesSourceBitrateOnceProbed()
+    {
+        var vm = new CompressionSettingsViewModel(new HardwareCapabilities(), new FakeSettingsStoreForCompressionTests());
+        vm.OnFileProbed(new MediaFile
+        {
+            FilePath = "C:\\video.mp4", Duration = TimeSpan.FromSeconds(60), Width = 1920, Height = 1080,
+            VideoCodecName = "h264", BitrateBps = 5_000_000, FileSizeBytes = 1
+        });
+
+        vm.SelectedQualityLevel = QualityLevel.Original;
+
+        vm.VideoBitrateKbps.Should().Be(5000);
+    }
+
+    [Fact]
+    public void ManuallyChangingVideoBitrateKbps_SetsQualityLevelToCustom()
+    {
+        var vm = new CompressionSettingsViewModel(new HardwareCapabilities(), new FakeSettingsStoreForCompressionTests())
+        {
+            SelectedQualityLevel = QualityLevel.Medium
+        };
+
+        vm.VideoBitrateKbps = 3333;
+
+        vm.SelectedQualityLevel.Should().Be(QualityLevel.Custom);
+    }
 }

@@ -431,4 +431,84 @@ public class OutputSettingsViewModelTests
 
         raised.Should().BeFalse();
     }
+
+    [Fact]
+    public void SelectedQualityLevel_Medium_SetsTheCurrentDefaultBitrates()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests());
+
+        vm.SelectedQualityLevel = QualityLevel.Medium;
+
+        vm.VideoBitrateKbps.Should().Be(4000);
+        vm.AudioBitrateKbps.Should().Be(128);
+        vm.TargetSizeMode.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(QualityLevel.Low, 1500, 96)]
+    [InlineData(QualityLevel.High, 8000, 192)]
+    public void SelectedQualityLevel_LowOrHigh_SetsExpectedFixedBitrates(QualityLevel level, int expectedVideoKbps, int expectedAudioKbps)
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests());
+
+        vm.SelectedQualityLevel = level;
+
+        vm.VideoBitrateKbps.Should().Be(expectedVideoKbps);
+        vm.AudioBitrateKbps.Should().Be(expectedAudioKbps);
+    }
+
+    [Fact]
+    public void SelectedQualityLevel_Original_UsesSourceBitrateOnceProbed()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests());
+        vm.OnFileProbed(new MediaFile
+        {
+            FilePath = "C:\\video.mp4", Duration = TimeSpan.FromSeconds(60), Width = 1920, Height = 1080,
+            VideoCodecName = "h264", BitrateBps = 6_500_000, FileSizeBytes = 1
+        });
+
+        vm.SelectedQualityLevel = QualityLevel.Original;
+
+        vm.VideoBitrateKbps.Should().Be(6500);
+    }
+
+    [Fact]
+    public void ManuallyChangingVideoBitrateKbps_SetsQualityLevelToCustom()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests())
+        {
+            SelectedQualityLevel = QualityLevel.Medium
+        };
+
+        vm.VideoBitrateKbps = 3333;
+
+        vm.SelectedQualityLevel.Should().Be(QualityLevel.Custom);
+    }
+
+    [Fact]
+    public void ManuallyEnablingTargetSizeMode_SetsQualityLevelToCustom()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests())
+        {
+            SelectedQualityLevel = QualityLevel.High
+        };
+
+        vm.TargetSizeMode = true;
+
+        vm.SelectedQualityLevel.Should().Be(QualityLevel.Custom);
+    }
+
+    [Fact]
+    public void SelectingLowThenHigh_DoesNotLeaveQualityLevelStuckOnCustom()
+    {
+        // Regression guard for the reentrancy flag: applying a fixed level sets VideoBitrateKbps,
+        // which must NOT itself flip SelectedQualityLevel back to Custom while the level is being applied.
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests());
+
+        vm.SelectedQualityLevel = QualityLevel.Low;
+        vm.SelectedQualityLevel = QualityLevel.High;
+
+        vm.SelectedQualityLevel.Should().Be(QualityLevel.High);
+        vm.VideoBitrateKbps.Should().Be(8000);
+    }
 }

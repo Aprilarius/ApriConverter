@@ -23,6 +23,9 @@ public partial class CompressionSettingsViewModel : ObservableObject, IJobDefaul
     [ObservableProperty] private int _targetSizeMb = 25;
     [ObservableProperty] private long _estimatedSizeBytes;
     [ObservableProperty] private TimeSpan _lastProbedDuration;
+    [ObservableProperty] private long _sourceBitrateBps;
+    [ObservableProperty] private QualityLevel _selectedQualityLevel = QualityLevel.Medium;
+    private bool _isApplyingQualityLevel;
     [ObservableProperty] private string _outputFolder = string.Empty;
     [ObservableProperty] private int? _maxThreads;
     [ObservableProperty] private System.Diagnostics.ProcessPriorityClass _processPriority = System.Diagnostics.ProcessPriorityClass.Normal;
@@ -33,14 +36,49 @@ public partial class CompressionSettingsViewModel : ObservableObject, IJobDefaul
         _settingsStore = settingsStore;
     }
 
-    partial void OnVideoBitrateKbpsChanged(int value) => RecalculateEstimate();
+    partial void OnVideoBitrateKbpsChanged(int value)
+    {
+        RecalculateEstimate();
+        if (!_isApplyingQualityLevel) SelectedQualityLevel = QualityLevel.Custom;
+    }
     partial void OnAudioBitrateKbpsChanged(int value) => RecalculateEstimate();
-    partial void OnTargetSizeModeChanged(bool value) => RecalculateEstimate();
-    partial void OnTargetSizeMbChanged(int value) => RecalculateEstimate();
+    partial void OnTargetSizeModeChanged(bool value)
+    {
+        RecalculateEstimate();
+        if (!_isApplyingQualityLevel) SelectedQualityLevel = QualityLevel.Custom;
+    }
+    partial void OnTargetSizeMbChanged(int value)
+    {
+        RecalculateEstimate();
+        if (!_isApplyingQualityLevel) SelectedQualityLevel = QualityLevel.Custom;
+    }
+
+    partial void OnSelectedQualityLevelChanged(QualityLevel value)
+    {
+        if (value == QualityLevel.Custom) return;
+        _isApplyingQualityLevel = true;
+        try
+        {
+            TargetSizeMode = false;
+            (VideoBitrateKbps, AudioBitrateKbps) = value switch
+            {
+                QualityLevel.Low => (1500, 96),
+                QualityLevel.Medium => (4000, 128),
+                QualityLevel.High => (8000, 192),
+                QualityLevel.Original => (SourceBitrateBps > 0 ? (int)(SourceBitrateBps / 1000) : 4000, 192),
+                _ => (VideoBitrateKbps, AudioBitrateKbps)
+            };
+        }
+        finally
+        {
+            _isApplyingQualityLevel = false;
+        }
+    }
 
     public void OnFileProbed(MediaFile mediaFile)
     {
         LastProbedDuration = mediaFile.Duration;
+        SourceBitrateBps = mediaFile.BitrateBps;
         RecalculateEstimate();
     }
 

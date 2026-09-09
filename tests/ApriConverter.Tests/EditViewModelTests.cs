@@ -581,4 +581,38 @@ public class EditViewModelTests
         vm.TargetSizeMode.Should().BeFalse();
         vm.TargetSizeMb.Should().Be(25);
     }
+
+    [Fact]
+    public void SelectedQualityLevel_Medium_SetsVideoBitrateKbpsTo4000()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { }, MakeEncoding());
+
+        vm.SelectedQualityLevel = QualityLevel.Medium;
+
+        vm.VideoBitrateKbps.Should().Be(4000);
+    }
+
+    [Fact]
+    public void SelectedQualityLevel_Original_UsesSourceBitrate()
+    {
+        // MakeSource()'s BitrateBps = 1000 -> 1000 / 1000 = 1 kbps.
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { }, MakeEncoding());
+
+        vm.SelectedQualityLevel = QualityLevel.Original;
+
+        vm.VideoBitrateKbps.Should().Be(1);
+    }
+
+    [Fact]
+    public void ManuallyChangingVideoBitrateKbps_SetsQualityLevelToCustom()
+    {
+        var vm = new EditViewModel(Guid.NewGuid(), MakeSource(), null, new FakeThumbnailService(), _ => { }, () => { }, MakeEncoding())
+        {
+            SelectedQualityLevel = QualityLevel.Medium
+        };
+
+        vm.VideoBitrateKbps = 3333;
+
+        vm.SelectedQualityLevel.Should().Be(QualityLevel.Custom);
+    }
 }
