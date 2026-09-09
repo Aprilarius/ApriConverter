@@ -105,7 +105,7 @@
                     </StackPanel>
                     <Border VerticalAlignment="Bottom" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="16,12,16,0">
                         <Border Background="Transparent" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" Padding="10,3" HorizontalAlignment="Left">
-                            <TextBlock Text="v1.0.0" FontSize="10" Foreground="{DynamicResource AccentBrush}"/>
+                            <TextBlock Text="v1.1.0" FontSize="10" Foreground="{DynamicResource AccentBrush}"/>
                         </Border>
                     </Border>
                 </Grid>
@@ -1096,7 +1096,7 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="ApriConverter 1.0.0 · Windows" Style="{StaticResource BodyMutedStyle}" FontSize="12" VerticalAlignment="Center"/>
+                            <TextBlock Text="ApriConverter 1.1.0 · Windows" Style="{StaticResource BodyMutedStyle}" FontSize="12" VerticalAlignment="Center"/>
                             <Button Grid.Column="1" Content="{x:Static res:Strings.Settings_SaveButton}" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding Settings.SaveCommand}"/>
                         </Grid>
                     </StackPanel>
