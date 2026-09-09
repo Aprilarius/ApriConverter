@@ -600,4 +600,16 @@
   <data name="Table_Date" xml:space="preserve">
     <value>ДАТА</value>
   </data>
+  <data name="Benchmark_TestingFormat" xml:space="preserve">
+    <value>Тестируем {0}…</value>
+  </data>
+  <data name="Benchmark_Done" xml:space="preserve">
+    <value>Готово</value>
+  </data>
+  <data name="Benchmark_FFmpegNotFound" xml:space="preserve">
+    <value>FFmpeg не найден — проверка производительности недоступна</value>
+  </data>
+  <data name="Benchmark_FailedFormat" xml:space="preserve">
+    <value>Не удалось выполнить проверку: {0}</value>
+  </data>
 </root>

@@ -381,5 +381,13 @@ namespace ApriConverter.App.Resources {
 
         public static string Table_Date => ResourceManager.GetString("Table_Date", resourceCulture)!;
 
+        public static string Benchmark_TestingFormat => ResourceManager.GetString("Benchmark_TestingFormat", resourceCulture)!;
+
+        public static string Benchmark_Done => ResourceManager.GetString("Benchmark_Done", resourceCulture)!;
+
+        public static string Benchmark_FFmpegNotFound => ResourceManager.GetString("Benchmark_FFmpegNotFound", resourceCulture)!;
+
+        public static string Benchmark_FailedFormat => ResourceManager.GetString("Benchmark_FailedFormat", resourceCulture)!;
+
     }
 }

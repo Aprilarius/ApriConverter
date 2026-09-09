@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Linq;
+using ApriConverter.App.Resources;
 using ApriConverter.Core.Abstractions;
 using ApriConverter.Core.Exceptions;
 using ApriConverter.Core.Models;
@@ -40,20 +42,22 @@ public partial class BenchmarkViewModel : ObservableObject
         Results.Clear();
         try
         {
-            var progress = new Progress<string>(status => StatusText = status);
+            // The service reports just the encoder's own label (e.g. "CPU (libx264)") — it has no
+            // localization dependency, so the "Testing {0}…" wrapper lives here instead.
+            var progress = new Progress<string>(encoderLabel => StatusText = string.Format(Strings.Benchmark_TestingFormat, encoderLabel));
             var report = await _benchmarkService.RunAsync(progress);
             foreach (var result in report.Results)
                 Results.Add(result);
             RecommendedConcurrency = report.RecommendedConcurrency;
             HasResults = true;
-            StatusText = "Готово";
+            StatusText = Strings.Benchmark_Done;
         }
         catch (Exception ex)
         {
             HasError = true;
             StatusText = ex is FFmpegNotFoundException
-                ? "FFmpeg не найден — проверка производительности недоступна"
-                : $"Не удалось выполнить проверку: {ex.Message}";
+                ? Strings.Benchmark_FFmpegNotFound
+                : string.Format(Strings.Benchmark_FailedFormat, ex.Message);
         }
         finally
         {
@@ -61,9 +65,20 @@ public partial class BenchmarkViewModel : ObservableObject
         }
     }
 
+    /// <summary>The only values the "Concurrent conversions" segmented control in Settings
+    /// actually offers. BenchmarkRecommendation.RecommendedConcurrency is a plain core-count
+    /// calculation with no such ceiling — on hardware-accelerated 6+ core machines it can return
+    /// 3, and on CPU-only machines with many cores (logicalProcessorCount / 4) it can return
+    /// 5 or more. Applying that raw value left none of the three RadioButtons checked, which
+    /// looked like "Apply" silently did nothing even though SimultaneousConversions genuinely
+    /// changed underneath.</summary>
+    private static readonly int[] SelectableConcurrencyValues = { 1, 2, 4 };
+
     [RelayCommand]
     private void ApplyRecommendation()
     {
-        _settingsViewModel.SimultaneousConversions = RecommendedConcurrency;
+        _settingsViewModel.SimultaneousConversions = SelectableConcurrencyValues
+            .OrderBy(v => Math.Abs(v - RecommendedConcurrency))
+            .First();
     }
 }

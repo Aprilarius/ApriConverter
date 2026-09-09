@@ -29,7 +29,10 @@ public sealed class FFmpegHardwareBenchmarkService : IHardwareBenchmarkService
         var paths = _locator.Locate() ?? throw new FFmpegNotFoundException();
         var results = new List<BenchmarkResult>();
 
-        statusProgress.Report("Тестируем CPU (libx264)…");
+        // Reports just the encoder's own label, not a full sentence — ApriConverter.FFmpeg has no
+        // localization dependency, so BenchmarkViewModel (which does) wraps this in a localized
+        // "Testing {0}…" format instead of receiving pre-baked, always-Russian text.
+        statusProgress.Report("CPU (libx264)");
         var softwareSpeed = await MeasureEncoderSpeedAsync(paths.FFmpegExePath, "libx264", cancellationToken);
         if (softwareSpeed is double swSpeed)
             results.Add(new BenchmarkResult("CPU (libx264)", swSpeed));
@@ -39,7 +42,7 @@ public sealed class FFmpegHardwareBenchmarkService : IHardwareBenchmarkService
             : await _encoderProbe.DetectAvailableEncodersAsync(cancellationToken);
         foreach (var kind in availableHardware)
         {
-            statusProgress.Report($"Тестируем {kind}…");
+            statusProgress.Report(kind.ToString());
             var speed = await MeasureEncoderSpeedAsync(paths.FFmpegExePath, HardwareEncoderNames.For(kind), cancellationToken);
             if (speed is double hwSpeed)
                 results.Add(new BenchmarkResult(kind.ToString(), hwSpeed));
