@@ -217,6 +217,8 @@ public partial class QueueViewModel : ObservableObject
         {
             job.ProgressPercent = p.PercentComplete;
             job.Eta = p.Eta;
+            job.Fps = p.Fps;
+            job.Speed = p.Speed;
             RecalculateOverallProgress();
             itemVm.RefreshFromJob();
         });

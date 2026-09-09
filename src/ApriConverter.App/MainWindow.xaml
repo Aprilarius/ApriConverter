@@ -334,8 +334,9 @@
                                                         <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" FontSize="13.5" Foreground="{DynamicResource Neutral100Brush}" TextTrimming="CharacterEllipsis"/>
                                                         <TextBlock Text="{Binding TargetLabel, StringFormat=' → {0}'}" FontSize="11" Foreground="{DynamicResource Neutral500Brush}" Margin="6,0,0,0"/>
                                                     </StackPanel>
-                                                    <ProgressBar Style="{StaticResource ApriProgressBarStyle}" Height="4"
+                                                    <ProgressBar Style="{StaticResource ApriProgressBarStyle}" Height="4" Margin="0,0,0,4"
                                                                  Minimum="0" Maximum="100" Value="{Binding ProgressPercent, Mode=OneWay}"/>
+                                                    <TextBlock Text="{Binding EncodingStatsLabel}" FontSize="11.5" Foreground="{DynamicResource Neutral500Brush}" TextTrimming="CharacterEllipsis"/>
                                                 </StackPanel>
                                                 <TextBlock Grid.Column="1" Text="{Binding SizeLabel}" FontSize="12.5" Foreground="{DynamicResource Neutral400Brush}" VerticalAlignment="Center"/>
                                                 <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
@@ -563,8 +564,9 @@
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel Grid.Column="0" Margin="0,0,16,0">
                                                     <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" FontSize="13.5" Foreground="{DynamicResource Neutral100Brush}" TextTrimming="CharacterEllipsis" Margin="0,0,0,6"/>
-                                                    <ProgressBar Style="{StaticResource ApriProgressBarStyle}" Height="4"
+                                                    <ProgressBar Style="{StaticResource ApriProgressBarStyle}" Height="4" Margin="0,0,0,4"
                                                                  Minimum="0" Maximum="100" Value="{Binding ProgressPercent, Mode=OneWay}"/>
+                                                    <TextBlock Text="{Binding EncodingStatsLabel}" FontSize="11.5" Foreground="{DynamicResource Neutral500Brush}" TextTrimming="CharacterEllipsis"/>
                                                 </StackPanel>
                                                 <TextBlock Grid.Column="1" Text="{Binding SizeLabel}" FontSize="12.5" Foreground="{DynamicResource Neutral400Brush}" VerticalAlignment="Center"/>
                                                 <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">

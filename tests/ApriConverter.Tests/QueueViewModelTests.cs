@@ -233,6 +233,23 @@ public class QueueViewModelTests
     }
 
     [Fact]
+    public async Task StartQueueAsync_ProgressReport_PropagatesFpsAndSpeedToTheQueueItem()
+    {
+        // FakeConversionEngine reports fps=30/speed=1.0 on its final ConversionProgress before
+        // completing — RefreshFromJob copies those onto the item regardless of the job's terminal
+        // status, so they should still be readable after the job finishes (EncodingStatsLabel
+        // itself gates display on Status == Running, tested separately in JobItemViewModelTests).
+        var vm = MakeViewModel();
+        await vm.AddFileCommand.ExecuteAsync("C:\\video.mp4");
+
+        await vm.StartQueueCommand.ExecuteAsync(null);
+        await WaitForTerminalStatusAsync(vm.Items[0]);
+
+        vm.Items[0].Fps.Should().Be(30);
+        vm.Items[0].Speed.Should().Be(1.0);
+    }
+
+    [Fact]
     public async Task StartQueueAsync_FailedConversion_SetsFailedStatusWithTranslatedMessage()
     {
         var engine = new FakeConversionEngine { ThrowConversionError = true };
