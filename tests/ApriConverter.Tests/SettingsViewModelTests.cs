@@ -41,7 +41,8 @@ public class SettingsViewModelTests : IDisposable
         var compressionSettings = new CompressionSettingsViewModel(new HardwareCapabilities(), store);
         var compressQueue = new CompressQueueViewModel(new ThrowingMediaProbe(), new ThrowingConversionEngine(), compressionSettings);
         var theme = new FakeThemeServiceForSettingsTests();
-        var mainViewModel = new MainViewModel(navigation, queue, outputSettings, hardwareInfo, history, new ThrowingHardwareBenchmarkService(), new ThrowingThumbnailServiceForSettingsViewModelTests(), store, theme, compressionSettings, compressQueue);
+        var download = new DownloadQueueViewModel(new FakeYtDlpService());
+        var mainViewModel = new MainViewModel(navigation, queue, outputSettings, hardwareInfo, history, new ThrowingHardwareBenchmarkService(), new ThrowingThumbnailServiceForSettingsViewModelTests(), store, theme, compressionSettings, compressQueue, download);
         return (mainViewModel.Settings, store, theme);
     }
 

@@ -129,6 +129,58 @@ namespace ApriConverter.App.Resources {
 
         public static string CompressProgress_FinishButton => ResourceManager.GetString("CompressProgress_FinishButton", resourceCulture)!;
 
+        public static string Download_Title => ResourceManager.GetString("Download_Title", resourceCulture)!;
+
+        public static string Download_Subtitle => ResourceManager.GetString("Download_Subtitle", resourceCulture)!;
+
+        public static string Download_UrlLabel => ResourceManager.GetString("Download_UrlLabel", resourceCulture)!;
+
+        public static string Download_UrlWatermark => ResourceManager.GetString("Download_UrlWatermark", resourceCulture)!;
+
+        public static string Download_AddButton => ResourceManager.GetString("Download_AddButton", resourceCulture)!;
+
+        public static string Download_FetchingInfo => ResourceManager.GetString("Download_FetchingInfo", resourceCulture)!;
+
+        public static string Download_FormatLabel => ResourceManager.GetString("Download_FormatLabel", resourceCulture)!;
+
+        public static string Download_FormatVideo => ResourceManager.GetString("Download_FormatVideo", resourceCulture)!;
+
+        public static string Download_FormatAudio => ResourceManager.GetString("Download_FormatAudio", resourceCulture)!;
+
+        public static string Download_QualityLabel => ResourceManager.GetString("Download_QualityLabel", resourceCulture)!;
+
+        public static string Download_QualityBest => ResourceManager.GetString("Download_QualityBest", resourceCulture)!;
+
+        public static string Download_Quality2160 => ResourceManager.GetString("Download_Quality2160", resourceCulture)!;
+
+        public static string Download_Quality1440 => ResourceManager.GetString("Download_Quality1440", resourceCulture)!;
+
+        public static string Download_Quality1080 => ResourceManager.GetString("Download_Quality1080", resourceCulture)!;
+
+        public static string Download_Quality720 => ResourceManager.GetString("Download_Quality720", resourceCulture)!;
+
+        public static string Download_Quality480 => ResourceManager.GetString("Download_Quality480", resourceCulture)!;
+
+        public static string Download_Quality360 => ResourceManager.GetString("Download_Quality360", resourceCulture)!;
+
+        public static string Download_AddMoreButton => ResourceManager.GetString("Download_AddMoreButton", resourceCulture)!;
+
+        public static string Download_DownloadAllButton => ResourceManager.GetString("Download_DownloadAllButton", resourceCulture)!;
+
+        public static string Download_NotFoundError => ResourceManager.GetString("Download_NotFoundError", resourceCulture)!;
+
+        public static string Download_FetchError => ResourceManager.GetString("Download_FetchError", resourceCulture)!;
+
+        public static string Download_DownloadError => ResourceManager.GetString("Download_DownloadError", resourceCulture)!;
+
+        public static string Download_UnexpectedError => ResourceManager.GetString("Download_UnexpectedError", resourceCulture)!;
+
+        public static string DownloadProgress_Title => ResourceManager.GetString("DownloadProgress_Title", resourceCulture)!;
+
+        public static string DownloadProgress_Subtitle => ResourceManager.GetString("DownloadProgress_Subtitle", resourceCulture)!;
+
+        public static string DownloadProgress_FinishButton => ResourceManager.GetString("DownloadProgress_FinishButton", resourceCulture)!;
+
         public static string History_Title => ResourceManager.GetString("History_Title", resourceCulture)!;
 
         public static string History_SearchPlaceholder => ResourceManager.GetString("History_SearchPlaceholder", resourceCulture)!;

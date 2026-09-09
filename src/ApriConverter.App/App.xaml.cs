@@ -9,6 +9,7 @@ using ApriConverter.Core;
 using ApriConverter.Core.Abstractions;
 using ApriConverter.Core.Models;
 using ApriConverter.FFmpeg;
+using ApriConverter.YtDlp;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -64,6 +65,14 @@ public partial class App : Application
                     sp.GetRequiredService<IThumbnailService>()));
                 services.AddSingleton<HardwareInfoViewModel>();
                 services.AddSingleton<HistoryViewModel>();
+                services.AddSingleton<IYtDlpLocator>(_ => new YtDlpLocator(AppContext.BaseDirectory));
+                services.AddSingleton<IYtDlpService>(sp => new YtDlpService(
+                    sp.GetRequiredService<IYtDlpLocator>(),
+                    Path.Combine(AppContext.BaseDirectory, "tools", "ffmpeg"),
+                    sp.GetService<ILogger<YtDlpService>>()));
+                services.AddSingleton(sp => new DownloadQueueViewModel(
+                    sp.GetRequiredService<IYtDlpService>(),
+                    sp.GetService<ILogger<DownloadQueueViewModel>>()));
                 services.AddSingleton<MainViewModel>();
                 services.AddSingleton<MainWindow>();
             })
@@ -98,6 +107,9 @@ public partial class App : Application
 
         var compressQueue = Host.Services.GetRequiredService<CompressQueueViewModel>();
         compressQueue.Configure(settings.SimultaneousConversions, settings.MaxSimultaneousGpuJobs);
+
+        var downloadQueue = Host.Services.GetRequiredService<DownloadQueueViewModel>();
+        downloadQueue.Configure(settings.SimultaneousConversions);
 
         var compressionSettings = Host.Services.GetRequiredService<CompressionSettingsViewModel>();
         compressionSettings.RefreshFromSettings();

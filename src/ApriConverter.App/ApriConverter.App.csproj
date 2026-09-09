@@ -3,11 +3,13 @@
   <ItemGroup>
     <ProjectReference Include="..\ApriConverter.Core\ApriConverter.Core.csproj" />
     <ProjectReference Include="..\ApriConverter.FFmpeg\ApriConverter.FFmpeg.csproj" />
+    <ProjectReference Include="..\ApriConverter.YtDlp\ApriConverter.YtDlp.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <None Include="..\..\tools\ffmpeg\ffmpeg.exe" Link="tools\ffmpeg\ffmpeg.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\tools\ffmpeg\ffmpeg.exe')" />
     <None Include="..\..\tools\ffmpeg\ffprobe.exe" Link="tools\ffmpeg\ffprobe.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\tools\ffmpeg\ffprobe.exe')" />
+    <None Include="..\..\tools\yt-dlp\yt-dlp.exe" Link="tools\yt-dlp\yt-dlp.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\tools\yt-dlp\yt-dlp.exe')" />
   </ItemGroup>
 
   <ItemGroup>

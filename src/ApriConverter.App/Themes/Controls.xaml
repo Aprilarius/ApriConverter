@@ -21,7 +21,14 @@
     <conv:ThumbnailFallbackVisibilityConverter x:Key="ThumbnailFallbackVisibilityConverter"/>
     <conv:JobStatusLabelConverter x:Key="JobStatusLabelConverter"/>
     <conv:RealtimeMultiplierLabelConverter x:Key="RealtimeMultiplierLabelConverter"/>
+    <conv:DownloadFormatEqualsConverter x:Key="DownloadFormatEqualsConverter"/>
+    <conv:DownloadFormatIsVideoVisibilityConverter x:Key="DownloadFormatIsVideoVisibilityConverter"/>
+    <conv:VideoQualityLabelConverter x:Key="VideoQualityLabelConverter"/>
     <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+
+    <DataTemplate x:Key="VideoQualityComboItemTemplate">
+        <TextBlock Text="{Binding Converter={StaticResource VideoQualityLabelConverter}}"/>
+    </DataTemplate>
 
     <!-- ==================== .hr — a strong 2px rule ==================== -->
     <Style x:Key="HrStyle" TargetType="Border">
@@ -160,6 +167,14 @@
     <Style x:Key="SideNavCompressStyle" TargetType="Button" BasedOn="{StaticResource SideNavButtonStyle}">
         <Style.Triggers>
             <DataTrigger Binding="{Binding Navigation.IsCompressActive}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Accent100Brush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Accent700Brush}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="SideNavDownloadStyle" TargetType="Button" BasedOn="{StaticResource SideNavButtonStyle}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Navigation.IsDownloadActive}" Value="True">
                 <Setter Property="Background" Value="{DynamicResource Accent100Brush}"/>
                 <Setter Property="Foreground" Value="{DynamicResource Accent700Brush}"/>
             </DataTrigger>

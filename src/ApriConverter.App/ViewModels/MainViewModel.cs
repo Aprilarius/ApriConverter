@@ -18,6 +18,7 @@ public partial class MainViewModel : ObservableObject
     public BenchmarkViewModel Benchmark { get; }
     public CompressionSettingsViewModel CompressionSettings { get; }
     public QueueViewModel CompressQueue { get; }
+    public DownloadQueueViewModel Download { get; }
 
     private readonly IThemeService _themeService;
     private readonly IThumbnailService _thumbnailService;
@@ -35,7 +36,8 @@ public partial class MainViewModel : ObservableObject
         ISettingsStore settingsStore,
         IThemeService themeService,
         CompressionSettingsViewModel compressionSettings,
-        CompressQueueViewModel compressQueue)
+        CompressQueueViewModel compressQueue,
+        DownloadQueueViewModel download)
     {
         Navigation = navigation;
         Queue = queue;
@@ -46,6 +48,7 @@ public partial class MainViewModel : ObservableObject
         _thumbnailService = thumbnailService;
         CompressionSettings = compressionSettings;
         CompressQueue = compressQueue;
+        Download = download;
 
         History.TrackQueue(Queue);
         History.TrackQueue(CompressQueue);
@@ -54,6 +57,14 @@ public partial class MainViewModel : ObservableObject
         OutputSettings.OutputFolder = settings.DefaultOutputFolder
             ?? Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
         CompressionSettings.OutputFolder = OutputSettings.OutputFolder;
+        // Download shares the same default output folder per the user's explicit choice — no
+        // separate "downloads" folder setting.
+        Download.OutputFolder = OutputSettings.OutputFolder;
+        OutputSettings.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(OutputSettingsViewModel.OutputFolder))
+                Download.OutputFolder = OutputSettings.OutputFolder;
+        };
         OutputSettings.JobEncodingRequested += (_, e) => Queue.SetJobEncoding(e.JobId, e.Encoding);
 
         // SettingsViewModel needs a back-reference to call ApplyTheme on save — constructed
@@ -111,6 +122,14 @@ public partial class MainViewModel : ObservableObject
     private void FinishCompressBatch()
     {
         CompressQueue.AcknowledgeBatchFinished();
+        Navigation.CurrentSection = AppSection.History;
+    }
+
+    /// <summary>Same as FinishConvertBatch, for the Download progress screen.</summary>
+    [RelayCommand]
+    private void FinishDownloadBatch()
+    {
+        Download.AcknowledgeBatchFinished();
         Navigation.CurrentSection = AppSection.History;
     }
 }

@@ -6,6 +6,9 @@ obj/
 ## FFmpeg binaries (large, fetched separately — see tools/ffmpeg/README.md)
 tools/ffmpeg/*.exe
 
+## yt-dlp binary (large, fetched separately — see tools/yt-dlp/README.md)
+tools/yt-dlp/*.exe
+
 ## Visual Studio / Rider
 .vs/
 .idea/

@@ -163,6 +163,84 @@
   <data name="CompressProgress_FinishButton" xml:space="preserve">
     <value>Finish &amp; view history</value>
   </data>
+  <data name="Download_Title" xml:space="preserve">
+    <value>Download</value>
+  </data>
+  <data name="Download_Subtitle" xml:space="preserve">
+    <value>Paste a YouTube video or playlist link — pick a format and quality, then download.</value>
+  </data>
+  <data name="Download_UrlLabel" xml:space="preserve">
+    <value>Video or playlist link</value>
+  </data>
+  <data name="Download_UrlWatermark" xml:space="preserve">
+    <value>https://www.youtube.com/watch?v=...</value>
+  </data>
+  <data name="Download_AddButton" xml:space="preserve">
+    <value>Add →</value>
+  </data>
+  <data name="Download_FetchingInfo" xml:space="preserve">
+    <value>Fetching video info…</value>
+  </data>
+  <data name="Download_FormatLabel" xml:space="preserve">
+    <value>Format</value>
+  </data>
+  <data name="Download_FormatVideo" xml:space="preserve">
+    <value>Video (MP4)</value>
+  </data>
+  <data name="Download_FormatAudio" xml:space="preserve">
+    <value>Audio only (MP3)</value>
+  </data>
+  <data name="Download_QualityLabel" xml:space="preserve">
+    <value>Quality</value>
+  </data>
+  <data name="Download_QualityBest" xml:space="preserve">
+    <value>Best</value>
+  </data>
+  <data name="Download_Quality2160" xml:space="preserve">
+    <value>2160p (4K)</value>
+  </data>
+  <data name="Download_Quality1440" xml:space="preserve">
+    <value>1440p (2K)</value>
+  </data>
+  <data name="Download_Quality1080" xml:space="preserve">
+    <value>1080p (Full HD)</value>
+  </data>
+  <data name="Download_Quality720" xml:space="preserve">
+    <value>720p (HD)</value>
+  </data>
+  <data name="Download_Quality480" xml:space="preserve">
+    <value>480p</value>
+  </data>
+  <data name="Download_Quality360" xml:space="preserve">
+    <value>360p</value>
+  </data>
+  <data name="Download_AddMoreButton" xml:space="preserve">
+    <value>Add more</value>
+  </data>
+  <data name="Download_DownloadAllButton" xml:space="preserve">
+    <value>Download all →</value>
+  </data>
+  <data name="Download_NotFoundError" xml:space="preserve">
+    <value>yt-dlp was not found.</value>
+  </data>
+  <data name="Download_FetchError" xml:space="preserve">
+    <value>Couldn't fetch info for that link. Check that it points to a YouTube video or playlist.</value>
+  </data>
+  <data name="Download_DownloadError" xml:space="preserve">
+    <value>Couldn't download the video. It may be unavailable or removed.</value>
+  </data>
+  <data name="Download_UnexpectedError" xml:space="preserve">
+    <value>Couldn't download the video.</value>
+  </data>
+  <data name="DownloadProgress_Title" xml:space="preserve">
+    <value>Downloading…</value>
+  </data>
+  <data name="DownloadProgress_Subtitle" xml:space="preserve">
+    <value>Downloading videos…</value>
+  </data>
+  <data name="DownloadProgress_FinishButton" xml:space="preserve">
+    <value>Finish &amp; view history</value>
+  </data>
   <data name="History_Title" xml:space="preserve">
     <value>History</value>
   </data>

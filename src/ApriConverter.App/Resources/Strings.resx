@@ -222,6 +222,84 @@
   <data name="CompressProgress_FinishButton" xml:space="preserve">
     <value>Завершить и открыть историю</value>
   </data>
+  <data name="Download_Title" xml:space="preserve">
+    <value>Скачать</value>
+  </data>
+  <data name="Download_Subtitle" xml:space="preserve">
+    <value>Вставьте ссылку на видео или плейлист YouTube — выберите формат и качество и скачайте.</value>
+  </data>
+  <data name="Download_UrlLabel" xml:space="preserve">
+    <value>Ссылка на видео или плейлист</value>
+  </data>
+  <data name="Download_UrlWatermark" xml:space="preserve">
+    <value>https://www.youtube.com/watch?v=...</value>
+  </data>
+  <data name="Download_AddButton" xml:space="preserve">
+    <value>Добавить →</value>
+  </data>
+  <data name="Download_FetchingInfo" xml:space="preserve">
+    <value>Получаем информацию о видео…</value>
+  </data>
+  <data name="Download_FormatLabel" xml:space="preserve">
+    <value>Формат</value>
+  </data>
+  <data name="Download_FormatVideo" xml:space="preserve">
+    <value>Видео (MP4)</value>
+  </data>
+  <data name="Download_FormatAudio" xml:space="preserve">
+    <value>Только звук (MP3)</value>
+  </data>
+  <data name="Download_QualityLabel" xml:space="preserve">
+    <value>Качество</value>
+  </data>
+  <data name="Download_QualityBest" xml:space="preserve">
+    <value>Наилучшее</value>
+  </data>
+  <data name="Download_Quality2160" xml:space="preserve">
+    <value>2160p (4K)</value>
+  </data>
+  <data name="Download_Quality1440" xml:space="preserve">
+    <value>1440p (2K)</value>
+  </data>
+  <data name="Download_Quality1080" xml:space="preserve">
+    <value>1080p (Full HD)</value>
+  </data>
+  <data name="Download_Quality720" xml:space="preserve">
+    <value>720p (HD)</value>
+  </data>
+  <data name="Download_Quality480" xml:space="preserve">
+    <value>480p</value>
+  </data>
+  <data name="Download_Quality360" xml:space="preserve">
+    <value>360p</value>
+  </data>
+  <data name="Download_AddMoreButton" xml:space="preserve">
+    <value>Добавить ещё</value>
+  </data>
+  <data name="Download_DownloadAllButton" xml:space="preserve">
+    <value>Скачать всё →</value>
+  </data>
+  <data name="Download_NotFoundError" xml:space="preserve">
+    <value>yt-dlp не найден.</value>
+  </data>
+  <data name="Download_FetchError" xml:space="preserve">
+    <value>Не удалось получить информацию по ссылке. Проверьте, что она указывает на видео или плейлист YouTube.</value>
+  </data>
+  <data name="Download_DownloadError" xml:space="preserve">
+    <value>Не удалось скачать видео. Возможно, оно недоступно или было удалено.</value>
+  </data>
+  <data name="Download_UnexpectedError" xml:space="preserve">
+    <value>Не удалось скачать видео.</value>
+  </data>
+  <data name="DownloadProgress_Title" xml:space="preserve">
+    <value>Скачиваем…</value>
+  </data>
+  <data name="DownloadProgress_Subtitle" xml:space="preserve">
+    <value>Идёт скачивание видео…</value>
+  </data>
+  <data name="DownloadProgress_FinishButton" xml:space="preserve">
+    <value>Завершить и открыть историю</value>
+  </data>
   <data name="History_Title" xml:space="preserve">
     <value>История</value>
   </data>
