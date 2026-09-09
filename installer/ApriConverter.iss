@@ -2,7 +2,7 @@
 ; Builds a single setup.exe from the self-contained win-x64 publish output.
 
 #define MyAppName "ApriConverter"
-#define MyAppVersion "0.5.0"
+#define MyAppVersion "1.0.0"
 #define MyAppPublisher "ApriConverter"
 #define MyAppExeName "ApriConverter.App.exe"
 #define MyPublishDir "..\publish\App"
