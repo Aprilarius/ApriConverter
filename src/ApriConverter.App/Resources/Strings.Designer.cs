@@ -139,6 +139,8 @@ namespace ApriConverter.App.Resources {
 
         public static string Download_AddButton => ResourceManager.GetString("Download_AddButton", resourceCulture)!;
 
+        public static string Download_PlaylistHint => ResourceManager.GetString("Download_PlaylistHint", resourceCulture)!;
+
         public static string Download_FetchingInfo => ResourceManager.GetString("Download_FetchingInfo", resourceCulture)!;
 
         public static string Download_FormatLabel => ResourceManager.GetString("Download_FormatLabel", resourceCulture)!;

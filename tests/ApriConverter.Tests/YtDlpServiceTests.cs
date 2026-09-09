@@ -82,6 +82,63 @@ public class YtDlpServiceTests
     }
 
     [Fact]
+    public void ParseVideoInfoJson_PlaylistEntry_CarriesDurationAndThumbnailWhenPresent()
+    {
+        const string json = """
+        {
+            "_type": "playlist",
+            "title": "My Playlist",
+            "entries": [
+                { "id": "abc123", "title": "First video", "duration": 125.0, "thumbnail": "https://example.com/1.jpg" }
+            ]
+        }
+        """;
+
+        var info = YtDlpService.ParseVideoInfoJson(json);
+
+        info.PlaylistEntries[0].Duration.Should().Be(TimeSpan.FromSeconds(125));
+        info.PlaylistEntries[0].ThumbnailUrl.Should().Be("https://example.com/1.jpg");
+    }
+
+    [Fact]
+    public void ParseVideoInfoJson_PlaylistEntry_MissingDurationAndThumbnail_AreNull()
+    {
+        const string json = """
+        {
+            "_type": "playlist",
+            "title": "My Playlist",
+            "entries": [
+                { "id": "abc123", "title": "First video" }
+            ]
+        }
+        """;
+
+        var info = YtDlpService.ParseVideoInfoJson(json);
+
+        info.PlaylistEntries[0].Duration.Should().BeNull();
+        info.PlaylistEntries[0].ThumbnailUrl.Should().BeNull();
+    }
+
+    [Fact]
+    public void ParseVideoInfoJson_NoSingularThumbnailField_FallsBackToLastOfThumbnailsArray()
+    {
+        // yt-dlp lists "thumbnails" smallest-to-largest — the last entry is the highest resolution.
+        const string json = """
+        {
+            "title": "No Singular Thumbnail",
+            "thumbnails": [
+                { "url": "https://example.com/small.jpg" },
+                { "url": "https://example.com/large.jpg" }
+            ]
+        }
+        """;
+
+        var info = YtDlpService.ParseVideoInfoJson(json);
+
+        info.ThumbnailUrl.Should().Be("https://example.com/large.jpg");
+    }
+
+    [Fact]
     public void ParseVideoInfoJson_PlaylistEntryWithNeitherIdNorUrl_IsSkipped()
     {
         const string json = """

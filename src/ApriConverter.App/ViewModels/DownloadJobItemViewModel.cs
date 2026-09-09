@@ -16,8 +16,61 @@ public partial class DownloadJobItemViewModel : ObservableObject
     public string Title => _job.Title;
     public string Url => _job.Url;
     public DownloadFormat Format => _job.Format;
+    public VideoQuality Quality => _job.Quality;
     public string OutputFilePath => _job.OutputFilePath;
     public string FormatLabel => Format == DownloadFormat.AudioOnly ? "MP3" : "MP4";
+
+    /// <summary>Set once by DownloadQueueViewModel after the video's duration is known (from the
+    /// FetchInfoAsync/playlist-entry metadata) — not stored on DownloadJob itself, same reasoning
+    /// as ThumbnailPath below: purely a display concern for this row, nothing else reads it.</summary>
+    [ObservableProperty] private TimeSpan _duration;
+
+    /// <summary>Local cache-file path for the video's downloaded thumbnail, set asynchronously by
+    /// DownloadQueueViewModel once the HTTP fetch completes — same VM-only pattern as
+    /// JobItemViewModel.ThumbnailPath (see MainWindow.xaml's fallback-icon binding on this).</summary>
+    [ObservableProperty] private string? _thumbnailPath;
+
+    public string DurationLabel => Duration <= TimeSpan.Zero
+        ? string.Empty
+        : Duration.TotalHours >= 1
+            ? $"{(int)Duration.TotalHours}:{Duration.Minutes:D2}:{Duration.Seconds:D2}"
+            : $"{Duration.Minutes}:{Duration.Seconds:D2}";
+
+    partial void OnDurationChanged(TimeSpan value)
+    {
+        OnPropertyChanged(nameof(DurationLabel));
+        OnPropertyChanged(nameof(MetaLabel));
+    }
+
+    /// <summary>The queue row's small muted meta line — duration, and (for a video download whose
+    /// quality isn't "Best") the picked resolution, so a batch queued at different resolutions is
+    /// still distinguishable at a glance. Resolution numbers aren't localized (e.g. "1080p" reads
+    /// the same in every language this app ships), so this skips the resx round-trip entirely.</summary>
+    public string MetaLabel
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (!string.IsNullOrEmpty(DurationLabel)) parts.Add(DurationLabel);
+            if (Format == DownloadFormat.Video)
+            {
+                var shortQuality = ShortQualityLabel(Quality);
+                if (shortQuality.Length > 0) parts.Add(shortQuality);
+            }
+            return string.Join(" · ", parts);
+        }
+    }
+
+    private static string ShortQualityLabel(VideoQuality quality) => quality switch
+    {
+        VideoQuality.P2160 => "2160p",
+        VideoQuality.P1440 => "1440p",
+        VideoQuality.P1080 => "1080p",
+        VideoQuality.P720 => "720p",
+        VideoQuality.P480 => "480p",
+        VideoQuality.P360 => "360p",
+        _ => string.Empty
+    };
 
     [ObservableProperty] private JobStatus _status;
 

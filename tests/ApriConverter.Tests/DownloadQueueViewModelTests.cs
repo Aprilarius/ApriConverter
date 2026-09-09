@@ -104,6 +104,43 @@ public class DownloadQueueViewModelTests
     }
 
     [Fact]
+    public async Task AddUrlAsync_SingleVideo_PropagatesDurationToTheQueueItem()
+    {
+        var tempDir = CreateTempDir();
+        var service = new ControllableYtDlpService { InfoToReturn = new VideoInfo("Timed Video", TimeSpan.FromSeconds(90), null, false, Array.Empty<PlaylistEntry>()) };
+        var vm = MakeViewModel(service, tempDir);
+
+        await vm.AddUrlAsync("https://www.youtube.com/watch?v=abc");
+
+        vm.Items[0].Duration.Should().Be(TimeSpan.FromSeconds(90));
+    }
+
+    [Fact]
+    public async Task AddUrlAsync_PlaylistEntryWithoutDuration_DefaultsToZero()
+    {
+        var tempDir = CreateTempDir();
+        var entries = new[] { new PlaylistEntry("https://www.youtube.com/watch?v=1", "No Duration Entry") };
+        var service = new ControllableYtDlpService { InfoToReturn = new VideoInfo("Playlist", TimeSpan.Zero, null, true, entries) };
+        var vm = MakeViewModel(service, tempDir);
+
+        await vm.AddUrlAsync("https://www.youtube.com/playlist?list=xyz");
+
+        vm.Items[0].Duration.Should().Be(TimeSpan.Zero);
+    }
+
+    [Fact]
+    public async Task AddUrlAsync_NoThumbnailUrl_LeavesThumbnailPathNull()
+    {
+        var tempDir = CreateTempDir();
+        var service = new ControllableYtDlpService { InfoToReturn = new VideoInfo("No Thumb", TimeSpan.Zero, null, false, Array.Empty<PlaylistEntry>()) };
+        var vm = MakeViewModel(service, tempDir);
+
+        await vm.AddUrlAsync("https://www.youtube.com/watch?v=abc");
+
+        vm.Items[0].ThumbnailPath.Should().BeNull();
+    }
+
+    [Fact]
     public async Task AddUrlAsync_TwoVideosWithSameTitle_GetsUniqueOutputPaths()
     {
         var tempDir = CreateTempDir();

@@ -178,6 +178,9 @@
   <data name="Download_AddButton" xml:space="preserve">
     <value>Add →</value>
   </data>
+  <data name="Download_PlaylistHint" xml:space="preserve">
+    <value>A playlist link queues every one of its videos at once</value>
+  </data>
   <data name="Download_FetchingInfo" xml:space="preserve">
     <value>Fetching video info…</value>
   </data>

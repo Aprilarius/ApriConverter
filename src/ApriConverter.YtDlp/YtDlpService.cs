@@ -82,19 +82,44 @@ public sealed class YtDlpService : ApriConverter.Core.Abstractions.IYtDlpService
                     else if (entry.TryGetProperty("url", out var urlEl))
                         entryUrl = urlEl.GetString();
                     if (entryUrl is not null)
-                        entries.Add(new PlaylistEntry(entryUrl, entryTitle));
+                        entries.Add(new PlaylistEntry(entryUrl, entryTitle, ExtractDuration(entry), ExtractThumbnailUrl(entry)));
                 }
             }
             return new VideoInfo(title, TimeSpan.Zero, null, IsPlaylist: true, entries);
         }
 
         var videoTitle = root.TryGetProperty("title", out var vt) ? vt.GetString() ?? "Video" : "Video";
-        var duration = root.TryGetProperty("duration", out var d) && d.TryGetDouble(out var durationSeconds) && double.IsFinite(durationSeconds) && durationSeconds >= 0
-            ? TimeSpan.FromSeconds(durationSeconds)
-            : TimeSpan.Zero;
-        var thumbnail = root.TryGetProperty("thumbnail", out var th) ? th.GetString() : null;
+        var duration = ExtractDuration(root) ?? TimeSpan.Zero;
+        var thumbnail = ExtractThumbnailUrl(root);
 
         return new VideoInfo(videoTitle, duration, thumbnail, IsPlaylist: false, Array.Empty<PlaylistEntry>());
+    }
+
+    private static TimeSpan? ExtractDuration(JsonElement element) =>
+        element.TryGetProperty("duration", out var d) && d.TryGetDouble(out var durationSeconds) && double.IsFinite(durationSeconds) && durationSeconds >= 0
+            ? TimeSpan.FromSeconds(durationSeconds)
+            : null;
+
+    /// <summary>Prefers the singular "thumbnail" field (what a single-video --dump-single-json
+    /// reliably returns), falling back to the last entry of the "thumbnails" array — yt-dlp lists
+    /// those smallest-to-largest, so the last one is the highest-resolution option available.</summary>
+    private static string? ExtractThumbnailUrl(JsonElement element)
+    {
+        if (element.TryGetProperty("thumbnail", out var th) && th.GetString() is string url)
+            return url;
+
+        if (element.TryGetProperty("thumbnails", out var thumbsEl) && thumbsEl.ValueKind == JsonValueKind.Array)
+        {
+            string? last = null;
+            foreach (var thumb in thumbsEl.EnumerateArray())
+            {
+                if (thumb.TryGetProperty("url", out var thumbUrlEl) && thumbUrlEl.GetString() is string thumbUrl)
+                    last = thumbUrl;
+            }
+            return last;
+        }
+
+        return null;
     }
 
     public async Task DownloadAsync(DownloadJob job, IProgress<DownloadProgress> progress, CancellationToken cancellationToken = default)

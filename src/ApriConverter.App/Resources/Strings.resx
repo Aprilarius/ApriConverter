@@ -237,6 +237,9 @@
   <data name="Download_AddButton" xml:space="preserve">
     <value>Добавить →</value>
   </data>
+  <data name="Download_PlaylistHint" xml:space="preserve">
+    <value>Ссылка на плейлист добавит в очередь сразу все его видео</value>
+  </data>
   <data name="Download_FetchingInfo" xml:space="preserve">
     <value>Получаем информацию о видео…</value>
   </data>

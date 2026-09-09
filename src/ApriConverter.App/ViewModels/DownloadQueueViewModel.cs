@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Net.Http;
 using System.Text.RegularExpressions;
 using ApriConverter.App.Resources;
 using ApriConverter.Core.Abstractions;
@@ -23,6 +24,7 @@ public partial class DownloadQueueViewModel : ObservableObject
 {
     private readonly IYtDlpService _ytDlp;
     private readonly ILogger<DownloadQueueViewModel> _logger;
+    private readonly HttpClient _httpClient = new();
     private readonly Dictionary<Guid, CancellationTokenSource> _runningJobs = new();
     private readonly Dictionary<Guid, DownloadJob> _jobsById = new();
     private int _maxConcurrency = 1;
@@ -81,11 +83,11 @@ public partial class DownloadQueueViewModel : ObservableObject
             if (info.IsPlaylist)
             {
                 foreach (var entry in info.PlaylistEntries)
-                    AddJob(entry.Url, entry.Title);
+                    AddJob(entry.Url, entry.Title, entry.Duration ?? TimeSpan.Zero, entry.ThumbnailUrl);
             }
             else
             {
-                AddJob(url, info.Title);
+                AddJob(url, info.Title, info.Duration, info.ThumbnailUrl);
             }
             UrlInput = string.Empty;
         }
@@ -104,7 +106,7 @@ public partial class DownloadQueueViewModel : ObservableObject
         }
     }
 
-    private void AddJob(string url, string title)
+    private void AddJob(string url, string title, TimeSpan duration, string? thumbnailUrl)
     {
         var extension = SelectedFormat == DownloadFormat.AudioOnly ? ".mp3" : ".mp4";
         var outputPath = BuildOutputPath(title, extension);
@@ -117,7 +119,29 @@ public partial class DownloadQueueViewModel : ObservableObject
             OutputFilePath = outputPath
         };
         _jobsById[job.Id] = job;
-        Items.Add(new DownloadJobItemViewModel(job));
+        var itemVm = new DownloadJobItemViewModel(job) { Duration = duration };
+        Items.Add(itemVm);
+
+        if (!string.IsNullOrWhiteSpace(thumbnailUrl))
+            _ = DownloadThumbnailAsync(itemVm, thumbnailUrl);
+    }
+
+    /// <summary>Best-effort — same reasoning as QueueViewModel's ffmpeg-frame thumbnails: a failed
+    /// fetch just means the row falls back to the generic icon (see MainWindow.xaml's
+    /// ThumbnailFallbackVisibilityConverter binding), never a hard failure for the whole job.</summary>
+    private async Task DownloadThumbnailAsync(DownloadJobItemViewModel itemVm, string thumbnailUrl)
+    {
+        try
+        {
+            var path = Path.Combine(Path.GetTempPath(), $"apriconverter-dlthumb-{itemVm.JobId}.jpg");
+            var bytes = await _httpClient.GetByteArrayAsync(thumbnailUrl);
+            await File.WriteAllBytesAsync(path, bytes);
+            itemVm.ThumbnailPath = path;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Thumbnail download failed for {Url}", thumbnailUrl);
+        }
     }
 
     private static readonly Regex InvalidFileNameChars = InvalidFileNameCharsRegex();

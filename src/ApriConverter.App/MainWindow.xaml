@@ -614,11 +614,18 @@
                             <TextBlock Text="{x:Static res:Strings.Download_Title}" Style="{StaticResource H1Style}" Margin="0,0,0,6"/>
                             <TextBlock Text="{x:Static res:Strings.Download_Subtitle}" Style="{StaticResource BodyMutedStyle}"/>
                         </StackPanel>
-                        <Border Grid.Row="1" Style="{StaticResource CardStyle}" VerticalAlignment="Top" MaxWidth="560" HorizontalAlignment="Left">
+                        <Border Grid.Row="1" Style="{StaticResource CardStyle}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
+                                Effect="{DynamicResource ShadowMd}" Padding="20" VerticalAlignment="Top" MaxWidth="560" HorizontalAlignment="Left">
                             <StackPanel>
                                 <TextBlock Text="{x:Static res:Strings.Download_UrlLabel}" Style="{StaticResource FieldLabelStyle}"/>
-                                <TextBox Text="{Binding Download.UrlInput, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,16"
-                                         Tag="{x:Static res:Strings.Download_UrlWatermark}"/>
+                                <Grid Margin="0,6,0,4">
+                                    <Path Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource Neutral500Brush}" StrokeThickness="1.8"
+                                          HorizontalAlignment="Left" Margin="11,0,0,0" IsHitTestVisible="False"
+                                          Data="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+                                    <TextBox Text="{Binding Download.UrlInput, UpdateSourceTrigger=PropertyChanged}" Padding="34,8,11,8"
+                                             Tag="{x:Static res:Strings.Download_UrlWatermark}"/>
+                                </Grid>
+                                <TextBlock Text="{x:Static res:Strings.Download_PlaylistHint}" Style="{StaticResource BodyMutedStyle}" FontSize="12" Margin="0,0,0,16"/>
 
                                 <TextBlock Text="{x:Static res:Strings.Download_FormatLabel}" Style="{StaticResource FieldLabelStyle}"/>
                                 <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,8,0,16">
@@ -641,11 +648,31 @@
                                 <TextBlock Text="{Binding Download.FetchErrorMessage}" Foreground="#DC2626" TextWrapping="Wrap" Margin="0,0,0,12"
                                            Visibility="{Binding Download.FetchErrorMessage, Converter={StaticResource NullToCollapsedConverter}}"/>
 
-                                <Button Content="{x:Static res:Strings.Download_AddButton}" Style="{StaticResource BtnPrimaryStyle}" HorizontalAlignment="Left"
-                                        Command="{Binding Download.AddUrlCommand}" CommandParameter="{Binding Download.UrlInput}"
-                                        IsEnabled="{Binding Download.IsFetchingInfo, Converter={StaticResource InverseBoolConverter}}"/>
-                                <TextBlock Text="{x:Static res:Strings.Download_FetchingInfo}" Style="{StaticResource BodyMutedStyle}" Margin="0,10,0,0"
-                                           Visibility="{Binding Download.IsFetchingInfo, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                <Grid>
+                                    <Button Content="{x:Static res:Strings.Download_AddButton}" Style="{StaticResource BtnPrimaryStyle}" HorizontalAlignment="Left"
+                                            Command="{Binding Download.AddUrlCommand}" CommandParameter="{Binding Download.UrlInput}"
+                                            Visibility="{Binding Download.IsFetchingInfo, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left"
+                                                Visibility="{Binding Download.IsFetchingInfo, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <Path Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource AccentBrush}" StrokeThickness="2" VerticalAlignment="Center"
+                                              RenderTransformOrigin="0.5,0.5" Data="M12 3 A9,9 0 0 1 21 12" Margin="0,0,10,0">
+                                            <Path.RenderTransform>
+                                                <RotateTransform/>
+                                            </Path.RenderTransform>
+                                            <Path.Triggers>
+                                                <EventTrigger RoutedEvent="Loaded">
+                                                    <BeginStoryboard>
+                                                        <Storyboard>
+                                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                             From="0" To="360" Duration="0:0:0.8" RepeatBehavior="Forever"/>
+                                                        </Storyboard>
+                                                    </BeginStoryboard>
+                                                </EventTrigger>
+                                            </Path.Triggers>
+                                        </Path>
+                                        <TextBlock Text="{x:Static res:Strings.Download_FetchingInfo}" Style="{StaticResource BodyMutedStyle}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Grid>
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -667,11 +694,17 @@
                             </TextBlock>
                         </StackPanel>
 
-                        <Border Grid.Row="1" Style="{StaticResource CardStyle}" Margin="0,0,0,20" MaxWidth="560" HorizontalAlignment="Left">
+                        <Border Grid.Row="1" Style="{StaticResource CardStyle}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
+                                Effect="{DynamicResource ShadowSm}" Padding="16" Margin="0,0,0,20" MaxWidth="560" HorizontalAlignment="Left">
                             <StackPanel>
                                 <TextBlock Text="{x:Static res:Strings.Download_UrlLabel}" Style="{StaticResource FieldLabelStyle}"/>
-                                <TextBox Text="{Binding Download.UrlInput, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,12"
-                                         Tag="{x:Static res:Strings.Download_UrlWatermark}"/>
+                                <Grid Margin="0,6,0,12">
+                                    <Path Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource Neutral500Brush}" StrokeThickness="1.8"
+                                          HorizontalAlignment="Left" Margin="11,0,0,0" IsHitTestVisible="False"
+                                          Data="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+                                    <TextBox Text="{Binding Download.UrlInput, UpdateSourceTrigger=PropertyChanged}" Padding="34,8,11,8"
+                                             Tag="{x:Static res:Strings.Download_UrlWatermark}"/>
+                                </Grid>
                                 <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,0,0,12">
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton Content="{x:Static res:Strings.Download_FormatVideo}" GroupName="downloadformat2" Style="{StaticResource SegOptionFirstStyle}"
@@ -700,26 +733,41 @@
                                         <DataTemplate DataType="{x:Type vm:DownloadJobItemViewModel}">
                                             <Grid Margin="0,10,0,10">
                                                 <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
                                                     <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="60"/>
+                                                    <ColumnDefinition Width="70"/>
                                                     <ColumnDefinition Width="32"/>
                                                 </Grid.ColumnDefinitions>
-                                                <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceBrush}"/>
-                                                    <Border Style="{StaticResource TagBaseStyle}" Background="{DynamicResource Accent100Brush}" Margin="8,0,0,0"
-                                                            Visibility="{Binding IsFinishedSuccessfully, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                        <TextBlock Text="{Binding Status, Converter={StaticResource JobStatusLabelConverter}}" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Accent800Brush}"/>
+                                                <Grid Grid.Column="0" Width="56" Height="32" Margin="0,0,12,0">
+                                                    <Border Background="{DynamicResource Neutral100Brush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1">
+                                                        <Path Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Neutral600Brush}" StrokeThickness="1.6"
+                                                              Data="M12,3 A9,9 0 1 0 12.01,3 Z M10,8 L10,16 L16,12 Z"
+                                                              Visibility="{Binding ThumbnailPath, Converter={StaticResource ThumbnailFallbackVisibilityConverter}}"/>
                                                     </Border>
-                                                    <Border Style="{StaticResource TagBaseStyle}" BorderBrush="{DynamicResource Neutral400Brush}" BorderThickness="1" Background="Transparent" Margin="8,0,0,0"
-                                                            Visibility="{Binding IsFinishedWithError, Converter={StaticResource BoolToVisibilityConverter}}"
-                                                            ToolTip="{Binding ErrorMessage}">
-                                                        <TextBlock Text="{Binding Status, Converter={StaticResource JobStatusLabelConverter}}" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Neutral700Brush}"/>
+                                                    <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
+                                                            Visibility="{Binding ThumbnailPath, Converter={StaticResource NullToCollapsedConverter}}">
+                                                        <Image Source="{Binding ThumbnailPath}" Stretch="UniformToFill" Width="56" Height="32"/>
                                                     </Border>
+                                                </Grid>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceBrush}"/>
+                                                        <Border Style="{StaticResource TagBaseStyle}" Background="{DynamicResource Accent100Brush}" Margin="8,0,0,0"
+                                                                Visibility="{Binding IsFinishedSuccessfully, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                            <TextBlock Text="{Binding Status, Converter={StaticResource JobStatusLabelConverter}}" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Accent800Brush}"/>
+                                                        </Border>
+                                                        <Border Style="{StaticResource TagBaseStyle}" BorderBrush="{DynamicResource Neutral400Brush}" BorderThickness="1" Background="Transparent" Margin="8,0,0,0"
+                                                                Visibility="{Binding IsFinishedWithError, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                                ToolTip="{Binding ErrorMessage}">
+                                                            <TextBlock Text="{Binding Status, Converter={StaticResource JobStatusLabelConverter}}" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Neutral700Brush}"/>
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding MetaLabel}" Style="{StaticResource BodyMutedStyle}" FontSize="12" Margin="0,2,0,0"/>
                                                 </StackPanel>
-                                                <Border Grid.Column="1" Style="{StaticResource TagBaseStyle}" Background="{DynamicResource Neutral100Brush}" HorizontalAlignment="Left">
+                                                <Border Grid.Column="2" Style="{StaticResource TagBaseStyle}" Background="{DynamicResource Neutral100Brush}" HorizontalAlignment="Left">
                                                     <TextBlock Text="{Binding FormatLabel}" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Neutral800Brush}"/>
                                                 </Border>
-                                                <Button Grid.Column="2" Style="{StaticResource BtnIconStyle}" ToolTip="{x:Static res:Strings.Tooltip_RemoveFromQueue}"
+                                                <Button Grid.Column="3" Style="{StaticResource BtnIconStyle}" ToolTip="{x:Static res:Strings.Tooltip_RemoveFromQueue}"
                                                         Command="{Binding DataContext.Download.RemoveJobCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding JobId}">
                                                     <Path Width="15" Height="15" Stretch="Uniform" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="2"
@@ -760,23 +808,35 @@
                                         <DataTemplate DataType="{x:Type vm:DownloadJobItemViewModel}">
                                             <Grid Margin="0,12,0,12">
                                                 <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="60"/>
                                                     <ColumnDefinition Width="150"/>
                                                     <ColumnDefinition Width="32"/>
                                                 </Grid.ColumnDefinitions>
-                                                <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                                <Grid Grid.Column="0" Width="48" Height="27" Margin="0,0,12,0">
+                                                    <Border Background="{DynamicResource Neutral800Brush}" BorderBrush="{DynamicResource Neutral600Brush}" BorderThickness="1">
+                                                        <Path Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource Neutral400Brush}" StrokeThickness="1.6"
+                                                              Data="M12,3 A9,9 0 1 0 12.01,3 Z M10,8 L10,16 L16,12 Z"
+                                                              Visibility="{Binding ThumbnailPath, Converter={StaticResource ThumbnailFallbackVisibilityConverter}}"/>
+                                                    </Border>
+                                                    <Border BorderBrush="{DynamicResource Neutral600Brush}" BorderThickness="1"
+                                                            Visibility="{Binding ThumbnailPath, Converter={StaticResource NullToCollapsedConverter}}">
+                                                        <Image Source="{Binding ThumbnailPath}" Stretch="UniformToFill" Width="48" Height="27"/>
+                                                    </Border>
+                                                </Grid>
+                                                <StackPanel Grid.Column="1" Margin="0,0,16,0">
                                                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13.5" Foreground="{DynamicResource Neutral100Brush}" TextTrimming="CharacterEllipsis" Margin="0,0,0,6"/>
                                                     <ProgressBar Style="{StaticResource ApriProgressBarStyle}" Height="4"
                                                                  Minimum="0" Maximum="100" Value="{Binding ProgressPercent, Mode=OneWay}"/>
                                                 </StackPanel>
-                                                <TextBlock Grid.Column="1" Text="{Binding FormatLabel}" FontSize="12.5" Foreground="{DynamicResource Neutral400Brush}" VerticalAlignment="Center"/>
-                                                <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                <TextBlock Grid.Column="2" Text="{Binding FormatLabel}" FontSize="12.5" Foreground="{DynamicResource Neutral400Brush}" VerticalAlignment="Center"/>
+                                                <StackPanel Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding Status, Converter={StaticResource JobStatusLabelConverter}}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Neutral100Brush}" HorizontalAlignment="Right"
                                                                ToolTip="{Binding ErrorMessage}"/>
                                                     <TextBlock Text="{Binding ProgressLabel}" FontSize="11" Foreground="{DynamicResource Neutral500Brush}" HorizontalAlignment="Right" Margin="0,2,0,0"/>
                                                 </StackPanel>
-                                                <Button Grid.Column="3" Style="{StaticResource BtnIconStyle}" Foreground="{DynamicResource Neutral100Brush}"
+                                                <Button Grid.Column="4" Style="{StaticResource BtnIconStyle}" Foreground="{DynamicResource Neutral100Brush}"
                                                         ToolTip="{x:Static res:Strings.Tooltip_CancelJob}"
                                                         Visibility="{Binding CanCancel, Converter={StaticResource BoolToVisibilityConverter}}"
                                                         Command="{Binding DataContext.Download.CancelJobCommand, RelativeSource={RelativeSource AncestorType=Window}}"
