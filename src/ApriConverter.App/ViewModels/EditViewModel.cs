@@ -92,6 +92,9 @@ public partial class EditViewModel : ObservableObject
 
     public bool HasMultipleAudioTracks => AudioTrackCount > 1;
 
+    public string AudioTrackCountLabel => string.Format(Resources.Strings.Edit_AudioTracksFoundFormat, AudioTrackCount);
+    public string SpeedLabel => string.Format(Resources.Strings.Edit_SpeedFormat, SpeedFactor);
+
     public double PreviewDisplayHeight => Source.Width > 0 ? PreviewDisplayWidth * Source.Height / Source.Width : 270.0;
     private double DisplayScale => Source.Width > 0 ? PreviewDisplayWidth / Source.Width : 1.0;
 
@@ -128,6 +131,7 @@ public partial class EditViewModel : ObservableObject
     partial void OnSpeedFactorChanged(double value)
     {
         OnPropertyChanged(nameof(HasSpeedChange));
+        OnPropertyChanged(nameof(SpeedLabel));
         RecalculateEstimatedSize();
     }
 

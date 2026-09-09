@@ -351,5 +351,13 @@ namespace ApriConverter.App.Resources {
 
         public static string JobStatus_Cancelled => ResourceManager.GetString("JobStatus_Cancelled", resourceCulture)!;
 
+        public static string Settings_CurrentValueFormat => ResourceManager.GetString("Settings_CurrentValueFormat", resourceCulture)!;
+
+        public static string Benchmark_RealtimeFormat => ResourceManager.GetString("Benchmark_RealtimeFormat", resourceCulture)!;
+
+        public static string Edit_AudioTracksFoundFormat => ResourceManager.GetString("Edit_AudioTracksFoundFormat", resourceCulture)!;
+
+        public static string Edit_SpeedFormat => ResourceManager.GetString("Edit_SpeedFormat", resourceCulture)!;
+
     }
 }

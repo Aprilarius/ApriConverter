@@ -20,6 +20,7 @@
     <conv:QualityLevelEqualsConverter x:Key="QualityLevelEqualsConverter"/>
     <conv:ThumbnailFallbackVisibilityConverter x:Key="ThumbnailFallbackVisibilityConverter"/>
     <conv:JobStatusLabelConverter x:Key="JobStatusLabelConverter"/>
+    <conv:RealtimeMultiplierLabelConverter x:Key="RealtimeMultiplierLabelConverter"/>
     <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
 
     <!-- ==================== .hr — a strong 2px rule ==================== -->

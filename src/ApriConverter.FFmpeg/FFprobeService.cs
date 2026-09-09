@@ -93,7 +93,17 @@ public sealed class FFprobeService : IMediaProbe
             if (videoStream is null)
                 return CorruptedMediaFile(filePath);
 
-            var durationSeconds = double.Parse(format.GetProperty("duration").GetString()!, CultureInfo.InvariantCulture);
+            // Some containers (fragmented MP4, some WebM, output from third-party tools like AI
+            // upscalers) omit "format.duration" even though the file is perfectly valid — fall
+            // back to the video stream's own "duration" before giving up. Getting this wrong
+            // isn't just cosmetic: FFmpegProgressParser treats a zero total duration as "can't
+            // compute a percentage", so a file that lands here as Duration=0 converts/compresses
+            // correctly but its progress bar and ETA stay stuck at 0% for the whole run.
+            var durationText = TryGetPropertyString(format, "duration")
+                ?? TryGetPropertyString(videoStream.Value, "duration");
+            if (durationText is null)
+                return CorruptedMediaFile(filePath);
+            var durationSeconds = double.Parse(durationText, CultureInfo.InvariantCulture);
             // A container reporting a non-finite or absurdly large duration (malformed/corrupt
             // metadata) would otherwise make TimeSpan.FromSeconds throw OverflowException —
             // outside this method's catch filter — escaping ParseProbeJson entirely instead of
@@ -126,6 +136,11 @@ public sealed class FFprobeService : IMediaProbe
     }
 
     private static long SafeFileLength(string filePath) => File.Exists(filePath) ? new FileInfo(filePath).Length : 0;
+
+    /// <summary>Reads a string-valued JSON property if present, without throwing — ffprobe omits
+    /// several optional fields (format-level or per-stream) depending on the container.</summary>
+    private static string? TryGetPropertyString(JsonElement element, string propertyName) =>
+        element.TryGetProperty(propertyName, out var value) ? value.GetString() : null;
 
     private static MediaFile CorruptedMediaFile(string filePath) => new()
     {

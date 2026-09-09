@@ -1,4 +1,5 @@
 using System.IO;
+using ApriConverter.App.Utilities;
 using ApriConverter.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -14,28 +15,38 @@ public partial class JobItemViewModel : ObservableObject
     public string TargetLabel => _job.Encoding.Container.ToString().ToUpperInvariant();
     public string OutputFilePath => _job.OutputFilePath;
     public long SourceSizeBytes => _job.Source.FileSizeBytes;
-    public string SizeLabel => FormatSize(_job.Source.FileSizeBytes);
-
-    private static string FormatSize(long bytes)
-    {
-        const double mb = 1024.0 * 1024.0;
-        const double gb = mb * 1024.0;
-        return bytes >= gb
-            ? $"{bytes / gb:F1} GB"
-            : $"{bytes / mb:F0} MB";
-    }
+    public string SizeLabel => FileSizeFormatter.Format(_job.Source.FileSizeBytes);
 
     [ObservableProperty] private JobStatus _status;
 
     public bool CanEdit => Status == JobStatus.Queued;
 
-    partial void OnStatusChanged(JobStatus value) => OnPropertyChanged(nameof(CanEdit));
+    partial void OnStatusChanged(JobStatus value)
+    {
+        OnPropertyChanged(nameof(CanEdit));
+        OnPropertyChanged(nameof(ProgressLabel));
+    }
 
     [ObservableProperty] private double _progressPercent;
     [ObservableProperty] private TimeSpan? _eta;
     [ObservableProperty] private string? _errorMessage;
     [ObservableProperty] private bool _hasEdit;
     [ObservableProperty] private string? _thumbnailPath;
+
+    partial void OnProgressPercentChanged(double value) => OnPropertyChanged(nameof(ProgressLabel));
+    partial void OnEtaChanged(TimeSpan? value) => OnPropertyChanged(nameof(ProgressLabel));
+
+    /// <summary>"67% · 0:42" while running, blank otherwise. Previously the progress screens
+    /// showed only a thin 4px bar and a status word — no number and no time remaining anywhere,
+    /// so a long job looked indistinguishable from a stalled one. Every paid competitor
+    /// (Movavi, Wondershare) shows both.</summary>
+    public string ProgressLabel => Status == JobStatus.Running
+        ? Eta.HasValue ? $"{ProgressPercent:F0}% · {FormatEta(Eta.Value)}" : $"{ProgressPercent:F0}%"
+        : string.Empty;
+
+    private static string FormatEta(TimeSpan eta) => eta.TotalHours >= 1
+        ? $"{(int)eta.TotalHours}:{eta.Minutes:D2}:{eta.Seconds:D2}"
+        : $"{eta.Minutes}:{eta.Seconds:D2}";
 
     public JobItemViewModel(ConversionJob job)
     {

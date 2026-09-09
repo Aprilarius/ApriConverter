@@ -435,10 +435,14 @@ public partial class QueueViewModel : ObservableObject
             await _thumbnailService!.GenerateThumbnailAsync(mediaFile.FilePath, atTime, path);
             itemVm.ThumbnailPath = path;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // Best-effort — a missing thumbnail just means the queue row falls back to the generic
             // file icon (see MainWindow.xaml's Visibility="{Binding ThumbnailPath, ...}" fallback).
+            // Still logged: a silent catch with no trace at all made this genuinely undiagnosable
+            // the one time it actually failed (a probe-corrupted test fixture, not a real bug —
+            // but there was no way to tell that from the UI alone).
+            _logger.LogWarning(ex, "Thumbnail generation failed for {File}", mediaFile.FilePath);
         }
     }
 

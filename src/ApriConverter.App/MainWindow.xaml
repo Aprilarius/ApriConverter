@@ -13,7 +13,16 @@
         <shell:WindowChrome CaptionHeight="44" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
     </shell:WindowChrome.WindowChrome>
 
-    <Grid>
+    <!-- Background is set explicitly here, not left to the Window style's own Background setter
+         (Base.xaml still sets one, for the brief instant before this Grid first renders). A
+         WindowStyle="None" + WindowChrome window's own background fill does not reliably redraw
+         when the DynamicResource it's bound to changes at runtime — Border/Grid elements with an
+         explicit Background always do, since their own rendering is properly invalidated on a
+         resource-dictionary swap. Without this, switching Appearance mid-session left every
+         Border/TextBlock correctly repainted (Dark's SurfaceBrush/OnSurfaceBrush) while the big
+         expanse behind them stayed on the old (Light) background — exactly the "text turned
+         white but the page stayed white too" look this fixes. -->
+    <Grid Background="{DynamicResource BackgroundBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="44"/>
             <RowDefinition Height="*"/>
@@ -312,8 +321,10 @@
                                                                  Minimum="0" Maximum="100" Value="{Binding ProgressPercent, Mode=OneWay}"/>
                                                 </StackPanel>
                                                 <TextBlock Grid.Column="1" Text="{Binding SizeLabel}" FontSize="12.5" Foreground="{DynamicResource Neutral400Brush}" VerticalAlignment="Center"/>
-                                                <TextBlock Grid.Column="2" Text="{Binding Status, Converter={StaticResource JobStatusLabelConverter}}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Neutral100Brush}"
-                                                           HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                                <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Status, Converter={StaticResource JobStatusLabelConverter}}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Neutral100Brush}" HorizontalAlignment="Right"/>
+                                                    <TextBlock Text="{Binding ProgressLabel}" FontSize="11" Foreground="{DynamicResource Neutral500Brush}" HorizontalAlignment="Right" Margin="0,2,0,0"/>
+                                                </StackPanel>
                                             </Grid>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
@@ -375,7 +386,10 @@
 
                         <StackPanel Grid.Row="0" Margin="0,0,0,16">
                             <TextBlock Text="{x:Static res:Strings.Compress_Title}" Style="{StaticResource H1Style}" Margin="0,0,0,4"/>
-                            <TextBlock Text="{Binding CompressQueue.Items.Count, StringFormat='{}{0} файл(ов) в очереди'}" Style="{StaticResource BodyMutedStyle}"/>
+                            <TextBlock Style="{StaticResource BodyMutedStyle}">
+                                <Run Text="{Binding CompressQueue.Items.Count, Mode=OneWay}"/>
+                                <Run Text="{x:Static res:Strings.Convert_FilesQueuedSuffix}"/>
+                            </TextBlock>
                         </StackPanel>
 
                         <Border Grid.Row="1" Style="{StaticResource CardStyle}" Margin="0,0,0,20">
@@ -501,8 +515,10 @@
                                                                  Minimum="0" Maximum="100" Value="{Binding ProgressPercent, Mode=OneWay}"/>
                                                 </StackPanel>
                                                 <TextBlock Grid.Column="1" Text="{Binding SizeLabel}" FontSize="12.5" Foreground="{DynamicResource Neutral400Brush}" VerticalAlignment="Center"/>
-                                                <TextBlock Grid.Column="2" Text="{Binding Status, Converter={StaticResource JobStatusLabelConverter}}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Neutral100Brush}"
-                                                           HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                                <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Status, Converter={StaticResource JobStatusLabelConverter}}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Neutral100Brush}" HorizontalAlignment="Right"/>
+                                                    <TextBlock Text="{Binding ProgressLabel}" FontSize="11" Foreground="{DynamicResource Neutral500Brush}" HorizontalAlignment="Right" Margin="0,2,0,0"/>
+                                                </StackPanel>
                                             </Grid>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
@@ -651,7 +667,7 @@
                                         <RadioButton Content="4" GroupName="conc" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.SimultaneousConversions, Converter={StaticResource IntEqualsConverter}, ConverterParameter=4}"/>
                                     </StackPanel>
                                 </Border>
-                                <TextBlock Text="{Binding Settings.SimultaneousConversions, StringFormat='Текущее значение: {0}'}" Style="{StaticResource BodyMutedStyle}" FontSize="11" Margin="0,4,0,0" HorizontalAlignment="Right"/>
+                                <TextBlock Text="{Binding Settings.SimultaneousConversionsLabel}" Style="{StaticResource BodyMutedStyle}" FontSize="11" Margin="0,4,0,0" HorizontalAlignment="Right"/>
                             </StackPanel>
                         </Grid>
                         <Border Style="{StaticResource HrStyle}" Height="1" Margin="0,0,0,16"/>
@@ -673,7 +689,7 @@
                                         <RadioButton Content="4" GroupName="gpuconc" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Settings.MaxSimultaneousGpuJobs, Converter={StaticResource IntEqualsConverter}, ConverterParameter=4}"/>
                                     </StackPanel>
                                 </Border>
-                                <TextBlock Text="{Binding Settings.MaxSimultaneousGpuJobs, StringFormat='Текущее значение: {0}'}" Style="{StaticResource BodyMutedStyle}" FontSize="11" Margin="0,4,0,0" HorizontalAlignment="Right"/>
+                                <TextBlock Text="{Binding Settings.MaxSimultaneousGpuJobsLabel}" Style="{StaticResource BodyMutedStyle}" FontSize="11" Margin="0,4,0,0" HorizontalAlignment="Right"/>
                             </StackPanel>
                         </Grid>
                         <Border Style="{StaticResource HrStyle}" Height="1" Margin="0,0,0,16"/>
@@ -741,7 +757,7 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Text="{Binding EncoderLabel}" FontSize="13" Foreground="{DynamicResource OnSurfaceBrush}"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding RealtimeMultiplier, StringFormat='{}{0:F1}x realtime'}" FontFamily="{DynamicResource BodyFontFamily}" FontSize="13" Foreground="{DynamicResource AccentBrush}"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding RealtimeMultiplier, Converter={StaticResource RealtimeMultiplierLabelConverter}}" FontFamily="{DynamicResource BodyFontFamily}" FontSize="13" Foreground="{DynamicResource AccentBrush}"/>
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -1014,7 +1030,7 @@
 
                                 <Expander Header="{x:Static res:Strings.Edit_AudioTitle}" Margin="0,0,0,12">
                                     <StackPanel Margin="0,12,0,0">
-                                        <TextBlock Text="{Binding Editor.AudioTrackCount, StringFormat='Найдено аудиодорожек: {0}'}" Style="{StaticResource BodyMutedStyle}" Margin="0,0,0,8"/>
+                                        <TextBlock Text="{Binding Editor.AudioTrackCountLabel}" Style="{StaticResource BodyMutedStyle}" Margin="0,0,0,8"/>
                                         <StackPanel Visibility="{Binding Editor.HasMultipleAudioTracks, Converter={StaticResource BoolToVisibilityConverter}}">
                                             <TextBlock Text="{x:Static res:Strings.Edit_AudioTrack}" Style="{StaticResource FieldLabelStyle}"/>
                                             <ComboBox ItemsSource="{Binding Editor.AudioTrackOptions}" SelectedItem="{Binding Editor.AudioTrackIndex}" Margin="0,0,0,8">
@@ -1061,7 +1077,7 @@
 
                                 <Expander Header="{x:Static res:Strings.Edit_SpeedTitle}" IsExpanded="{Binding Editor.HasSpeedChange, Mode=OneWay}" Margin="0,0,0,12">
                                     <StackPanel Margin="0,12,0,0">
-                                        <TextBlock Text="{Binding Editor.SpeedFactor, StringFormat='Скорость: {0:F2}x'}" Style="{StaticResource FieldLabelStyle}"/>
+                                        <TextBlock Text="{Binding Editor.SpeedLabel}" Style="{StaticResource FieldLabelStyle}"/>
                                         <Slider Minimum="0.5" Maximum="2.0" Value="{Binding Editor.SpeedFactor}" TickFrequency="0.1" IsSnapToTickEnabled="True"/>
                                     </StackPanel>
                                 </Expander>

@@ -555,4 +555,16 @@
   <data name="JobStatus_Cancelled" xml:space="preserve">
     <value>Отменено</value>
   </data>
+  <data name="Settings_CurrentValueFormat" xml:space="preserve">
+    <value>Текущее значение: {0}</value>
+  </data>
+  <data name="Benchmark_RealtimeFormat" xml:space="preserve">
+    <value>{0:F1}x в реальном времени</value>
+  </data>
+  <data name="Edit_AudioTracksFoundFormat" xml:space="preserve">
+    <value>Найдено аудиодорожек: {0}</value>
+  </data>
+  <data name="Edit_SpeedFormat" xml:space="preserve">
+    <value>Скорость: {0:F2}x</value>
+  </data>
 </root>

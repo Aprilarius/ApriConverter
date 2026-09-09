@@ -77,6 +77,49 @@ public class FFprobeServiceTests
     }
 
     [Fact]
+    public void ParseProbeJson_MissingFormatDuration_FallsBackToVideoStreamDuration()
+    {
+        // Some containers (fragmented MP4, some WebM, output from certain third-party tools
+        // like AI upscalers) omit "format.duration" entirely even though the file is perfectly
+        // valid and plays fine — ffprobe still reports a per-stream duration in that case.
+        // Previously this made the whole file look "corrupted" (Duration=0, Width=0, Height=0),
+        // which in turn made conversion progress get stuck at 0% forever: FFmpegProgressParser
+        // treats a zero total duration as "can't compute a percentage".
+        var json = """
+        {
+          "streams": [
+            { "codec_type": "video", "codec_name": "h264", "width": 1920, "height": 1080, "duration": "42.5" }
+          ],
+          "format": { "size": "1000", "bit_rate": "500000" }
+        }
+        """;
+
+        var mediaFile = FFprobeService.ParseProbeJson("C:\\no_format_duration.mp4", json);
+
+        mediaFile.IsCorrupted.Should().BeFalse();
+        mediaFile.Duration.Should().Be(TimeSpan.FromSeconds(42.5));
+        mediaFile.Width.Should().Be(1920);
+        mediaFile.Height.Should().Be(1080);
+    }
+
+    [Fact]
+    public void ParseProbeJson_NeitherFormatNorStreamDuration_ReturnsCorruptedMediaFile()
+    {
+        var json = """
+        {
+          "streams": [
+            { "codec_type": "video", "codec_name": "h264", "width": 1920, "height": 1080 }
+          ],
+          "format": { "size": "1000", "bit_rate": "500000" }
+        }
+        """;
+
+        var mediaFile = FFprobeService.ParseProbeJson("C:\\truly_no_duration.mp4", json);
+
+        mediaFile.IsCorrupted.Should().BeTrue();
+    }
+
+    [Fact]
     public void ParseProbeJson_NoAudioStream_AudioTrackCountIsZero()
     {
         var json = """{ "streams": [ { "codec_type": "video", "codec_name": "h264", "width": 640, "height": 480 } ], "format": { "duration": "1.0", "size": "1", "bit_rate": "1" } }""";

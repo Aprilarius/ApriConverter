@@ -496,4 +496,16 @@
   <data name="JobStatus_Cancelled" xml:space="preserve">
     <value>Cancelled</value>
   </data>
+  <data name="Settings_CurrentValueFormat" xml:space="preserve">
+    <value>Current value: {0}</value>
+  </data>
+  <data name="Benchmark_RealtimeFormat" xml:space="preserve">
+    <value>{0:F1}x realtime</value>
+  </data>
+  <data name="Edit_AudioTracksFoundFormat" xml:space="preserve">
+    <value>Audio tracks found: {0}</value>
+  </data>
+  <data name="Edit_SpeedFormat" xml:space="preserve">
+    <value>Speed: {0:F2}x</value>
+  </data>
 </root>

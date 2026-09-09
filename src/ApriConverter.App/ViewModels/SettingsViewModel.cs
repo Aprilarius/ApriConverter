@@ -37,6 +37,12 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private int _maxSimultaneousGpuJobs = 1;
     [ObservableProperty] private bool _justSaved;
 
+    public string SimultaneousConversionsLabel => string.Format(Strings.Settings_CurrentValueFormat, SimultaneousConversions);
+    public string MaxSimultaneousGpuJobsLabel => string.Format(Strings.Settings_CurrentValueFormat, MaxSimultaneousGpuJobs);
+
+    partial void OnSimultaneousConversionsChanged(int value) => OnPropertyChanged(nameof(SimultaneousConversionsLabel));
+    partial void OnMaxSimultaneousGpuJobsChanged(int value) => OnPropertyChanged(nameof(MaxSimultaneousGpuJobsLabel));
+
     public SettingsViewModel(ISettingsStore settingsStore, MainViewModel mainViewModel)
     {
         _settingsStore = settingsStore;
