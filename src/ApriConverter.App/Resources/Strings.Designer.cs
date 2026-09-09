@@ -397,6 +397,8 @@ namespace ApriConverter.App.Resources {
 
         public static string JobStatus_Running => ResourceManager.GetString("JobStatus_Running", resourceCulture)!;
 
+        public static string JobStatus_Downloading => ResourceManager.GetString("JobStatus_Downloading", resourceCulture)!;
+
         public static string JobStatus_Paused => ResourceManager.GetString("JobStatus_Paused", resourceCulture)!;
 
         public static string JobStatus_Completed => ResourceManager.GetString("JobStatus_Completed", resourceCulture)!;

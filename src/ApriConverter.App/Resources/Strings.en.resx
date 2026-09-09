@@ -565,6 +565,9 @@
   <data name="JobStatus_Running" xml:space="preserve">
     <value>Running</value>
   </data>
+  <data name="JobStatus_Downloading" xml:space="preserve">
+    <value>Downloading</value>
+  </data>
   <data name="JobStatus_Paused" xml:space="preserve">
     <value>Paused</value>
   </data>

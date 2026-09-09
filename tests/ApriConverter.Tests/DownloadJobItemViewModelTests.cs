@@ -66,4 +66,69 @@ public class DownloadJobItemViewModelTests
 
         vm.MetaLabel.Should().BeEmpty();
     }
+
+    [Fact]
+    public void StatusLabel_Running_ReadsDownloadingNotConverting()
+    {
+        // Regression test: JobStatusLabelConverter's Russian "Running" text is Convert/Compress-
+        // specific ("Идёт конвертация") — a Download row must never show that.
+        var job = MakeJob();
+        job.Status = JobStatus.Running;
+        var vm = new DownloadJobItemViewModel(job);
+
+        vm.StatusLabel.Should().NotBe("Идёт конвертация");
+    }
+
+    [Theory]
+    [InlineData(JobStatus.Queued)]
+    [InlineData(JobStatus.Paused)]
+    [InlineData(JobStatus.Completed)]
+    [InlineData(JobStatus.Failed)]
+    [InlineData(JobStatus.Cancelled)]
+    public void StatusLabel_NonRunningStatuses_AreNeverEmpty(JobStatus status)
+    {
+        var job = MakeJob();
+        job.Status = status;
+        var vm = new DownloadJobItemViewModel(job);
+
+        vm.StatusLabel.Should().NotBeNullOrEmpty();
+    }
+
+    [Fact]
+    public void TransferStatsLabel_Running_WithSizeAndSpeed_CombinesBoth()
+    {
+        var job = MakeJob();
+        job.Status = JobStatus.Running;
+        job.DownloadedBytes = 12_000_000;
+        job.TotalBytes = 27_000_000;
+        job.SpeedBytesPerSecond = 3_000_000;
+        var vm = new DownloadJobItemViewModel(job);
+
+        vm.TransferStatsLabel.Should().Contain("/").And.Contain("/s");
+    }
+
+    [Fact]
+    public void TransferStatsLabel_NotRunning_IsEmptyEvenWithStoredBytes()
+    {
+        var job = MakeJob();
+        job.Status = JobStatus.Completed;
+        job.DownloadedBytes = 12_000_000;
+        job.TotalBytes = 12_000_000;
+        var vm = new DownloadJobItemViewModel(job);
+
+        vm.TransferStatsLabel.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void TransferStatsLabel_Running_NoTotalBytesYet_OmitsSizeButKeepsSpeed()
+    {
+        var job = MakeJob();
+        job.Status = JobStatus.Running;
+        job.DownloadedBytes = 500_000;
+        job.TotalBytes = null;
+        job.SpeedBytesPerSecond = 900_000;
+        var vm = new DownloadJobItemViewModel(job);
+
+        vm.TransferStatsLabel.Should().NotContain(" / ").And.Contain("/s");
+    }
 }

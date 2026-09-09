@@ -16,4 +16,12 @@ public sealed class DownloadJob
     public double ProgressPercent { get; set; }
     public TimeSpan? Eta { get; set; }
     public string? ErrorMessage { get; set; }
+
+    /// <summary>Transfer stats from the most recent DownloadProgress report — bytes downloaded so
+    /// far in the current stream, the current stream's total size (yt-dlp reports these per
+    /// video/audio stream separately for a bestvideo+bestaudio download, so both can visibly
+    /// reset partway through a two-stream job), and the current instantaneous speed.</summary>
+    public long DownloadedBytes { get; set; }
+    public long? TotalBytes { get; set; }
+    public double SpeedBytesPerSecond { get; set; }
 }

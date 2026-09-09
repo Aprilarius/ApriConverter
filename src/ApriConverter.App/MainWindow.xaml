@@ -754,12 +754,12 @@
                                                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceBrush}"/>
                                                         <Border Style="{StaticResource TagBaseStyle}" Background="{DynamicResource Accent100Brush}" Margin="8,0,0,0"
                                                                 Visibility="{Binding IsFinishedSuccessfully, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                            <TextBlock Text="{Binding Status, Converter={StaticResource JobStatusLabelConverter}}" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Accent800Brush}"/>
+                                                            <TextBlock Text="{Binding StatusLabel}" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Accent800Brush}"/>
                                                         </Border>
                                                         <Border Style="{StaticResource TagBaseStyle}" BorderBrush="{DynamicResource Neutral400Brush}" BorderThickness="1" Background="Transparent" Margin="8,0,0,0"
                                                                 Visibility="{Binding IsFinishedWithError, Converter={StaticResource BoolToVisibilityConverter}}"
                                                                 ToolTip="{Binding ErrorMessage}">
-                                                            <TextBlock Text="{Binding Status, Converter={StaticResource JobStatusLabelConverter}}" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Neutral700Brush}"/>
+                                                            <TextBlock Text="{Binding StatusLabel}" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Neutral700Brush}"/>
                                                         </Border>
                                                     </StackPanel>
                                                     <TextBlock Text="{Binding MetaLabel}" Style="{StaticResource BodyMutedStyle}" FontSize="12" Margin="0,2,0,0"/>
@@ -827,12 +827,13 @@
                                                 </Grid>
                                                 <StackPanel Grid.Column="1" Margin="0,0,16,0">
                                                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13.5" Foreground="{DynamicResource Neutral100Brush}" TextTrimming="CharacterEllipsis" Margin="0,0,0,6"/>
-                                                    <ProgressBar Style="{StaticResource ApriProgressBarStyle}" Height="4"
+                                                    <ProgressBar Style="{StaticResource ApriProgressBarStyle}" Height="4" Margin="0,0,0,4"
                                                                  Minimum="0" Maximum="100" Value="{Binding ProgressPercent, Mode=OneWay}"/>
+                                                    <TextBlock Text="{Binding TransferStatsLabel}" FontSize="11.5" Foreground="{DynamicResource Neutral500Brush}" TextTrimming="CharacterEllipsis"/>
                                                 </StackPanel>
                                                 <TextBlock Grid.Column="2" Text="{Binding FormatLabel}" FontSize="12.5" Foreground="{DynamicResource Neutral400Brush}" VerticalAlignment="Center"/>
                                                 <StackPanel Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Status, Converter={StaticResource JobStatusLabelConverter}}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Neutral100Brush}" HorizontalAlignment="Right"
+                                                    <TextBlock Text="{Binding StatusLabel}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Neutral100Brush}" HorizontalAlignment="Right"
                                                                ToolTip="{Binding ErrorMessage}"/>
                                                     <TextBlock Text="{Binding ProgressLabel}" FontSize="11" Foreground="{DynamicResource Neutral500Brush}" HorizontalAlignment="Right" Margin="0,2,0,0"/>
                                                 </StackPanel>

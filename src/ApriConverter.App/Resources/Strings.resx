@@ -624,6 +624,9 @@
   <data name="JobStatus_Running" xml:space="preserve">
     <value>Идёт конвертация</value>
   </data>
+  <data name="JobStatus_Downloading" xml:space="preserve">
+    <value>Скачивается</value>
+  </data>
   <data name="JobStatus_Paused" xml:space="preserve">
     <value>Пауза</value>
   </data>

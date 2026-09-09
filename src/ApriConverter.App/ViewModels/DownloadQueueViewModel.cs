@@ -202,6 +202,9 @@ public partial class DownloadQueueViewModel : ObservableObject
         {
             job.ProgressPercent = p.PercentComplete;
             job.Eta = p.Eta;
+            job.DownloadedBytes = p.DownloadedBytes;
+            job.TotalBytes = p.TotalBytes;
+            job.SpeedBytesPerSecond = p.SpeedBytesPerSecond;
             RecalculateOverallProgress();
             itemVm.RefreshFromJob();
         });

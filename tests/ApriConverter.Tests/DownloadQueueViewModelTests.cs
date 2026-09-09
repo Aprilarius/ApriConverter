@@ -21,10 +21,14 @@ internal sealed class ControllableYtDlpService : IYtDlpService
         return Task.FromResult(InfoToReturn);
     }
 
+    public DownloadProgress? ProgressToReportBeforeCompleting { get; set; }
+
     public async Task DownloadAsync(DownloadJob job, IProgress<DownloadProgress> progress, CancellationToken cancellationToken = default)
     {
         DownloadedJobs.Add(job);
         if (ThrowOnDownload is not null) throw ThrowOnDownload;
+        if (ProgressToReportBeforeCompleting is not null)
+            progress.Report(ProgressToReportBeforeCompleting);
         if (BlockDownloadUntil is not null)
         {
             using var registration = cancellationToken.Register(() => BlockDownloadUntil.TrySetCanceled(cancellationToken));
@@ -240,6 +244,29 @@ public class DownloadQueueViewModelTests
         await WaitUntil(() => vm.Items[0].Status == JobStatus.Cancelled);
 
         vm.Items[0].Status.Should().Be(JobStatus.Cancelled);
+    }
+
+    [Fact]
+    public async Task StartQueueAsync_ProgressReport_PropagatesBytesAndSpeedToTheQueueItem()
+    {
+        var tempDir = CreateTempDir();
+        var block = new TaskCompletionSource<bool>();
+        var service = new ControllableYtDlpService
+        {
+            BlockDownloadUntil = block,
+            ProgressToReportBeforeCompleting = new DownloadProgress(45, 12_000_000, 27_000_000, 3_000_000, TimeSpan.FromSeconds(30))
+        };
+        var vm = MakeViewModel(service, tempDir);
+        await vm.AddUrlAsync("https://www.youtube.com/watch?v=abc");
+
+        await vm.StartQueueAsync();
+        await WaitUntil(() => vm.Items[0].DownloadedBytes == 12_000_000);
+
+        vm.Items[0].TotalBytes.Should().Be(27_000_000);
+        vm.Items[0].SpeedBytesPerSecond.Should().Be(3_000_000);
+        vm.Items[0].TransferStatsLabel.Should().NotBeEmpty();
+
+        block.TrySetResult(true);
     }
 
     [Fact]
