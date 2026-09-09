@@ -511,4 +511,55 @@ public class OutputSettingsViewModelTests
         vm.SelectedQualityLevel.Should().Be(QualityLevel.High);
         vm.VideoBitrateKbps.Should().Be(8000);
     }
+
+    [Fact]
+    public void CancelDialog_AfterOpeningNormally_RestoresSelectedQualityLevelNotJustBitrates()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests())
+        {
+            SelectedQualityLevel = QualityLevel.High
+        };
+        vm.OpenDialogCommand.Execute(null);
+        vm.VideoBitrateKbps = 2222; // simulates the user touching the exact-kbps slider while the dialog is open
+
+        vm.CancelDialogCommand.Execute(null);
+
+        vm.SelectedQualityLevel.Should().Be(QualityLevel.High, "Cancel must restore the quality level, not just the raw bitrate");
+        vm.VideoBitrateKbps.Should().Be(8000);
+    }
+
+    [Fact]
+    public void OpenDialogForJob_WhenGlobalTargetSizeModeIsOn_SeedsTheJobsExactBitrateNotATargetSizeDerivedOne()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests())
+        {
+            SourceDuration = TimeSpan.FromSeconds(60),
+            TargetSizeMode = true,
+            TargetSizeMb = 10
+        };
+        var jobEncoding = new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 9000, AudioBitrateKbps = 128 };
+
+        vm.OpenDialogForJob(Guid.NewGuid(), jobEncoding);
+
+        vm.TargetSizeMode.Should().BeFalse();
+        vm.VideoBitrateKbps.Should().Be(9000, "the job's own exact bitrate must survive, not get overwritten by a target-size recalculation");
+    }
+
+    [Fact]
+    public void SelectedQualityLevel_SetToOriginalBeforeAnyFileProbed_ReDerivesOnceSourceBitrateIsKnown()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests())
+        {
+            SelectedQualityLevel = QualityLevel.Original
+        };
+        vm.VideoBitrateKbps.Should().Be(4000, "no source is known yet, so the fallback applies");
+
+        vm.OnFileProbed(new MediaFile
+        {
+            FilePath = "C:\\video.mp4", Duration = TimeSpan.FromSeconds(60), Width = 1920, Height = 1080,
+            VideoCodecName = "h264", BitrateBps = 7_200_000, FileSizeBytes = 1
+        });
+
+        vm.VideoBitrateKbps.Should().Be(7200, "Original should re-derive from the now-known source bitrate");
+    }
 }

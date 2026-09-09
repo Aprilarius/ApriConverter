@@ -103,6 +103,7 @@ public partial class QueueViewModel : ObservableObject
     {
         if (!_jobsById.TryGetValue(jobId, out var job)) return;
         job.Encoding = encoding;
+        job.HasEncodingOverride = true;
         Items.First(i => i.JobId == jobId).RefreshFromJob();
     }
 
@@ -171,18 +172,21 @@ public partial class QueueViewModel : ObservableObject
         // live panel here could silently turn a job SelectNextRunnableJob scheduled as "CPU"
         // into a real GPU job the moment it starts, exceeding MaxSimultaneousGpuJobs in
         // practice even though the scheduler correctly enforced the limit at selection time.
-        var liveSettings = _jobDefaults.BuildEncodingSettings(job.Source);
-        job.Encoding = job.Encoding with
+        if (!job.HasEncodingOverride)
         {
-            Container = liveSettings.Container,
-            VideoCodec = liveSettings.VideoCodec,
-            AudioCodec = liveSettings.AudioCodec,
-            Width = liveSettings.Width,
-            Height = liveSettings.Height,
-            VideoBitrateKbps = liveSettings.VideoBitrateKbps,
-            AudioBitrateKbps = liveSettings.AudioBitrateKbps,
-            Fps = liveSettings.Fps
-        };
+            var liveSettings = _jobDefaults.BuildEncodingSettings(job.Source);
+            job.Encoding = job.Encoding with
+            {
+                Container = liveSettings.Container,
+                VideoCodec = liveSettings.VideoCodec,
+                AudioCodec = liveSettings.AudioCodec,
+                Width = liveSettings.Width,
+                Height = liveSettings.Height,
+                VideoBitrateKbps = liveSettings.VideoBitrateKbps,
+                AudioBitrateKbps = liveSettings.AudioBitrateKbps,
+                Fps = liveSettings.Fps
+            };
+        }
         job.OutputFilePath = BuildOutputPath(job.Source, job.Encoding, job.Id);
 
         job.Status = JobStatus.Running;
@@ -297,7 +301,17 @@ public partial class QueueViewModel : ObservableObject
         if (!_queue.Remove(jobId)) return;
         _jobsById.Remove(jobId);
         var item = Items.FirstOrDefault(i => i.JobId == jobId);
-        if (item is not null) Items.Remove(item);
+        if (item is null) return;
+        if (item.ThumbnailPath is string thumbnailPath)
+        {
+            // Rows that are never explicitly removed (app closed with them still listed) still
+            // leak their thumbnail — an app-exit-wide sweep of apriconverter-queuethumb-*.jpg is
+            // a reasonable follow-up, out of scope for this fix.
+            try { File.Delete(thumbnailPath); }
+            catch (IOException) { /* best-effort — WPF's Image binding may still hold the file open */ }
+            catch (UnauthorizedAccessException) { /* best-effort */ }
+        }
+        Items.Remove(item);
     }
 
     [RelayCommand]

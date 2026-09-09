@@ -952,4 +952,62 @@ public class QueueViewModelTests
         vm.IsQueuePaused.Should().BeFalse();
         vm.Items[0].Status.Should().NotBe(JobStatus.Paused);
     }
+
+    [Fact]
+    public async Task RunJobAsync_JobWithEncodingOverride_KeepsOverriddenEncodingThroughTheRun()
+    {
+        var vm = MakeViewModel();
+        await vm.AddFileCommand.ExecuteAsync("C:\\video.mp4");
+        var jobId = vm.Items[0].JobId;
+        var overriddenEncoding = new EncodingSettings
+        {
+            Container = ContainerFormat.Mkv, VideoCodec = VideoCodec.H265, AudioCodec = AudioCodec.Aac,
+            VideoBitrateKbps = 9000, AudioBitrateKbps = 192
+        };
+
+        vm.SetJobEncoding(jobId, overriddenEncoding);
+        await vm.StartQueueCommand.ExecuteAsync(null);
+        await WaitForTerminalStatusAsync(vm.Items[0]);
+
+        vm.GetJob(jobId)!.Encoding.Container.Should().Be(ContainerFormat.Mkv);
+        vm.GetJob(jobId)!.Encoding.VideoBitrateKbps.Should().Be(9000);
+    }
+
+    [Fact]
+    public async Task RunJobAsync_JobWithoutEncodingOverride_StillPicksUpLaterGlobalSettingsChanges()
+    {
+        // Regression guard for the Phase 1 behavior this fix must NOT break: a job added before
+        // a global settings change still reflects that change when it actually starts running.
+        var (vm, outputSettings) = MakeViewModelWithSettings();
+        await vm.AddFileCommand.ExecuteAsync("C:\\video.mp4");
+        var jobId = vm.Items[0].JobId;
+
+        outputSettings.Container = ContainerFormat.WebM;
+        await vm.StartQueueCommand.ExecuteAsync(null);
+        await WaitForTerminalStatusAsync(vm.Items[0]);
+
+        vm.GetJob(jobId)!.Encoding.Container.Should().Be(ContainerFormat.WebM);
+    }
+
+    [Fact]
+    public async Task RemoveJob_JobHasAThumbnail_DeletesTheThumbnailFile()
+    {
+        var thumbnailPath = Path.Combine(Path.GetTempPath(), $"apriconverter-removetest-thumb-{Guid.NewGuid()}.jpg");
+        File.WriteAllBytes(thumbnailPath, new byte[] { 1 });
+        try
+        {
+            var vm = MakeViewModel();
+            await vm.AddFileCommand.ExecuteAsync("C:\\video.mp4");
+            var jobId = vm.Items[0].JobId;
+            vm.Items[0].ThumbnailPath = thumbnailPath; // simulate the fire-and-forget generation having already completed
+
+            vm.RemoveJobCommand.Execute(jobId);
+
+            File.Exists(thumbnailPath).Should().BeFalse();
+        }
+        finally
+        {
+            if (File.Exists(thumbnailPath)) File.Delete(thumbnailPath);
+        }
+    }
 }

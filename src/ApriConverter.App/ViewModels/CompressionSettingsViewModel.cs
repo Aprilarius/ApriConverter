@@ -79,6 +79,8 @@ public partial class CompressionSettingsViewModel : ObservableObject, IJobDefaul
     {
         LastProbedDuration = mediaFile.Duration;
         SourceBitrateBps = mediaFile.BitrateBps;
+        if (SelectedQualityLevel == QualityLevel.Original)
+            OnSelectedQualityLevelChanged(QualityLevel.Original);
         RecalculateEstimate();
     }
 

@@ -178,7 +178,8 @@ public partial class OutputSettingsViewModel : ObservableObject, IJobDefaultsSou
     private readonly record struct DialogSnapshot(
         Preset? SelectedPreset, ContainerFormat Container, VideoCodec VideoCodec, AudioCodec AudioCodec,
         int? Width, int? Height, double? Fps, string OutputFolder,
-        bool TargetSizeMode, int TargetSizeMb, int VideoBitrateKbps, int AudioBitrateKbps);
+        bool TargetSizeMode, int TargetSizeMb, int VideoBitrateKbps, int AudioBitrateKbps,
+        QualityLevel SelectedQualityLevel);
 
     /// <summary>Set by OpenDialogForJob, cleared whenever the dialog closes (Apply or Cancel) —
     /// while set, ApplyDialog raises JobEncodingRequested for this one job instead of leaving the
@@ -191,7 +192,7 @@ public partial class OutputSettingsViewModel : ObservableObject, IJobDefaultsSou
     private void OpenDialog()
     {
         _dialogSnapshot = new DialogSnapshot(SelectedPreset, Container, VideoCodec, AudioCodec, Width, Height, Fps, OutputFolder,
-            TargetSizeMode, TargetSizeMb, VideoBitrateKbps, AudioBitrateKbps);
+            TargetSizeMode, TargetSizeMb, VideoBitrateKbps, AudioBitrateKbps, SelectedQualityLevel);
         IsDialogOpen = true;
     }
 
@@ -200,8 +201,9 @@ public partial class OutputSettingsViewModel : ObservableObject, IJobDefaultsSou
     public void OpenDialogForJob(Guid jobId, EncodingSettings currentEncoding)
     {
         _dialogSnapshot = new DialogSnapshot(SelectedPreset, Container, VideoCodec, AudioCodec, Width, Height, Fps, OutputFolder,
-            TargetSizeMode, TargetSizeMb, VideoBitrateKbps, AudioBitrateKbps);
+            TargetSizeMode, TargetSizeMb, VideoBitrateKbps, AudioBitrateKbps, SelectedQualityLevel);
         _targetJobId = jobId;
+        TargetSizeMode = false;
         Container = currentEncoding.Container;
         VideoCodec = currentEncoding.VideoCodec;
         AudioCodec = currentEncoding.AudioCodec;
@@ -223,18 +225,27 @@ public partial class OutputSettingsViewModel : ObservableObject, IJobDefaultsSou
             // NEXT newly-added file would otherwise pick up.
             if (_dialogSnapshot is DialogSnapshot snapshot)
             {
-                SelectedPreset = snapshot.SelectedPreset;
-                Container = snapshot.Container;
-                VideoCodec = snapshot.VideoCodec;
-                AudioCodec = snapshot.AudioCodec;
-                Width = snapshot.Width;
-                Height = snapshot.Height;
-                Fps = snapshot.Fps;
-                OutputFolder = snapshot.OutputFolder;
-                TargetSizeMode = snapshot.TargetSizeMode;
-                TargetSizeMb = snapshot.TargetSizeMb;
-                AudioBitrateKbps = snapshot.AudioBitrateKbps;
-                VideoBitrateKbps = snapshot.VideoBitrateKbps;
+                _isApplyingQualityLevel = true;
+                try
+                {
+                    SelectedPreset = snapshot.SelectedPreset;
+                    Container = snapshot.Container;
+                    VideoCodec = snapshot.VideoCodec;
+                    AudioCodec = snapshot.AudioCodec;
+                    Width = snapshot.Width;
+                    Height = snapshot.Height;
+                    Fps = snapshot.Fps;
+                    OutputFolder = snapshot.OutputFolder;
+                    TargetSizeMode = snapshot.TargetSizeMode;
+                    TargetSizeMb = snapshot.TargetSizeMb;
+                    AudioBitrateKbps = snapshot.AudioBitrateKbps;
+                    VideoBitrateKbps = snapshot.VideoBitrateKbps;
+                    SelectedQualityLevel = snapshot.SelectedQualityLevel;
+                }
+                finally
+                {
+                    _isApplyingQualityLevel = false;
+                }
             }
             _targetJobId = null;
         }
@@ -247,21 +258,30 @@ public partial class OutputSettingsViewModel : ObservableObject, IJobDefaultsSou
     {
         if (_dialogSnapshot is DialogSnapshot snapshot)
         {
-            SelectedPreset = snapshot.SelectedPreset;
-            Container = snapshot.Container;
-            VideoCodec = snapshot.VideoCodec;
-            AudioCodec = snapshot.AudioCodec;
-            Width = snapshot.Width;
-            Height = snapshot.Height;
-            Fps = snapshot.Fps;
-            OutputFolder = snapshot.OutputFolder;
-            TargetSizeMode = snapshot.TargetSizeMode;
-            TargetSizeMb = snapshot.TargetSizeMb;
-            AudioBitrateKbps = snapshot.AudioBitrateKbps;
-            // Last: TargetSizeMode/TargetSizeMb/AudioBitrateKbps setters above each recompute
-            // VideoBitrateKbps via RecalculateEstimate when TargetSizeMode is true, so restoring
-            // the exact snapshotted bitrate has to happen after them to win.
-            VideoBitrateKbps = snapshot.VideoBitrateKbps;
+            _isApplyingQualityLevel = true;
+            try
+            {
+                SelectedPreset = snapshot.SelectedPreset;
+                Container = snapshot.Container;
+                VideoCodec = snapshot.VideoCodec;
+                AudioCodec = snapshot.AudioCodec;
+                Width = snapshot.Width;
+                Height = snapshot.Height;
+                Fps = snapshot.Fps;
+                OutputFolder = snapshot.OutputFolder;
+                TargetSizeMode = snapshot.TargetSizeMode;
+                TargetSizeMb = snapshot.TargetSizeMb;
+                AudioBitrateKbps = snapshot.AudioBitrateKbps;
+                // Last: TargetSizeMode/TargetSizeMb/AudioBitrateKbps setters above each recompute
+                // VideoBitrateKbps via RecalculateEstimate when TargetSizeMode is true, so restoring
+                // the exact snapshotted bitrate has to happen after them to win.
+                VideoBitrateKbps = snapshot.VideoBitrateKbps;
+                SelectedQualityLevel = snapshot.SelectedQualityLevel;
+            }
+            finally
+            {
+                _isApplyingQualityLevel = false;
+            }
             _dialogSnapshot = null;
         }
         _targetJobId = null;
@@ -295,6 +315,8 @@ public partial class OutputSettingsViewModel : ObservableObject, IJobDefaultsSou
     {
         SourceDuration = mediaFile.Duration;
         SourceBitrateBps = mediaFile.BitrateBps;
+        if (SelectedQualityLevel == QualityLevel.Original)
+            OnSelectedQualityLevelChanged(QualityLevel.Original);
     }
 
     public EncodingSettings BuildEncodingSettings(MediaFile mediaFile) => ToEncodingSettings();

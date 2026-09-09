@@ -185,4 +185,22 @@ public class CompressionSettingsViewModelTests
 
         vm.SelectedQualityLevel.Should().Be(QualityLevel.Custom);
     }
+
+    [Fact]
+    public void SelectedQualityLevel_SetToOriginalBeforeAnyFileProbed_ReDerivesOnceSourceBitrateIsKnown()
+    {
+        var vm = new CompressionSettingsViewModel(new HardwareCapabilities(), new FakeSettingsStoreForCompressionTests())
+        {
+            SelectedQualityLevel = QualityLevel.Original
+        };
+        vm.VideoBitrateKbps.Should().Be(4000, "no source is known yet, so the fallback applies");
+
+        vm.OnFileProbed(new MediaFile
+        {
+            FilePath = "C:\\video.mp4", Duration = TimeSpan.FromSeconds(60), Width = 1920, Height = 1080,
+            VideoCodecName = "h264", BitrateBps = 7_200_000, FileSizeBytes = 1
+        });
+
+        vm.VideoBitrateKbps.Should().Be(7200, "Original should re-derive from the now-known source bitrate");
+    }
 }
