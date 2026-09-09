@@ -52,4 +52,30 @@ public class BuiltInPresetsTests
         var preset = BuiltInPresets.All.Single(p => p.Name == "iPhone");
         preset.Settings.VideoCodec.Should().Be(VideoCodec.H265);
     }
+
+    [Theory]
+    [InlineData("Минимальный размер", PresetCategory.Quality)]
+    [InlineData("Максимальное качество", PresetCategory.Quality)]
+    [InlineData("iPhone", PresetCategory.Device)]
+    [InlineData("Android", PresetCategory.Device)]
+    [InlineData("PlayStation 5", PresetCategory.Device)]
+    [InlineData("Xbox", PresetCategory.Device)]
+    [InlineData("YouTube 1080p", PresetCategory.Social)]
+    [InlineData("WhatsApp", PresetCategory.Social)]
+    [InlineData("Instagram Reels", PresetCategory.Social)]
+    [InlineData("TikTok", PresetCategory.Social)]
+    [InlineData("X (Twitter)", PresetCategory.Social)]
+    [InlineData("LinkedIn", PresetCategory.Social)]
+    public void EachBuiltInPreset_HasExpectedCategory(string presetName, PresetCategory expectedCategory)
+    {
+        var preset = BuiltInPresets.All.Single(p => p.Name == presetName);
+
+        preset.Category.Should().Be(expectedCategory);
+    }
+
+    [Fact]
+    public void All_HasExactlyTwelvePresets()
+    {
+        BuiltInPresets.All.Should().HaveCount(12);
+    }
 }

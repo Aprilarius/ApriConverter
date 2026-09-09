@@ -9,6 +9,7 @@ public static class BuiltInPresets
         new Preset
         {
             Name = "YouTube 1080p",
+            Category = PresetCategory.Social,
             Description = "H.264, 1920×1080, 8000 кбит/с видео, AAC 192 кбит/с",
             Settings = new EncodingSettings
             {
@@ -25,6 +26,7 @@ public static class BuiltInPresets
         new Preset
         {
             Name = "WhatsApp",
+            Category = PresetCategory.Social,
             Description = "H.264, 848×480, 1000 кбит/с видео, AAC 128 кбит/с — под лимит размера мессенджера",
             Settings = new EncodingSettings
             {
@@ -41,6 +43,7 @@ public static class BuiltInPresets
         new Preset
         {
             Name = "Instagram Reels",
+            Category = PresetCategory.Social,
             Description = "H.264, 1080×1920 (вертикальное), 5000 кбит/с видео, AAC 128 кбит/с",
             Settings = new EncodingSettings
             {
@@ -57,6 +60,7 @@ public static class BuiltInPresets
         new Preset
         {
             Name = "Минимальный размер",
+            Category = PresetCategory.Quality,
             Description = "H.265, исходное разрешение, 800 кбит/с видео, AAC 96 кбит/с",
             Settings = new EncodingSettings
             {
@@ -73,6 +77,7 @@ public static class BuiltInPresets
         new Preset
         {
             Name = "Максимальное качество",
+            Category = PresetCategory.Quality,
             Description = "H.264, исходное разрешение, 20000 кбит/с видео, AAC 320 кбит/с",
             Settings = new EncodingSettings
             {
@@ -89,6 +94,7 @@ public static class BuiltInPresets
         new Preset
         {
             Name = "iPhone",
+            Category = PresetCategory.Device,
             Description = "H.265, исходное разрешение, 6000 кбит/с видео, AAC 128 кбит/с",
             Settings = new EncodingSettings
             {
@@ -105,6 +111,7 @@ public static class BuiltInPresets
         new Preset
         {
             Name = "Android",
+            Category = PresetCategory.Device,
             Description = "H.264, исходное разрешение, 6000 кбит/с видео, AAC 128 кбит/с — широкая совместимость",
             Settings = new EncodingSettings
             {
@@ -121,6 +128,7 @@ public static class BuiltInPresets
         new Preset
         {
             Name = "PlayStation 5",
+            Category = PresetCategory.Device,
             Description = "H.264, 1920×1080, 10000 кбит/с видео, AAC 192 кбит/с",
             Settings = new EncodingSettings
             {
@@ -137,6 +145,7 @@ public static class BuiltInPresets
         new Preset
         {
             Name = "Xbox",
+            Category = PresetCategory.Device,
             Description = "H.264, 1920×1080, 10000 кбит/с видео, AAC 192 кбит/с",
             Settings = new EncodingSettings
             {
@@ -153,6 +162,7 @@ public static class BuiltInPresets
         new Preset
         {
             Name = "TikTok",
+            Category = PresetCategory.Social,
             Description = "H.264, 1080×1920 (вертикальное), 5000 кбит/с видео, AAC 128 кбит/с",
             Settings = new EncodingSettings
             {
@@ -169,6 +179,7 @@ public static class BuiltInPresets
         new Preset
         {
             Name = "X (Twitter)",
+            Category = PresetCategory.Social,
             Description = "H.264, 1280×720, 5000 кбит/с видео, AAC 128 кбит/с",
             Settings = new EncodingSettings
             {
@@ -185,6 +196,7 @@ public static class BuiltInPresets
         new Preset
         {
             Name = "LinkedIn",
+            Category = PresetCategory.Social,
             Description = "H.264, 1920×1080, 5000 кбит/с видео, AAC 128 кбит/с",
             Settings = new EncodingSettings
             {
