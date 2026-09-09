@@ -193,8 +193,15 @@
                                                     <ColumnDefinition Width="32"/>
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                                    <Path Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Neutral600Brush}" StrokeThickness="2"
-                                                          Data="M14,2 L6,2 A2,2 0 0 0 4,4 L4,20 A2,2 0 0 0 6,22 L18,22 A2,2 0 0 0 20,20 L20,8 Z M14,2 L14,8 L20,8"/>
+                                                    <Grid Width="32" Height="24">
+                                                        <Path Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Neutral600Brush}" StrokeThickness="2"
+                                                              Data="M14,2 L6,2 A2,2 0 0 0 4,4 L4,20 A2,2 0 0 0 6,22 L18,22 A2,2 0 0 0 20,20 L20,8 Z M14,2 L14,8 L20,8"
+                                                              Visibility="{Binding ThumbnailPath, Converter={StaticResource ThumbnailFallbackVisibilityConverter}}"/>
+                                                        <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
+                                                                Visibility="{Binding ThumbnailPath, Converter={StaticResource NullToCollapsedConverter}}">
+                                                            <Image Source="{Binding ThumbnailPath}" Stretch="UniformToFill" Width="32" Height="24"/>
+                                                        </Border>
+                                                    </Grid>
                                                     <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" FontSize="13.5" Margin="10,0,0,0"
                                                                TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceBrush}"/>
                                                 </StackPanel>
@@ -205,9 +212,14 @@
                                                     </Border>
                                                     <Path Width="12" Height="12" Stretch="Uniform" Stroke="{DynamicResource Neutral500Brush}" StrokeThickness="2" Margin="6,0"
                                                           Data="M5 12 L19 12 M12 5 L19 12 L12 19"/>
-                                                    <Border Style="{StaticResource TagBaseStyle}" Background="{DynamicResource Accent100Brush}">
-                                                        <TextBlock Text="{Binding TargetLabel}" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Accent800Brush}"/>
-                                                    </Border>
+                                                    <Button Style="{StaticResource BtnGhostStyle}" Padding="0" Background="Transparent" BorderThickness="0"
+                                                            Command="{Binding DataContext.OpenJobFormatDialogCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding JobId}"
+                                                            ToolTip="Изменить формат этого файла">
+                                                        <Border Style="{StaticResource TagBaseStyle}" Background="{DynamicResource Accent100Brush}">
+                                                            <TextBlock Text="{Binding TargetLabel}" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Accent800Brush}"/>
+                                                        </Border>
+                                                    </Button>
                                                 </StackPanel>
                                                 <TextBlock Grid.Column="3" Text="{Binding DataContext.OutputSettings.SelectedPreset.Name, RelativeSource={RelativeSource AncestorType=Window}}"
                                                            Style="{StaticResource BodyMutedStyle}" FontSize="12.5" VerticalAlignment="Center"/>
@@ -372,31 +384,44 @@
                                 <TextBlock Text="Настройки сжатия" Style="{StaticResource FieldLabelStyle}" FontSize="14" Opacity="1"/>
                                 <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,8,0,12">
                                     <StackPanel Orientation="Horizontal">
-                                        <RadioButton Content="По битрейту" GroupName="compresssizemode" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding CompressionSettings.TargetSizeMode, Converter={StaticResource InverseBoolConverter}}"/>
-                                        <RadioButton Content="По размеру" GroupName="compresssizemode" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding CompressionSettings.TargetSizeMode}"/>
+                                        <RadioButton Content="Низкое" GroupName="compressqualitylevel" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding CompressionSettings.SelectedQualityLevel, Converter={StaticResource QualityLevelEqualsConverter}, ConverterParameter=Low}"/>
+                                        <RadioButton Content="Среднее" GroupName="compressqualitylevel" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding CompressionSettings.SelectedQualityLevel, Converter={StaticResource QualityLevelEqualsConverter}, ConverterParameter=Medium}"/>
+                                        <RadioButton Content="Высокое" GroupName="compressqualitylevel" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding CompressionSettings.SelectedQualityLevel, Converter={StaticResource QualityLevelEqualsConverter}, ConverterParameter=High}"/>
+                                        <RadioButton Content="Как в оригинале" GroupName="compressqualitylevel" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding CompressionSettings.SelectedQualityLevel, Converter={StaticResource QualityLevelEqualsConverter}, ConverterParameter=Original}"/>
                                     </StackPanel>
                                 </Border>
 
-                                <StackPanel Visibility="{Binding CompressionSettings.TargetSizeMode, Converter={StaticResource InverseBoolToVisibilityConverter}}">
-                                    <TextBlock Style="{StaticResource FieldLabelStyle}">
-                                        <Run Text="Битрейт видео: "/>
-                                        <Run Text="{Binding CompressionSettings.VideoBitrateKbps, Mode=OneWay}"/>
-                                        <Run Text=" кбит/с"/>
-                                    </TextBlock>
-                                    <Slider Minimum="500" Maximum="25000" TickFrequency="100" IsSnapToTickEnabled="True" Value="{Binding CompressionSettings.VideoBitrateKbps}"/>
-                                </StackPanel>
-                                <StackPanel Visibility="{Binding CompressionSettings.TargetSizeMode, Converter={StaticResource BoolToVisibilityConverter}}">
-                                    <TextBlock Text="Целевой размер (МБ)" Style="{StaticResource FieldLabelStyle}"/>
-                                    <TextBox Text="{Binding CompressionSettings.TargetSizeMb, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,4" Width="120" HorizontalAlignment="Left"/>
-                                    <Slider Minimum="1" Maximum="2000" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding CompressionSettings.TargetSizeMb}" Margin="0,4,0,4"/>
-                                </StackPanel>
+                                <Expander Header="Расширенные настройки">
+                                    <StackPanel Margin="0,12,0,0">
+                                        <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,0,0,12">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton Content="По битрейту" GroupName="compresssizemode" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding CompressionSettings.TargetSizeMode, Converter={StaticResource InverseBoolConverter}}"/>
+                                                <RadioButton Content="По размеру" GroupName="compresssizemode" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding CompressionSettings.TargetSizeMode}"/>
+                                            </StackPanel>
+                                        </Border>
 
-                                <Border Background="{DynamicResource Accent100Brush}" Padding="12" Margin="0,8,0,0">
-                                    <TextBlock FontFamily="{DynamicResource HeadingFontFamily}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource Accent700Brush}">
-                                        <Run Text="Примерный размер файла: "/>
-                                        <Run Text="{Binding CompressionSettings.EstimatedSizeBytes, Mode=OneWay, Converter={StaticResource BytesToSizeConverter}}"/>
-                                    </TextBlock>
-                                </Border>
+                                        <StackPanel Visibility="{Binding CompressionSettings.TargetSizeMode, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                                            <TextBlock Style="{StaticResource FieldLabelStyle}">
+                                                <Run Text="Битрейт видео: "/>
+                                                <Run Text="{Binding CompressionSettings.VideoBitrateKbps, Mode=OneWay}"/>
+                                                <Run Text=" кбит/с"/>
+                                            </TextBlock>
+                                            <Slider Minimum="500" Maximum="25000" TickFrequency="100" IsSnapToTickEnabled="True" Value="{Binding CompressionSettings.VideoBitrateKbps}"/>
+                                        </StackPanel>
+                                        <StackPanel Visibility="{Binding CompressionSettings.TargetSizeMode, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <TextBlock Text="Целевой размер (МБ)" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox Text="{Binding CompressionSettings.TargetSizeMb, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,4" Width="120" HorizontalAlignment="Left"/>
+                                            <Slider Minimum="1" Maximum="2000" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding CompressionSettings.TargetSizeMb}" Margin="0,4,0,4"/>
+                                        </StackPanel>
+
+                                        <Border Background="{DynamicResource Accent100Brush}" Padding="12" Margin="0,8,0,0">
+                                            <TextBlock FontFamily="{DynamicResource HeadingFontFamily}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource Accent700Brush}">
+                                                <Run Text="Примерный размер файла: "/>
+                                                <Run Text="{Binding CompressionSettings.EstimatedSizeBytes, Mode=OneWay, Converter={StaticResource BytesToSizeConverter}}"/>
+                                            </TextBlock>
+                                        </Border>
+                                    </StackPanel>
+                                </Expander>
                             </StackPanel>
                         </Border>
 
@@ -412,8 +437,15 @@
                                                     <ColumnDefinition Width="32"/>
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                                    <Path Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Neutral600Brush}" StrokeThickness="2"
-                                                          Data="M14,2 L6,2 A2,2 0 0 0 4,4 L4,20 A2,2 0 0 0 6,22 L18,22 A2,2 0 0 0 20,20 L20,8 Z M14,2 L14,8 L20,8"/>
+                                                    <Grid Width="32" Height="24">
+                                                        <Path Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Neutral600Brush}" StrokeThickness="2"
+                                                              Data="M14,2 L6,2 A2,2 0 0 0 4,4 L4,20 A2,2 0 0 0 6,22 L18,22 A2,2 0 0 0 20,20 L20,8 Z M14,2 L14,8 L20,8"
+                                                              Visibility="{Binding ThumbnailPath, Converter={StaticResource ThumbnailFallbackVisibilityConverter}}"/>
+                                                        <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
+                                                                Visibility="{Binding ThumbnailPath, Converter={StaticResource NullToCollapsedConverter}}">
+                                                            <Image Source="{Binding ThumbnailPath}" Stretch="UniformToFill" Width="32" Height="24"/>
+                                                        </Border>
+                                                    </Grid>
                                                     <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" FontSize="13.5" Margin="10,0,0,0"
                                                                TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceBrush}"/>
                                                 </StackPanel>
@@ -827,41 +859,54 @@
                                     <StackPanel Margin="0,12,0,0">
                                         <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,0,0,12">
                                             <StackPanel Orientation="Horizontal">
-                                                <RadioButton Content="По битрейту" GroupName="editsizemode" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Editor.TargetSizeMode, Converter={StaticResource InverseBoolConverter}}"/>
-                                                <RadioButton Content="По размеру" GroupName="editsizemode" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.TargetSizeMode}"/>
+                                                <RadioButton Content="Низкое" GroupName="editqualitylevel" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Editor.SelectedQualityLevel, Converter={StaticResource QualityLevelEqualsConverter}, ConverterParameter=Low}"/>
+                                                <RadioButton Content="Среднее" GroupName="editqualitylevel" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.SelectedQualityLevel, Converter={StaticResource QualityLevelEqualsConverter}, ConverterParameter=Medium}"/>
+                                                <RadioButton Content="Высокое" GroupName="editqualitylevel" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.SelectedQualityLevel, Converter={StaticResource QualityLevelEqualsConverter}, ConverterParameter=High}"/>
+                                                <RadioButton Content="Как в оригинале" GroupName="editqualitylevel" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.SelectedQualityLevel, Converter={StaticResource QualityLevelEqualsConverter}, ConverterParameter=Original}"/>
                                             </StackPanel>
                                         </Border>
 
-                                        <StackPanel Visibility="{Binding Editor.TargetSizeMode, Converter={StaticResource InverseBoolToVisibilityConverter}}">
-                                            <TextBlock Style="{StaticResource FieldLabelStyle}">
-                                                <Run Text="Битрейт видео: "/>
-                                                <Run Text="{Binding Editor.VideoBitrateKbps, Mode=OneWay}"/>
-                                                <Run Text=" кбит/с"/>
-                                            </TextBlock>
-                                            <Slider Minimum="500" Maximum="25000" TickFrequency="100" IsSnapToTickEnabled="True"
-                                                    Value="{Binding Editor.VideoBitrateKbps}"
-                                                    IsEnabled="{Binding Editor.IsBitrateSliderEnabled}"/>
-                                            <TextBlock Text="Копирование потока (Copy) — без перекодирования, битрейт не задаётся" Style="{StaticResource BodyMutedStyle}" FontSize="12" Margin="0,4,0,0"
-                                                       Visibility="{Binding Editor.IsBitrateSliderEnabled, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
-                                        </StackPanel>
-                                        <StackPanel Visibility="{Binding Editor.TargetSizeMode, Converter={StaticResource BoolToVisibilityConverter}}">
-                                            <TextBlock Text="Целевой размер (МБ)" Style="{StaticResource FieldLabelStyle}"/>
-                                            <TextBox Text="{Binding Editor.TargetSizeMb, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,4"/>
-                                            <Slider Minimum="1" Maximum="2000" TickFrequency="1" IsSnapToTickEnabled="True"
-                                                    Value="{Binding Editor.TargetSizeMb}" Margin="0,0,0,4"/>
-                                            <TextBlock Style="{StaticResource BodyMutedStyle}" FontSize="12">
-                                                <Run Text="Расчётный битрейт видео: "/>
-                                                <Run Text="{Binding Editor.VideoBitrateKbps, Mode=OneWay}"/>
-                                                <Run Text=" кбит/с"/>
-                                            </TextBlock>
-                                        </StackPanel>
+                                        <Expander Header="Расширенные настройки">
+                                            <StackPanel Margin="0,12,0,0">
+                                                <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,0,0,12">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <RadioButton Content="По битрейту" GroupName="editsizemode" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding Editor.TargetSizeMode, Converter={StaticResource InverseBoolConverter}}"/>
+                                                        <RadioButton Content="По размеру" GroupName="editsizemode" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding Editor.TargetSizeMode}"/>
+                                                    </StackPanel>
+                                                </Border>
 
-                                        <Border Background="{DynamicResource Accent100Brush}" Padding="12" Margin="0,12,0,0">
-                                            <TextBlock FontFamily="{DynamicResource HeadingFontFamily}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource Accent700Brush}">
-                                                <Run Text="Примерный размер файла: "/>
-                                                <Run Text="{Binding Editor.EstimatedSizeBytes, Mode=OneWay, Converter={StaticResource BytesToSizeConverter}}"/>
-                                            </TextBlock>
-                                        </Border>
+                                                <StackPanel Visibility="{Binding Editor.TargetSizeMode, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                                                    <TextBlock Style="{StaticResource FieldLabelStyle}">
+                                                        <Run Text="Битрейт видео: "/>
+                                                        <Run Text="{Binding Editor.VideoBitrateKbps, Mode=OneWay}"/>
+                                                        <Run Text=" кбит/с"/>
+                                                    </TextBlock>
+                                                    <Slider Minimum="500" Maximum="25000" TickFrequency="100" IsSnapToTickEnabled="True"
+                                                            Value="{Binding Editor.VideoBitrateKbps}"
+                                                            IsEnabled="{Binding Editor.IsBitrateSliderEnabled}"/>
+                                                    <TextBlock Text="Копирование потока (Copy) — без перекодирования, битрейт не задаётся" Style="{StaticResource BodyMutedStyle}" FontSize="12" Margin="0,4,0,0"
+                                                               Visibility="{Binding Editor.IsBitrateSliderEnabled, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                                                </StackPanel>
+                                                <StackPanel Visibility="{Binding Editor.TargetSizeMode, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                    <TextBlock Text="Целевой размер (МБ)" Style="{StaticResource FieldLabelStyle}"/>
+                                                    <TextBox Text="{Binding Editor.TargetSizeMb, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,4"/>
+                                                    <Slider Minimum="1" Maximum="2000" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                            Value="{Binding Editor.TargetSizeMb}" Margin="0,0,0,4"/>
+                                                    <TextBlock Style="{StaticResource BodyMutedStyle}" FontSize="12">
+                                                        <Run Text="Расчётный битрейт видео: "/>
+                                                        <Run Text="{Binding Editor.VideoBitrateKbps, Mode=OneWay}"/>
+                                                        <Run Text=" кбит/с"/>
+                                                    </TextBlock>
+                                                </StackPanel>
+
+                                                <Border Background="{DynamicResource Accent100Brush}" Padding="12" Margin="0,12,0,0">
+                                                    <TextBlock FontFamily="{DynamicResource HeadingFontFamily}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource Accent700Brush}">
+                                                        <Run Text="Примерный размер файла: "/>
+                                                        <Run Text="{Binding Editor.EstimatedSizeBytes, Mode=OneWay, Converter={StaticResource BytesToSizeConverter}}"/>
+                                                    </TextBlock>
+                                                </Border>
+                                            </StackPanel>
+                                        </Expander>
                                         <TextBlock Text="Учитывает текущую обрезку и скорость этого файла" Style="{StaticResource BodyMutedStyle}" FontSize="12" Margin="0,4,0,0"/>
                                     </StackPanel>
                                 </Expander>
@@ -1040,61 +1085,40 @@
                             <TextBlock Text="Настройки вывода" FontFamily="{DynamicResource HeadingFontFamily}" FontWeight="ExtraBold" FontSize="20" Margin="0,0,0,16"
                                        Foreground="{DynamicResource OnSurfaceBrush}"/>
 
-                            <TextBlock Text="Формат вывода" Style="{StaticResource FieldLabelStyle}"/>
-                            <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,0,0,16">
+                            <TextBlock Text="Пресет" Style="{StaticResource FieldLabelStyle}"/>
+                            <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,0,0,12">
                                 <StackPanel Orientation="Horizontal">
-                                    <RadioButton Content="MP4" GroupName="fmt" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding OutputSettings.Container, Converter={StaticResource ContainerEqualsConverter}, ConverterParameter=Mp4}"/>
-                                    <RadioButton Content="MKV" GroupName="fmt" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding OutputSettings.Container, Converter={StaticResource ContainerEqualsConverter}, ConverterParameter=Mkv}"/>
-                                    <RadioButton Content="WEBM" GroupName="fmt" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding OutputSettings.Container, Converter={StaticResource ContainerEqualsConverter}, ConverterParameter=WebM}"/>
-                                    <RadioButton Content="MOV" GroupName="fmt" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding OutputSettings.Container, Converter={StaticResource ContainerEqualsConverter}, ConverterParameter=Mov}"/>
+                                    <RadioButton GroupName="presetcat" Style="{StaticResource SegOptionFirstStyle}"
+                                                 IsChecked="{Binding OutputSettings.SelectedPresetCategory, Converter={StaticResource PresetCategoryEqualsConverter}, ConverterParameter=Quality}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Width="14" Height="14" Stretch="Uniform" StrokeThickness="2" Margin="0,0,6,0"
+                                                  Stroke="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=Foreground}"
+                                                  Data="M12 2 L15 9 L22 10 L17 15 L18 22 L12 19 L6 22 L7 15 L2 10 L9 9 Z"/>
+                                            <TextBlock Text="Качество"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton GroupName="presetcat" Style="{StaticResource SegOptionStyle}"
+                                                 IsChecked="{Binding OutputSettings.SelectedPresetCategory, Converter={StaticResource PresetCategoryEqualsConverter}, ConverterParameter=Device}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Width="14" Height="14" Stretch="Uniform" StrokeThickness="2" Margin="0,0,6,0"
+                                                  Stroke="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=Foreground}"
+                                                  Data="M7 2 L17 2 A2 2 0 0 1 19 4 L19 20 A2 2 0 0 1 17 22 L7 22 A2 2 0 0 1 5 20 L5 4 A2 2 0 0 1 7 2 Z M11 19 L13 19"/>
+                                            <TextBlock Text="Устройства"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton GroupName="presetcat" Style="{StaticResource SegOptionStyle}"
+                                                 IsChecked="{Binding OutputSettings.SelectedPresetCategory, Converter={StaticResource PresetCategoryEqualsConverter}, ConverterParameter=Social}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Width="14" Height="14" Stretch="Uniform" StrokeThickness="2" Margin="0,0,6,0"
+                                                  Stroke="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=Foreground}"
+                                                  Data="M18 8 A3 3 0 1 1 12 8 A3 3 0 0 1 18 8 Z M6 8 A3 3 0 1 1 12 8 M6 16 A3 3 0 1 1 10 19 M14 19 A3 3 0 1 1 18 16"/>
+                                            <TextBlock Text="Соцсети"/>
+                                        </StackPanel>
+                                    </RadioButton>
                                 </StackPanel>
                             </Border>
 
-                            <TextBlock Text="Способ задания качества" Style="{StaticResource FieldLabelStyle}"/>
-                            <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,0,0,8">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Content="По битрейту" GroupName="sizemode" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding OutputSettings.TargetSizeMode, Converter={StaticResource InverseBoolConverter}}"/>
-                                    <RadioButton Content="По размеру" GroupName="sizemode" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding OutputSettings.TargetSizeMode}"/>
-                                </StackPanel>
-                            </Border>
-
-                            <Grid Margin="0,0,0,16" Visibility="{Binding OutputSettings.TargetSizeMode, Converter={StaticResource InverseBoolToVisibilityConverter}}">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource FieldLabelStyle}">
-                                        <Run Text="Битрейт видео: "/>
-                                        <Run Text="{Binding OutputSettings.VideoBitrateKbps, Mode=OneWay}"/>
-                                        <Run Text=" кбит/с"/>
-                                    </TextBlock>
-                                    <Slider Minimum="500" Maximum="25000" TickFrequency="100" IsSnapToTickEnabled="True"
-                                            Value="{Binding OutputSettings.VideoBitrateKbps}"
-                                            IsEnabled="{Binding OutputSettings.IsBitrateSliderEnabled}"/>
-                                    <TextBlock Text="Копирование потока (Copy) — без перекодирования, битрейт не задаётся" Style="{StaticResource BodyMutedStyle}" FontSize="12" Margin="0,4,0,0"
-                                               Visibility="{Binding OutputSettings.IsBitrateSliderEnabled, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
-                                </StackPanel>
-                            </Grid>
-                            <Grid Margin="0,0,0,16" Visibility="{Binding OutputSettings.TargetSizeMode, Converter={StaticResource BoolToVisibilityConverter}}">
-                                <StackPanel>
-                                    <TextBlock Text="Целевой размер (МБ)" Style="{StaticResource FieldLabelStyle}"/>
-                                    <TextBox Text="{Binding OutputSettings.TargetSizeMb, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,4"/>
-                                    <Slider Minimum="1" Maximum="2000" TickFrequency="1" IsSnapToTickEnabled="True"
-                                            Value="{Binding OutputSettings.TargetSizeMb}" Margin="0,0,0,4"/>
-                                    <TextBlock Style="{StaticResource BodyMutedStyle}" FontSize="12">
-                                        <Run Text="Расчётный битрейт видео: "/>
-                                        <Run Text="{Binding OutputSettings.VideoBitrateKbps, Mode=OneWay}"/>
-                                        <Run Text=" кбит/с"/>
-                                    </TextBlock>
-                                </StackPanel>
-                            </Grid>
-
-                            <Border Background="{DynamicResource Accent100Brush}" Padding="12" Margin="0,0,0,16">
-                                <TextBlock FontFamily="{DynamicResource HeadingFontFamily}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource Accent700Brush}">
-                                    <Run Text="Примерный размер файла: "/>
-                                    <Run Text="{Binding OutputSettings.EstimatedSizeBytes, Mode=OneWay, Converter={StaticResource BytesToSizeConverter}}"/>
-                                </TextBlock>
-                            </Border>
-
-                            <TextBlock Text="Пресет качества" Style="{StaticResource FieldLabelStyle}"/>
-                            <ItemsControl ItemsSource="{Binding OutputSettings.Presets}" Margin="0,0,0,16">
+                            <ItemsControl ItemsSource="{Binding OutputSettings.FilteredPresets}" Margin="0,0,0,16">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <UniformGrid Columns="2"/>
@@ -1117,6 +1141,77 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+
+                            <Expander Header="Свои настройки" Margin="0,0,0,16">
+                                <StackPanel Margin="0,12,0,0">
+                                    <TextBlock Text="Формат вывода" Style="{StaticResource FieldLabelStyle}"/>
+                                    <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,0,0,12">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton Content="MP4" GroupName="customfmt" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding OutputSettings.Container, Converter={StaticResource ContainerEqualsConverter}, ConverterParameter=Mp4}"/>
+                                            <RadioButton Content="MKV" GroupName="customfmt" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding OutputSettings.Container, Converter={StaticResource ContainerEqualsConverter}, ConverterParameter=Mkv}"/>
+                                            <RadioButton Content="WEBM" GroupName="customfmt" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding OutputSettings.Container, Converter={StaticResource ContainerEqualsConverter}, ConverterParameter=WebM}"/>
+                                            <RadioButton Content="MOV" GroupName="customfmt" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding OutputSettings.Container, Converter={StaticResource ContainerEqualsConverter}, ConverterParameter=Mov}"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="Качество" Style="{StaticResource FieldLabelStyle}"/>
+                                    <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,0,0,12">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton Content="Низкое" GroupName="qualitylevel" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding OutputSettings.SelectedQualityLevel, Converter={StaticResource QualityLevelEqualsConverter}, ConverterParameter=Low}"/>
+                                            <RadioButton Content="Среднее" GroupName="qualitylevel" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding OutputSettings.SelectedQualityLevel, Converter={StaticResource QualityLevelEqualsConverter}, ConverterParameter=Medium}"/>
+                                            <RadioButton Content="Высокое" GroupName="qualitylevel" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding OutputSettings.SelectedQualityLevel, Converter={StaticResource QualityLevelEqualsConverter}, ConverterParameter=High}"/>
+                                            <RadioButton Content="Как в оригинале" GroupName="qualitylevel" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding OutputSettings.SelectedQualityLevel, Converter={StaticResource QualityLevelEqualsConverter}, ConverterParameter=Original}"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Expander Header="Расширенные настройки">
+                                        <StackPanel Margin="0,12,0,0">
+                                            <TextBlock Text="Способ задания качества" Style="{StaticResource FieldLabelStyle}"/>
+                                            <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,0,0,8">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <RadioButton Content="По битрейту" GroupName="sizemode" Style="{StaticResource SegOptionFirstStyle}" IsChecked="{Binding OutputSettings.TargetSizeMode, Converter={StaticResource InverseBoolConverter}}"/>
+                                                    <RadioButton Content="По размеру" GroupName="sizemode" Style="{StaticResource SegOptionStyle}" IsChecked="{Binding OutputSettings.TargetSizeMode}"/>
+                                                </StackPanel>
+                                            </Border>
+
+                                            <Grid Margin="0,0,0,16" Visibility="{Binding OutputSettings.TargetSizeMode, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                                                <StackPanel>
+                                                    <TextBlock Style="{StaticResource FieldLabelStyle}">
+                                                        <Run Text="Битрейт видео: "/>
+                                                        <Run Text="{Binding OutputSettings.VideoBitrateKbps, Mode=OneWay}"/>
+                                                        <Run Text=" кбит/с"/>
+                                                    </TextBlock>
+                                                    <Slider Minimum="500" Maximum="25000" TickFrequency="100" IsSnapToTickEnabled="True"
+                                                            Value="{Binding OutputSettings.VideoBitrateKbps}"
+                                                            IsEnabled="{Binding OutputSettings.IsBitrateSliderEnabled}"/>
+                                                    <TextBlock Text="Копирование потока (Copy) — без перекодирования, битрейт не задаётся" Style="{StaticResource BodyMutedStyle}" FontSize="12" Margin="0,4,0,0"
+                                                               Visibility="{Binding OutputSettings.IsBitrateSliderEnabled, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            <Grid Margin="0,0,0,16" Visibility="{Binding OutputSettings.TargetSizeMode, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <StackPanel>
+                                                    <TextBlock Text="Целевой размер (МБ)" Style="{StaticResource FieldLabelStyle}"/>
+                                                    <TextBox Text="{Binding OutputSettings.TargetSizeMb, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,4"/>
+                                                    <Slider Minimum="1" Maximum="2000" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                            Value="{Binding OutputSettings.TargetSizeMb}" Margin="0,0,0,4"/>
+                                                    <TextBlock Style="{StaticResource BodyMutedStyle}" FontSize="12">
+                                                        <Run Text="Расчётный битрейт видео: "/>
+                                                        <Run Text="{Binding OutputSettings.VideoBitrateKbps, Mode=OneWay}"/>
+                                                        <Run Text=" кбит/с"/>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Expander>
+
+                                    <Border Background="{DynamicResource Accent100Brush}" Padding="12" Margin="0,12,0,0">
+                                        <TextBlock FontFamily="{DynamicResource HeadingFontFamily}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource Accent700Brush}">
+                                            <Run Text="Примерный размер файла: "/>
+                                            <Run Text="{Binding OutputSettings.EstimatedSizeBytes, Mode=OneWay, Converter={StaticResource BytesToSizeConverter}}"/>
+                                        </TextBlock>
+                                    </Border>
+                                </StackPanel>
+                            </Expander>
 
                             <TextBlock Text="Сохранить в" Style="{StaticResource FieldLabelStyle}"/>
                             <Grid Margin="0,0,0,4">

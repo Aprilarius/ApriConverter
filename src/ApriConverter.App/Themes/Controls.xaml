@@ -16,6 +16,9 @@
     <conv:InverseBoolConverter x:Key="InverseBoolConverter"/>
     <conv:PresetSelectedBorderConverter x:Key="PresetSelectedBorderConverter"/>
     <conv:AudioTrackIndexLabelConverter x:Key="AudioTrackIndexLabelConverter"/>
+    <conv:PresetCategoryEqualsConverter x:Key="PresetCategoryEqualsConverter"/>
+    <conv:QualityLevelEqualsConverter x:Key="QualityLevelEqualsConverter"/>
+    <conv:ThumbnailFallbackVisibilityConverter x:Key="ThumbnailFallbackVisibilityConverter"/>
     <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
 
     <!-- ==================== .hr — a strong 2px rule ==================== -->
