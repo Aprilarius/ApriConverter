@@ -213,6 +213,15 @@
                                                     </Grid>
                                                     <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" FontSize="13.5" Margin="10,0,0,0"
                                                                TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceBrush}"/>
+                                                    <Border Style="{StaticResource TagBaseStyle}" Background="{DynamicResource Accent100Brush}" Margin="8,0,0,0"
+                                                            Visibility="{Binding IsFinishedSuccessfully, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                        <TextBlock Text="{Binding Status, Converter={StaticResource JobStatusLabelConverter}}" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Accent800Brush}"/>
+                                                    </Border>
+                                                    <Border Style="{StaticResource TagBaseStyle}" BorderBrush="{DynamicResource Neutral400Brush}" BorderThickness="1" Background="Transparent" Margin="8,0,0,0"
+                                                            Visibility="{Binding IsFinishedWithError, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                            ToolTip="{Binding ErrorMessage}">
+                                                        <TextBlock Text="{Binding Status, Converter={StaticResource JobStatusLabelConverter}}" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Neutral700Brush}"/>
+                                                    </Border>
                                                 </StackPanel>
                                                 <TextBlock Grid.Column="1" Text="{Binding SizeLabel}" Style="{StaticResource BodyMutedStyle}" FontSize="13" VerticalAlignment="Center"/>
                                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
@@ -311,6 +320,7 @@
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="90"/>
                                                     <ColumnDefinition Width="150"/>
+                                                    <ColumnDefinition Width="32"/>
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel Grid.Column="0" Margin="0,0,16,0">
                                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
@@ -322,9 +332,18 @@
                                                 </StackPanel>
                                                 <TextBlock Grid.Column="1" Text="{Binding SizeLabel}" FontSize="12.5" Foreground="{DynamicResource Neutral400Brush}" VerticalAlignment="Center"/>
                                                 <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Status, Converter={StaticResource JobStatusLabelConverter}}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Neutral100Brush}" HorizontalAlignment="Right"/>
+                                                    <TextBlock Text="{Binding Status, Converter={StaticResource JobStatusLabelConverter}}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Neutral100Brush}" HorizontalAlignment="Right"
+                                                               ToolTip="{Binding ErrorMessage}"/>
                                                     <TextBlock Text="{Binding ProgressLabel}" FontSize="11" Foreground="{DynamicResource Neutral500Brush}" HorizontalAlignment="Right" Margin="0,2,0,0"/>
                                                 </StackPanel>
+                                                <Button Grid.Column="3" Style="{StaticResource BtnIconStyle}" Foreground="{DynamicResource Neutral100Brush}"
+                                                        ToolTip="{x:Static res:Strings.Tooltip_CancelJob}"
+                                                        Visibility="{Binding CanCancel, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                        Command="{Binding DataContext.Queue.CancelJobCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding JobId}">
+                                                    <Path Width="15" Height="15" Stretch="Uniform" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="2"
+                                                          Data="M18 6 L6 18 M6 6 L18 18"/>
+                                                </Button>
                                             </Grid>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
@@ -338,7 +357,7 @@
                                 <Button Content="{x:Static res:Strings.Progress_ResumeAll}" Style="{StaticResource BtnSecondaryStyle}" Foreground="{DynamicResource Neutral100Brush}" BorderBrush="{DynamicResource Neutral600Brush}" Margin="0,0,10,0"
                                         Command="{Binding Queue.ResumeAllCommand}"
                                         Visibility="{Binding Queue.IsQueuePaused, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                <Button Content="{x:Static res:Strings.CompressProgress_FinishButton}" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding Navigation.NavigateToCommand}" CommandParameter="History"/>
+                                <Button Content="{x:Static res:Strings.CompressProgress_FinishButton}" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding FinishConvertBatchCommand}"/>
                             </StackPanel>
                         </Grid>
                     </Grid>
@@ -461,6 +480,15 @@
                                                     </Grid>
                                                     <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" FontSize="13.5" Margin="10,0,0,0"
                                                                TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceBrush}"/>
+                                                    <Border Style="{StaticResource TagBaseStyle}" Background="{DynamicResource Accent100Brush}" Margin="8,0,0,0"
+                                                            Visibility="{Binding IsFinishedSuccessfully, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                        <TextBlock Text="{Binding Status, Converter={StaticResource JobStatusLabelConverter}}" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Accent800Brush}"/>
+                                                    </Border>
+                                                    <Border Style="{StaticResource TagBaseStyle}" BorderBrush="{DynamicResource Neutral400Brush}" BorderThickness="1" Background="Transparent" Margin="8,0,0,0"
+                                                            Visibility="{Binding IsFinishedWithError, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                            ToolTip="{Binding ErrorMessage}">
+                                                        <TextBlock Text="{Binding Status, Converter={StaticResource JobStatusLabelConverter}}" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Neutral700Brush}"/>
+                                                    </Border>
                                                 </StackPanel>
                                                 <TextBlock Grid.Column="1" Text="{Binding SizeLabel}" Style="{StaticResource BodyMutedStyle}" FontSize="13" VerticalAlignment="Center"/>
                                                 <Button Grid.Column="2" Style="{StaticResource BtnIconStyle}" ToolTip="{x:Static res:Strings.Tooltip_RemoveFromQueue}"
@@ -508,6 +536,7 @@
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="90"/>
                                                     <ColumnDefinition Width="150"/>
+                                                    <ColumnDefinition Width="32"/>
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel Grid.Column="0" Margin="0,0,16,0">
                                                     <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" FontSize="13.5" Foreground="{DynamicResource Neutral100Brush}" TextTrimming="CharacterEllipsis" Margin="0,0,0,6"/>
@@ -516,9 +545,18 @@
                                                 </StackPanel>
                                                 <TextBlock Grid.Column="1" Text="{Binding SizeLabel}" FontSize="12.5" Foreground="{DynamicResource Neutral400Brush}" VerticalAlignment="Center"/>
                                                 <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Status, Converter={StaticResource JobStatusLabelConverter}}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Neutral100Brush}" HorizontalAlignment="Right"/>
+                                                    <TextBlock Text="{Binding Status, Converter={StaticResource JobStatusLabelConverter}}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Neutral100Brush}" HorizontalAlignment="Right"
+                                                               ToolTip="{Binding ErrorMessage}"/>
                                                     <TextBlock Text="{Binding ProgressLabel}" FontSize="11" Foreground="{DynamicResource Neutral500Brush}" HorizontalAlignment="Right" Margin="0,2,0,0"/>
                                                 </StackPanel>
+                                                <Button Grid.Column="3" Style="{StaticResource BtnIconStyle}" Foreground="{DynamicResource Neutral100Brush}"
+                                                        ToolTip="{x:Static res:Strings.Tooltip_CancelJob}"
+                                                        Visibility="{Binding CanCancel, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                        Command="{Binding DataContext.CompressQueue.CancelJobCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding JobId}">
+                                                    <Path Width="15" Height="15" Stretch="Uniform" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="2"
+                                                          Data="M18 6 L6 18 M6 6 L18 18"/>
+                                                </Button>
                                             </Grid>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
@@ -531,7 +569,7 @@
                                 <Button Content="{x:Static res:Strings.Progress_ResumeAll}" Style="{StaticResource BtnSecondaryStyle}" Foreground="{DynamicResource Neutral100Brush}" BorderBrush="{DynamicResource Neutral600Brush}" Margin="0,0,10,0"
                                         Command="{Binding CompressQueue.ResumeAllCommand}"
                                         Visibility="{Binding CompressQueue.IsQueuePaused, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                <Button Content="{x:Static res:Strings.CompressProgress_FinishButton}" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding Navigation.NavigateToCommand}" CommandParameter="History"/>
+                                <Button Content="{x:Static res:Strings.CompressProgress_FinishButton}" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding FinishCompressBatchCommand}"/>
                             </StackPanel>
                         </Grid>
                     </Grid>

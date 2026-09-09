@@ -508,4 +508,31 @@
   <data name="Edit_SpeedFormat" xml:space="preserve">
     <value>Speed: {0:F2}x</value>
   </data>
+  <data name="Error_FileNotFound" xml:space="preserve">
+    <value>File not found or was moved.</value>
+  </data>
+  <data name="Error_CorruptedData" xml:space="preserve">
+    <value>The file is corrupted or the format isn't supported.</value>
+  </data>
+  <data name="Error_MissingMoovAtom" xml:space="preserve">
+    <value>The file is corrupted (a critical container structure is missing).</value>
+  </data>
+  <data name="Error_PermissionDenied" xml:space="preserve">
+    <value>Can't access the file — check whether another program has it open.</value>
+  </data>
+  <data name="Error_UnrecognizedOption" xml:space="preserve">
+    <value>Internal encoding configuration error.</value>
+  </data>
+  <data name="Error_Generic" xml:space="preserve">
+    <value>Conversion failed. See the logs for details.</value>
+  </data>
+  <data name="BatchConversionFinished" xml:space="preserve">
+    <value>Batch conversion finished.</value>
+  </data>
+  <data name="Tooltip_ConversionFailed" xml:space="preserve">
+    <value>Error: {0}</value>
+  </data>
+  <data name="Tooltip_CancelJob" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
 </root>

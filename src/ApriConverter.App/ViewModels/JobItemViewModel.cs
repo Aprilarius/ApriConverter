@@ -21,10 +21,26 @@ public partial class JobItemViewModel : ObservableObject
 
     public bool CanEdit => Status == JobStatus.Queued;
 
+    /// <summary>Drives a completed/failed tag in the pre-conversion queue table. Without this, a
+    /// job that already ran — the Progress screen no longer auto-hides it (see
+    /// QueueViewModel.ShowProgressScreen), and returning to Convert later shows this same table —
+    /// looked completely indistinguishable from a freshly queued, never-touched file.</summary>
+    public bool IsFinishedSuccessfully => Status == JobStatus.Completed;
+    public bool IsFinishedWithError => Status is JobStatus.Failed or JobStatus.Cancelled;
+
+    /// <summary>Drives a per-row cancel button on the Progress screen. Previously
+    /// CancelJobCommand existed and was fully tested but wired to no button anywhere — with
+    /// several jobs running at once, "Pause all" was the only way to touch anything, with no
+    /// way to stop just the one that's stuck or no longer needed.</summary>
+    public bool CanCancel => Status is JobStatus.Queued or JobStatus.Running or JobStatus.Paused;
+
     partial void OnStatusChanged(JobStatus value)
     {
         OnPropertyChanged(nameof(CanEdit));
         OnPropertyChanged(nameof(ProgressLabel));
+        OnPropertyChanged(nameof(IsFinishedSuccessfully));
+        OnPropertyChanged(nameof(IsFinishedWithError));
+        OnPropertyChanged(nameof(CanCancel));
     }
 
     [ObservableProperty] private double _progressPercent;

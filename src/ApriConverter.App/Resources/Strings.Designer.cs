@@ -359,5 +359,23 @@ namespace ApriConverter.App.Resources {
 
         public static string Edit_SpeedFormat => ResourceManager.GetString("Edit_SpeedFormat", resourceCulture)!;
 
+        public static string Error_FileNotFound => ResourceManager.GetString("Error_FileNotFound", resourceCulture)!;
+
+        public static string Error_CorruptedData => ResourceManager.GetString("Error_CorruptedData", resourceCulture)!;
+
+        public static string Error_MissingMoovAtom => ResourceManager.GetString("Error_MissingMoovAtom", resourceCulture)!;
+
+        public static string Error_PermissionDenied => ResourceManager.GetString("Error_PermissionDenied", resourceCulture)!;
+
+        public static string Error_UnrecognizedOption => ResourceManager.GetString("Error_UnrecognizedOption", resourceCulture)!;
+
+        public static string Error_Generic => ResourceManager.GetString("Error_Generic", resourceCulture)!;
+
+        public static string BatchConversionFinished => ResourceManager.GetString("BatchConversionFinished", resourceCulture)!;
+
+        public static string Tooltip_ConversionFailed => ResourceManager.GetString("Tooltip_ConversionFailed", resourceCulture)!;
+
+        public static string Tooltip_CancelJob => ResourceManager.GetString("Tooltip_CancelJob", resourceCulture)!;
+
     }
 }

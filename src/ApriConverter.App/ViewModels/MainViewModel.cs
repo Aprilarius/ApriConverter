@@ -95,4 +95,22 @@ public partial class MainViewModel : ObservableObject
         if (job is null) return;
         OutputSettings.OpenDialogForJob(jobId, job.Encoding);
     }
+
+    /// <summary>Backs the Convert progress screen's "Finish & view history" button: dismisses
+    /// the progress screen (so returning to Convert shows the queue table, with completed/failed
+    /// rows now tagged instead of looking untouched) and navigates to History.</summary>
+    [RelayCommand]
+    private void FinishConvertBatch()
+    {
+        Queue.AcknowledgeBatchFinished();
+        Navigation.CurrentSection = AppSection.History;
+    }
+
+    /// <summary>Same as FinishConvertBatch, for the Compress progress screen.</summary>
+    [RelayCommand]
+    private void FinishCompressBatch()
+    {
+        CompressQueue.AcknowledgeBatchFinished();
+        Navigation.CurrentSection = AppSection.History;
+    }
 }

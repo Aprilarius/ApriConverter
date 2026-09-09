@@ -1,5 +1,6 @@
 using System.IO;
 using ApriConverter.App.Abstractions;
+using ApriConverter.App.Utilities;
 using ApriConverter.App.ViewModels;
 using ApriConverter.Core;
 using ApriConverter.Core.Abstractions;
@@ -196,6 +197,42 @@ public class QueueViewModelTests
     }
 
     [Fact]
+    public async Task StartQueueAsync_LastJobFinishes_ProgressScreenStaysUpUntilAcknowledged()
+    {
+        // Previously ShowProgress was driven directly by IsConverting, which goes false the
+        // instant the last running job finishes — the screen snapped back to the plain queue
+        // table in the same frame the result appeared, with no way to see it succeeded (or
+        // failed) at all for a single-job batch.
+        var vm = MakeViewModel();
+        await vm.AddFileCommand.ExecuteAsync("C:\\video.mp4");
+
+        await vm.StartQueueCommand.ExecuteAsync(null);
+        await WaitForTerminalStatusAsync(vm.Items[0]);
+
+        vm.Items[0].Status.Should().Be(JobStatus.Completed);
+        vm.ShowProgress.Should().BeTrue("the finished result should still be visible until acknowledged");
+        vm.ShowQueueTable.Should().BeFalse();
+
+        vm.AcknowledgeBatchFinished();
+
+        vm.ShowProgress.Should().BeFalse();
+        vm.ShowQueueTable.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task StartQueueAsync_JobFinishes_QueueTableTagReflectsOutcomeOnceAcknowledged()
+    {
+        var vm = MakeViewModel();
+        await vm.AddFileCommand.ExecuteAsync("C:\\video.mp4");
+        await vm.StartQueueCommand.ExecuteAsync(null);
+        await WaitForTerminalStatusAsync(vm.Items[0]);
+        vm.AcknowledgeBatchFinished();
+
+        vm.Items[0].IsFinishedSuccessfully.Should().BeTrue();
+        vm.Items[0].IsFinishedWithError.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task StartQueueAsync_FailedConversion_SetsFailedStatusWithTranslatedMessage()
     {
         var engine = new FakeConversionEngine { ThrowConversionError = true };
@@ -206,7 +243,7 @@ public class QueueViewModelTests
         await WaitForTerminalStatusAsync(vm.Items[0]);
 
         vm.Items[0].Status.Should().Be(JobStatus.Failed);
-        vm.Items[0].ErrorMessage.Should().Be("Файл повреждён или формат не поддерживается.");
+        vm.Items[0].ErrorMessage.Should().Be(FFmpegErrorMessages.For(FFmpegErrorKind.CorruptedData));
     }
 
     [Fact]
@@ -272,6 +309,26 @@ public class QueueViewModelTests
         vm.CancelJobCommand.Execute(jobId);
 
         vm.Items[0].Status.Should().Be(JobStatus.Cancelled);
+    }
+
+    [Theory]
+    [InlineData(JobStatus.Queued, true)]
+    [InlineData(JobStatus.Running, true)]
+    [InlineData(JobStatus.Paused, true)]
+    [InlineData(JobStatus.Completed, false)]
+    [InlineData(JobStatus.Failed, false)]
+    [InlineData(JobStatus.Cancelled, false)]
+    public async Task JobItem_CanCancel_OnlyForNonTerminalStatuses(JobStatus status, bool expected)
+    {
+        // Backs the per-row cancel button on the Progress screen — previously CancelJobCommand
+        // existed and was fully tested but wired to no button anywhere in the UI at all.
+        var vm = MakeViewModel();
+        await vm.AddFileCommand.ExecuteAsync("C:\\video.mp4");
+        var item = vm.Items[0];
+
+        item.Status = status;
+
+        item.CanCancel.Should().Be(expected);
     }
 
     [Fact]

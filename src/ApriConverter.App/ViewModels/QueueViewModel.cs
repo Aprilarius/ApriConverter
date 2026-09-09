@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using ApriConverter.App.Abstractions;
+using ApriConverter.App.Utilities;
 using ApriConverter.Core;
 using ApriConverter.Core.Abstractions;
 using ApriConverter.Core.Exceptions;
@@ -37,8 +38,18 @@ public partial class QueueViewModel : ObservableObject
     /// <summary>True once at least one file has been added — drives Empty vs. Queue/Progress view state.</summary>
     [ObservableProperty] private bool _hasItems;
 
-    /// <summary>True while at least one job is actively running — drives the Queue vs. (dark) Progress view state.</summary>
+    /// <summary>True while at least one job is actively running. Drives scheduling-adjacent
+    /// concerns (nothing reads it for view state any more — see ShowProgress).</summary>
     [ObservableProperty] private bool _isConverting;
+
+    /// <summary>True from the moment "Convert all"/"Resume all" starts a batch until the user
+    /// explicitly acknowledges it via AcknowledgeBatchFinished (the "Finish & view history"
+    /// button). Previously the Progress screen was shown by IsConverting alone, which goes false
+    /// the instant the last running job finishes — for a single-file (or last-in-batch) job, the
+    /// screen snapped back to the plain queue table in the same frame the result appeared, before
+    /// the user had a chance to see whether it succeeded or failed, and with no completion
+    /// indicator waiting for them in that table either.</summary>
+    [ObservableProperty] private bool _showProgressScreen;
 
     /// <summary>Average progress (0-100) across all currently running jobs.</summary>
     [ObservableProperty] private double _overallProgressPercent;
@@ -47,11 +58,15 @@ public partial class QueueViewModel : ObservableObject
     public event EventHandler<JobItemViewModel>? JobFinished;
 
     public bool ShowEmptyState => !HasItems;
-    public bool ShowQueueTable => HasItems && !IsConverting;
-    public bool ShowProgress => IsConverting;
+    public bool ShowQueueTable => HasItems && !ShowProgressScreen;
+    public bool ShowProgress => ShowProgressScreen;
+
+    /// <summary>Backs "Finish & view history" — dismisses the Progress screen back to the queue
+    /// table (where finished rows now show a Completed/Failed tag instead of looking untouched).</summary>
+    public void AcknowledgeBatchFinished() => ShowProgressScreen = false;
 
     partial void OnHasItemsChanged(bool value) => RaiseViewStateChanged();
-    partial void OnIsConvertingChanged(bool value) => RaiseViewStateChanged();
+    partial void OnShowProgressScreenChanged(bool value) => RaiseViewStateChanged();
 
     private void RaiseViewStateChanged()
     {
@@ -143,6 +158,7 @@ public partial class QueueViewModel : ObservableObject
         {
             var job = SelectNextRunnableJob();
             if (job is null) break;
+            ShowProgressScreen = true;
             _ = RunJobAsync(job);
         }
         await Task.CompletedTask;
@@ -250,7 +266,7 @@ public partial class QueueViewModel : ObservableObject
                 return;
             }
             job.Status = JobStatus.Failed;
-            job.ErrorMessage = FFmpegErrorTranslator.Translate(ex.RawFFmpegOutput);
+            job.ErrorMessage = FFmpegErrorMessages.Translate(ex.RawFFmpegOutput);
         }
         catch (InvalidOperationException ex)
         {
@@ -264,7 +280,7 @@ public partial class QueueViewModel : ObservableObject
         catch (Exception ex)
         {
             job.Status = JobStatus.Failed;
-            job.ErrorMessage = FFmpegErrorTranslator.Translate(ex.Message);
+            job.ErrorMessage = FFmpegErrorMessages.Translate(ex.Message);
         }
         finally
         {
@@ -278,7 +294,7 @@ public partial class QueueViewModel : ObservableObject
                     JobFinished?.Invoke(this, itemVm);
                 if (!IsQueuePaused) await StartQueueAsync();
                 if (_runningJobs.Count == 0 && _settingsStore?.Load().NotifyWhenBatchFinishes == true)
-                    _notifyBatchFinished("Пакетная конвертация завершена.");
+                    _notifyBatchFinished(Resources.Strings.BatchConversionFinished);
             }
         }
     }

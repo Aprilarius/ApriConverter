@@ -567,4 +567,31 @@
   <data name="Edit_SpeedFormat" xml:space="preserve">
     <value>Скорость: {0:F2}x</value>
   </data>
+  <data name="Error_FileNotFound" xml:space="preserve">
+    <value>Файл не найден или был перемещён.</value>
+  </data>
+  <data name="Error_CorruptedData" xml:space="preserve">
+    <value>Файл повреждён или формат не поддерживается.</value>
+  </data>
+  <data name="Error_MissingMoovAtom" xml:space="preserve">
+    <value>Файл повреждён (отсутствует критическая структура контейнера).</value>
+  </data>
+  <data name="Error_PermissionDenied" xml:space="preserve">
+    <value>Нет доступа к файлу — проверьте, не занят ли он другой программой.</value>
+  </data>
+  <data name="Error_UnrecognizedOption" xml:space="preserve">
+    <value>Внутренняя ошибка конфигурации кодирования.</value>
+  </data>
+  <data name="Error_Generic" xml:space="preserve">
+    <value>Не удалось выполнить конвертацию. Подробности — в логах.</value>
+  </data>
+  <data name="BatchConversionFinished" xml:space="preserve">
+    <value>Пакетная конвертация завершена.</value>
+  </data>
+  <data name="Tooltip_ConversionFailed" xml:space="preserve">
+    <value>Ошибка: {0}</value>
+  </data>
+  <data name="Tooltip_CancelJob" xml:space="preserve">
+    <value>Отменить</value>
+  </data>
 </root>

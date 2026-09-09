@@ -1,24 +1,38 @@
 namespace ApriConverter.Core;
 
+/// <summary>The kind of failure recognized in raw ffmpeg stderr output. Deliberately just a
+/// classification, not a message — Core has no localization dependency, so the actual
+/// user-facing text for each kind lives in the App layer (see
+/// ApriConverter.App.Utilities.FFmpegErrorMessages), which does.</summary>
+public enum FFmpegErrorKind
+{
+    Unknown,
+    FileNotFound,
+    CorruptedData,
+    MissingMoovAtom,
+    PermissionDenied,
+    UnrecognizedOption
+}
+
 public static class FFmpegErrorTranslator
 {
-    private static readonly (string Pattern, string Message)[] KnownPatterns =
+    private static readonly (string Pattern, FFmpegErrorKind Kind)[] KnownPatterns =
     {
-        ("No such file or directory", "Файл не найден или был перемещён."),
-        ("Invalid data found when processing input", "Файл повреждён или формат не поддерживается."),
-        ("moov atom not found", "Файл повреждён (отсутствует критическая структура контейнера)."),
-        ("Permission denied", "Нет доступа к файлу — проверьте, не занят ли он другой программой."),
-        ("Unrecognized option", "Внутренняя ошибка конфигурации кодирования.")
+        ("No such file or directory", FFmpegErrorKind.FileNotFound),
+        ("Invalid data found when processing input", FFmpegErrorKind.CorruptedData),
+        ("moov atom not found", FFmpegErrorKind.MissingMoovAtom),
+        ("Permission denied", FFmpegErrorKind.PermissionDenied),
+        ("Unrecognized option", FFmpegErrorKind.UnrecognizedOption)
     };
 
-    public static string Translate(string rawFFmpegOutput)
+    public static FFmpegErrorKind Classify(string rawFFmpegOutput)
     {
-        foreach (var (pattern, message) in KnownPatterns)
+        foreach (var (pattern, kind) in KnownPatterns)
         {
             if (rawFFmpegOutput.Contains(pattern, StringComparison.OrdinalIgnoreCase))
-                return message;
+                return kind;
         }
 
-        return "Не удалось выполнить конвертацию. Подробности — в логах.";
+        return FFmpegErrorKind.Unknown;
     }
 }
