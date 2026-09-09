@@ -340,4 +340,95 @@ public class OutputSettingsViewModelTests
         act.Should().NotThrow();
         vm.EstimatedSizeBytes.Should().Be(25L * 1024 * 1024, "TargetSizeMb defaults to 25");
     }
+
+    [Fact]
+    public void FilteredPresets_DefaultsToQualityCategory()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests());
+
+        vm.FilteredPresets.Should().OnlyContain(p => p.Category == PresetCategory.Quality);
+        vm.FilteredPresets.Should().HaveCount(2);
+    }
+
+    [Theory]
+    [InlineData(PresetCategory.Quality, 2)]
+    [InlineData(PresetCategory.Device, 4)]
+    [InlineData(PresetCategory.Social, 6)]
+    public void FilteredPresets_ChangingCategory_FiltersToThatCategoryOnly(PresetCategory category, int expectedCount)
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests());
+
+        vm.SelectedPresetCategory = category;
+
+        vm.FilteredPresets.Should().OnlyContain(p => p.Category == category);
+        vm.FilteredPresets.Should().HaveCount(expectedCount);
+    }
+
+    [Fact]
+    public void OpenDialogForJob_SeedsDialogFieldsFromThePassedInEncoding_NotFromGlobalDefaults()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests())
+        {
+            Container = ContainerFormat.Mp4,
+            VideoBitrateKbps = 4000
+        };
+        var jobEncoding = new EncodingSettings { Container = ContainerFormat.Mkv, VideoCodec = VideoCodec.H265, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 9000, AudioBitrateKbps = 192 };
+
+        vm.OpenDialogForJob(Guid.NewGuid(), jobEncoding);
+
+        vm.IsDialogOpen.Should().BeTrue();
+        vm.Container.Should().Be(ContainerFormat.Mkv);
+        vm.VideoCodec.Should().Be(VideoCodec.H265);
+        vm.VideoBitrateKbps.Should().Be(9000);
+    }
+
+    [Fact]
+    public void ApplyDialog_AfterOpenDialogForJob_RaisesJobEncodingRequestedInsteadOfChangingGlobalDefaults()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests())
+        {
+            Container = ContainerFormat.Mp4,
+            VideoBitrateKbps = 4000
+        };
+        var jobId = Guid.NewGuid();
+        (Guid JobId, EncodingSettings Encoding)? raised = null;
+        vm.JobEncodingRequested += (_, e) => raised = (e.JobId, e.Encoding);
+        vm.OpenDialogForJob(jobId, new EncodingSettings { Container = ContainerFormat.WebM, VideoCodec = VideoCodec.Vp9, AudioCodec = AudioCodec.Opus, VideoBitrateKbps = 3000, AudioBitrateKbps = 128 });
+
+        vm.ApplyDialogCommand.Execute(null);
+
+        raised.Should().NotBeNull();
+        raised!.Value.JobId.Should().Be(jobId);
+        raised.Value.Encoding.Container.Should().Be(ContainerFormat.WebM);
+        vm.Container.Should().Be(ContainerFormat.Mp4, "opening the dialog for a job must never change the global default the next NEW file will use");
+        vm.VideoBitrateKbps.Should().Be(4000);
+    }
+
+    [Fact]
+    public void CancelDialog_AfterOpenDialogForJob_DoesNotRaiseJobEncodingRequested()
+    {
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests());
+        var raised = false;
+        vm.JobEncodingRequested += (_, _) => raised = true;
+        vm.OpenDialogForJob(Guid.NewGuid(), new EncodingSettings { Container = ContainerFormat.Mp4, VideoCodec = VideoCodec.H264, AudioCodec = AudioCodec.Aac, VideoBitrateKbps = 4000, AudioBitrateKbps = 128 });
+
+        vm.CancelDialogCommand.Execute(null);
+
+        raised.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ApplyDialog_WithoutOpenDialogForJob_DoesNotRaiseJobEncodingRequested()
+    {
+        // The normal, existing top-level "Output settings" button flow (global defaults) must be
+        // completely unaffected by this feature.
+        var vm = new OutputSettingsViewModel(BuiltInPresets.All, new HardwareCapabilities(), new FakeSettingsStoreForOutputSettingsTests());
+        var raised = false;
+        vm.JobEncodingRequested += (_, _) => raised = true;
+        vm.OpenDialogCommand.Execute(null);
+
+        vm.ApplyDialogCommand.Execute(null);
+
+        raised.Should().BeFalse();
+    }
 }

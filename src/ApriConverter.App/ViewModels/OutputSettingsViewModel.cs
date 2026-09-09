@@ -19,6 +19,7 @@ public partial class OutputSettingsViewModel : ObservableObject, IJobDefaultsSou
     [ObservableProperty] private bool _isDialogOpen;
 
     [ObservableProperty] private Preset? _selectedPreset;
+    [ObservableProperty] private PresetCategory _selectedPresetCategory = PresetCategory.Quality;
     [ObservableProperty] private int _videoBitrateKbps = 4000;
     [ObservableProperty] private int _audioBitrateKbps = 128;
     [ObservableProperty] private ContainerFormat _container = ContainerFormat.Mp4;
@@ -48,6 +49,10 @@ public partial class OutputSettingsViewModel : ObservableObject, IJobDefaultsSou
     [ObservableProperty] private System.Diagnostics.ProcessPriorityClass _processPriority = System.Diagnostics.ProcessPriorityClass.Normal;
 
     public IReadOnlyList<Preset> Presets { get; }
+
+    public IEnumerable<Preset> FilteredPresets => Presets.Where(p => p.Category == SelectedPresetCategory);
+
+    partial void OnSelectedPresetCategoryChanged(PresetCategory value) => OnPropertyChanged(nameof(FilteredPresets));
 
     public OutputSettingsViewModel(IReadOnlyList<Preset> presets, HardwareCapabilities hardwareCapabilities, ISettingsStore settingsStore)
     {
@@ -137,6 +142,13 @@ public partial class OutputSettingsViewModel : ObservableObject, IJobDefaultsSou
         int? Width, int? Height, double? Fps, string OutputFolder,
         bool TargetSizeMode, int TargetSizeMb, int VideoBitrateKbps, int AudioBitrateKbps);
 
+    /// <summary>Set by OpenDialogForJob, cleared whenever the dialog closes (Apply or Cancel) —
+    /// while set, ApplyDialog raises JobEncodingRequested for this one job instead of leaving the
+    /// applied values as the new global default for files added later.</summary>
+    private Guid? _targetJobId;
+
+    public event EventHandler<JobEncodingRequestedEventArgs>? JobEncodingRequested;
+
     [RelayCommand]
     private void OpenDialog()
     {
@@ -145,9 +157,49 @@ public partial class OutputSettingsViewModel : ObservableObject, IJobDefaultsSou
         IsDialogOpen = true;
     }
 
+    /// <summary>Opens the Output settings dialog seeded from ONE job's own current encoding
+    /// (rather than the global defaults) — backs the Convert queue row's clickable format tag.</summary>
+    public void OpenDialogForJob(Guid jobId, EncodingSettings currentEncoding)
+    {
+        _dialogSnapshot = new DialogSnapshot(SelectedPreset, Container, VideoCodec, AudioCodec, Width, Height, Fps, OutputFolder,
+            TargetSizeMode, TargetSizeMb, VideoBitrateKbps, AudioBitrateKbps);
+        _targetJobId = jobId;
+        Container = currentEncoding.Container;
+        VideoCodec = currentEncoding.VideoCodec;
+        AudioCodec = currentEncoding.AudioCodec;
+        Width = currentEncoding.Width;
+        Height = currentEncoding.Height;
+        Fps = currentEncoding.Fps;
+        VideoBitrateKbps = currentEncoding.VideoBitrateKbps;
+        AudioBitrateKbps = currentEncoding.AudioBitrateKbps;
+        IsDialogOpen = true;
+    }
+
     [RelayCommand]
     private void ApplyDialog()
     {
+        if (_targetJobId is Guid jobId)
+        {
+            JobEncodingRequested?.Invoke(this, new JobEncodingRequestedEventArgs { JobId = jobId, Encoding = ToEncodingSettings() });
+            // Restore the snapshot so this job-scoped edit never leaks into the global defaults the
+            // NEXT newly-added file would otherwise pick up.
+            if (_dialogSnapshot is DialogSnapshot snapshot)
+            {
+                SelectedPreset = snapshot.SelectedPreset;
+                Container = snapshot.Container;
+                VideoCodec = snapshot.VideoCodec;
+                AudioCodec = snapshot.AudioCodec;
+                Width = snapshot.Width;
+                Height = snapshot.Height;
+                Fps = snapshot.Fps;
+                OutputFolder = snapshot.OutputFolder;
+                TargetSizeMode = snapshot.TargetSizeMode;
+                TargetSizeMb = snapshot.TargetSizeMb;
+                AudioBitrateKbps = snapshot.AudioBitrateKbps;
+                VideoBitrateKbps = snapshot.VideoBitrateKbps;
+            }
+            _targetJobId = null;
+        }
         _dialogSnapshot = null;
         IsDialogOpen = false;
     }
@@ -174,6 +226,7 @@ public partial class OutputSettingsViewModel : ObservableObject, IJobDefaultsSou
             VideoBitrateKbps = snapshot.VideoBitrateKbps;
             _dialogSnapshot = null;
         }
+        _targetJobId = null;
         IsDialogOpen = false;
     }
 
@@ -203,4 +256,10 @@ public partial class OutputSettingsViewModel : ObservableObject, IJobDefaultsSou
     public void OnFileProbed(MediaFile mediaFile) => SourceDuration = mediaFile.Duration;
 
     public EncodingSettings BuildEncodingSettings(MediaFile mediaFile) => ToEncodingSettings();
+}
+
+public sealed class JobEncodingRequestedEventArgs : EventArgs
+{
+    public required Guid JobId { get; init; }
+    public required EncodingSettings Encoding { get; init; }
 }

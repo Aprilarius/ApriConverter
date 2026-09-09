@@ -95,6 +95,32 @@ public class MainViewModelTests : IDisposable
         vm.Navigation.CurrentSection.Should().Be(AppSection.Convert);
     }
 
+    [Fact]
+    public void OpenJobFormatDialogCommand_ExistingJob_OpensDialogSeededFromThatJobsEncoding()
+    {
+        var mainViewModel = MakeViewModel(out _, out _, new WorkingMediaProbeForMainViewModelTests());
+        mainViewModel.Queue.AddFileCommand.Execute("C:\\video.mp4");
+        var jobId = mainViewModel.Queue.Items[0].JobId;
+
+        mainViewModel.OpenJobFormatDialogCommand.Execute(jobId);
+
+        mainViewModel.OutputSettings.IsDialogOpen.Should().BeTrue();
+    }
+
+    [Fact]
+    public void JobEncodingRequested_ForwardedToQueueSetJobEncoding()
+    {
+        var mainViewModel = MakeViewModel(out _, out _, new WorkingMediaProbeForMainViewModelTests());
+        mainViewModel.Queue.AddFileCommand.Execute("C:\\video.mp4");
+        var jobId = mainViewModel.Queue.Items[0].JobId;
+        mainViewModel.OpenJobFormatDialogCommand.Execute(jobId);
+        mainViewModel.OutputSettings.VideoBitrateKbps = 12000;
+
+        mainViewModel.OutputSettings.ApplyDialogCommand.Execute(null);
+
+        mainViewModel.Queue.GetJob(jobId)!.Encoding.VideoBitrateKbps.Should().Be(12000);
+    }
+
     public void Dispose()
     {
         if (File.Exists(_settingsFile)) File.Delete(_settingsFile);

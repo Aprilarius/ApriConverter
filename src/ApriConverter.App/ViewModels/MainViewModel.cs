@@ -54,6 +54,7 @@ public partial class MainViewModel : ObservableObject
         OutputSettings.OutputFolder = settings.DefaultOutputFolder
             ?? Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
         CompressionSettings.OutputFolder = OutputSettings.OutputFolder;
+        OutputSettings.JobEncodingRequested += (_, e) => Queue.SetJobEncoding(e.JobId, e.Encoding);
 
         // SettingsViewModel needs a back-reference to call ApplyTheme on save — constructed
         // here rather than injected via DI so the dependency direction stays one-way.
@@ -85,5 +86,13 @@ public partial class MainViewModel : ObservableObject
             onEncodingChange: encoding => Queue.SetJobEncoding(jobId, encoding));
         Navigation.CurrentSection = AppSection.Edit;
         _ = Editor.LoadPreviewCommand.ExecuteAsync(null);
+    }
+
+    [RelayCommand]
+    private void OpenJobFormatDialog(Guid jobId)
+    {
+        var job = Queue.GetJob(jobId);
+        if (job is null) return;
+        OutputSettings.OpenDialogForJob(jobId, job.Encoding);
     }
 }
