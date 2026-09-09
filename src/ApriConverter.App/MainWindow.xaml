@@ -454,6 +454,22 @@
                                         </Border>
                                     </StackPanel>
                                 </Expander>
+
+                                <!-- Previously missing entirely: Convert's Output settings dialog
+                                     lets you pick a save location per session (OutputSettings.
+                                     OutputFolder/BrowseOutputFolderCommand); CompressionSettings has
+                                     the identical property and command, just never surfaced anywhere
+                                     — Compress silently used whatever the global Settings default
+                                     folder happened to be, with no visibility or override. -->
+                                <TextBlock Text="{x:Static res:Strings.OutputDialog_SaveTo}" Style="{StaticResource FieldLabelStyle}" Margin="0,16,0,5"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Text="{Binding CompressionSettings.OutputFolder}" IsReadOnly="True"/>
+                                    <Button Grid.Column="1" Content="{x:Static res:Strings.Settings_Browse}" Style="{StaticResource BtnSecondaryStyle}" Margin="8,0,0,0" Command="{Binding CompressionSettings.BrowseOutputFolderCommand}"/>
+                                </Grid>
                             </StackPanel>
                         </Border>
 
