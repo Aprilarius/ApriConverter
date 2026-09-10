@@ -185,6 +185,50 @@ namespace ApriConverter.App.Resources {
 
         public static string DownloadProgress_FinishButton => ResourceManager.GetString("DownloadProgress_FinishButton", resourceCulture)!;
 
+        public static string Upscale_Title => ResourceManager.GetString("Upscale_Title", resourceCulture)!;
+
+        public static string Upscale_Subtitle => ResourceManager.GetString("Upscale_Subtitle", resourceCulture)!;
+
+        public static string Upscale_SelectFileButton => ResourceManager.GetString("Upscale_SelectFileButton", resourceCulture)!;
+
+        public static string Upscale_ModeLabel => ResourceManager.GetString("Upscale_ModeLabel", resourceCulture)!;
+
+        public static string Upscale_ModeMultiplier => ResourceManager.GetString("Upscale_ModeMultiplier", resourceCulture)!;
+
+        public static string Upscale_ModeTargetResolution => ResourceManager.GetString("Upscale_ModeTargetResolution", resourceCulture)!;
+
+        public static string Upscale_MultiplierLabel => ResourceManager.GetString("Upscale_MultiplierLabel", resourceCulture)!;
+
+        public static string Upscale_ResolutionLabel => ResourceManager.GetString("Upscale_ResolutionLabel", resourceCulture)!;
+
+        public static string Upscale_Resolution720 => ResourceManager.GetString("Upscale_Resolution720", resourceCulture)!;
+
+        public static string Upscale_Resolution1080 => ResourceManager.GetString("Upscale_Resolution1080", resourceCulture)!;
+
+        public static string Upscale_Resolution1440 => ResourceManager.GetString("Upscale_Resolution1440", resourceCulture)!;
+
+        public static string Upscale_Resolution2160 => ResourceManager.GetString("Upscale_Resolution2160", resourceCulture)!;
+
+        public static string Upscale_AddMoreButton => ResourceManager.GetString("Upscale_AddMoreButton", resourceCulture)!;
+
+        public static string Upscale_UpscaleAllButton => ResourceManager.GetString("Upscale_UpscaleAllButton", resourceCulture)!;
+
+        public static string Upscale_NotFoundError => ResourceManager.GetString("Upscale_NotFoundError", resourceCulture)!;
+
+        public static string Upscale_UpscaleError => ResourceManager.GetString("Upscale_UpscaleError", resourceCulture)!;
+
+        public static string Upscale_UnexpectedError => ResourceManager.GetString("Upscale_UnexpectedError", resourceCulture)!;
+
+        public static string Upscale_NoGpuTitle => ResourceManager.GetString("Upscale_NoGpuTitle", resourceCulture)!;
+
+        public static string Upscale_NoGpuMessage => ResourceManager.GetString("Upscale_NoGpuMessage", resourceCulture)!;
+
+        public static string UpscaleProgress_Title => ResourceManager.GetString("UpscaleProgress_Title", resourceCulture)!;
+
+        public static string UpscaleProgress_Subtitle => ResourceManager.GetString("UpscaleProgress_Subtitle", resourceCulture)!;
+
+        public static string UpscaleProgress_FinishButton => ResourceManager.GetString("UpscaleProgress_FinishButton", resourceCulture)!;
+
         public static string History_Title => ResourceManager.GetString("History_Title", resourceCulture)!;
 
         public static string History_SearchPlaceholder => ResourceManager.GetString("History_SearchPlaceholder", resourceCulture)!;
@@ -400,6 +444,8 @@ namespace ApriConverter.App.Resources {
         public static string JobStatus_Running => ResourceManager.GetString("JobStatus_Running", resourceCulture)!;
 
         public static string JobStatus_Downloading => ResourceManager.GetString("JobStatus_Downloading", resourceCulture)!;
+
+        public static string JobStatus_Upscaling => ResourceManager.GetString("JobStatus_Upscaling", resourceCulture)!;
 
         public static string JobStatus_Paused => ResourceManager.GetString("JobStatus_Paused", resourceCulture)!;
 

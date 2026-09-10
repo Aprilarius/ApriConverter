@@ -247,6 +247,72 @@
   <data name="DownloadProgress_FinishButton" xml:space="preserve">
     <value>Finish &amp; view history</value>
   </data>
+  <data name="Upscale_Title" xml:space="preserve">
+    <value>Upscale</value>
+  </data>
+  <data name="Upscale_Subtitle" xml:space="preserve">
+    <value>Improve a video's resolution with AI (RealESRGAN) — pick a file, a multiplier or target resolution, and go.</value>
+  </data>
+  <data name="Upscale_SelectFileButton" xml:space="preserve">
+    <value>Select file →</value>
+  </data>
+  <data name="Upscale_ModeLabel" xml:space="preserve">
+    <value>Mode</value>
+  </data>
+  <data name="Upscale_ModeMultiplier" xml:space="preserve">
+    <value>Multiplier</value>
+  </data>
+  <data name="Upscale_ModeTargetResolution" xml:space="preserve">
+    <value>Target resolution</value>
+  </data>
+  <data name="Upscale_MultiplierLabel" xml:space="preserve">
+    <value>Multiplier</value>
+  </data>
+  <data name="Upscale_ResolutionLabel" xml:space="preserve">
+    <value>Resolution</value>
+  </data>
+  <data name="Upscale_Resolution720" xml:space="preserve">
+    <value>720p (HD)</value>
+  </data>
+  <data name="Upscale_Resolution1080" xml:space="preserve">
+    <value>1080p (Full HD)</value>
+  </data>
+  <data name="Upscale_Resolution1440" xml:space="preserve">
+    <value>1440p (2K)</value>
+  </data>
+  <data name="Upscale_Resolution2160" xml:space="preserve">
+    <value>2160p (4K)</value>
+  </data>
+  <data name="Upscale_AddMoreButton" xml:space="preserve">
+    <value>Add more</value>
+  </data>
+  <data name="Upscale_UpscaleAllButton" xml:space="preserve">
+    <value>Upscale all →</value>
+  </data>
+  <data name="Upscale_NotFoundError" xml:space="preserve">
+    <value>video2x was not found.</value>
+  </data>
+  <data name="Upscale_UpscaleError" xml:space="preserve">
+    <value>Couldn't upscale the video.</value>
+  </data>
+  <data name="Upscale_UnexpectedError" xml:space="preserve">
+    <value>Couldn't upscale the video.</value>
+  </data>
+  <data name="Upscale_NoGpuTitle" xml:space="preserve">
+    <value>Upscale unavailable</value>
+  </data>
+  <data name="Upscale_NoGpuMessage" xml:space="preserve">
+    <value>Upscaling needs a Vulkan-capable GPU. No such GPU was found on this computer.</value>
+  </data>
+  <data name="UpscaleProgress_Title" xml:space="preserve">
+    <value>Upscaling…</value>
+  </data>
+  <data name="UpscaleProgress_Subtitle" xml:space="preserve">
+    <value>Upscaling videos…</value>
+  </data>
+  <data name="UpscaleProgress_FinishButton" xml:space="preserve">
+    <value>Finish &amp; view history</value>
+  </data>
   <data name="History_Title" xml:space="preserve">
     <value>History</value>
   </data>
@@ -570,6 +636,9 @@
   </data>
   <data name="JobStatus_Downloading" xml:space="preserve">
     <value>Downloading</value>
+  </data>
+  <data name="JobStatus_Upscaling" xml:space="preserve">
+    <value>Upscaling</value>
   </data>
   <data name="JobStatus_Paused" xml:space="preserve">
     <value>Paused</value>

@@ -306,6 +306,72 @@
   <data name="DownloadProgress_FinishButton" xml:space="preserve">
     <value>Завершить и открыть историю</value>
   </data>
+  <data name="Upscale_Title" xml:space="preserve">
+    <value>Апскейл</value>
+  </data>
+  <data name="Upscale_Subtitle" xml:space="preserve">
+    <value>Улучшите разрешение видео с помощью ИИ (RealESRGAN) — выберите файл, множитель или целевое разрешение, и запустите.</value>
+  </data>
+  <data name="Upscale_SelectFileButton" xml:space="preserve">
+    <value>Выбрать файл →</value>
+  </data>
+  <data name="Upscale_ModeLabel" xml:space="preserve">
+    <value>Режим</value>
+  </data>
+  <data name="Upscale_ModeMultiplier" xml:space="preserve">
+    <value>Множитель</value>
+  </data>
+  <data name="Upscale_ModeTargetResolution" xml:space="preserve">
+    <value>Целевое разрешение</value>
+  </data>
+  <data name="Upscale_MultiplierLabel" xml:space="preserve">
+    <value>Множитель</value>
+  </data>
+  <data name="Upscale_ResolutionLabel" xml:space="preserve">
+    <value>Разрешение</value>
+  </data>
+  <data name="Upscale_Resolution720" xml:space="preserve">
+    <value>720p (HD)</value>
+  </data>
+  <data name="Upscale_Resolution1080" xml:space="preserve">
+    <value>1080p (Full HD)</value>
+  </data>
+  <data name="Upscale_Resolution1440" xml:space="preserve">
+    <value>1440p (2K)</value>
+  </data>
+  <data name="Upscale_Resolution2160" xml:space="preserve">
+    <value>2160p (4K)</value>
+  </data>
+  <data name="Upscale_AddMoreButton" xml:space="preserve">
+    <value>Добавить ещё</value>
+  </data>
+  <data name="Upscale_UpscaleAllButton" xml:space="preserve">
+    <value>Апскейлить всё →</value>
+  </data>
+  <data name="Upscale_NotFoundError" xml:space="preserve">
+    <value>video2x не найден.</value>
+  </data>
+  <data name="Upscale_UpscaleError" xml:space="preserve">
+    <value>Не удалось выполнить апскейл видео.</value>
+  </data>
+  <data name="Upscale_UnexpectedError" xml:space="preserve">
+    <value>Не удалось выполнить апскейл видео.</value>
+  </data>
+  <data name="Upscale_NoGpuTitle" xml:space="preserve">
+    <value>Апскейл недоступен</value>
+  </data>
+  <data name="Upscale_NoGpuMessage" xml:space="preserve">
+    <value>Для апскейла видео нужна видеокарта с поддержкой Vulkan. На этом компьютере такая видеокарта не найдена.</value>
+  </data>
+  <data name="UpscaleProgress_Title" xml:space="preserve">
+    <value>Апскейлим…</value>
+  </data>
+  <data name="UpscaleProgress_Subtitle" xml:space="preserve">
+    <value>Идёт апскейл видео…</value>
+  </data>
+  <data name="UpscaleProgress_FinishButton" xml:space="preserve">
+    <value>Завершить и открыть историю</value>
+  </data>
   <data name="History_Title" xml:space="preserve">
     <value>История</value>
   </data>
@@ -629,6 +695,9 @@
   </data>
   <data name="JobStatus_Downloading" xml:space="preserve">
     <value>Скачивается</value>
+  </data>
+  <data name="JobStatus_Upscaling" xml:space="preserve">
+    <value>Апскейлится</value>
   </data>
   <data name="JobStatus_Paused" xml:space="preserve">
     <value>Пауза</value>
