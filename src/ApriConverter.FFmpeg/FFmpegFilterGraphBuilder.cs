@@ -67,8 +67,8 @@ public static class FFmpegFilterGraphBuilder
 
         if (edit.Crop is CropRect crop)
         {
-            var (w, h) = ClampedCropSize(crop, sourceWidth, sourceHeight);
-            filters.Add(FormattableString.Invariant($"crop={w}:{h}:{Math.Max(0, crop.X)}:{Math.Max(0, crop.Y)}"));
+            var (x, y, w, h) = ClampedCrop(crop, sourceWidth, sourceHeight);
+            filters.Add(FormattableString.Invariant($"crop={w}:{h}:{x}:{y}"));
         }
 
         switch (edit.Rotation)
@@ -93,13 +93,21 @@ public static class FFmpegFilterGraphBuilder
     private static string SegmentConditions(IReadOnlyList<TrimSegment> segments) =>
         string.Join("+", segments.OrderBy(s => s.Start).Select(s => FormattableString.Invariant($"between(t,{s.Start.TotalSeconds},{s.End.TotalSeconds})")));
 
-    private static (int Width, int Height) ClampedCropSize(CropRect crop, int sourceWidth, int sourceHeight)
+    /// <summary>Clamps a possibly out-of-bounds CropRect (nothing in the Edit screen's plain
+    /// numeric TextBoxes stops a user from typing an X/Y/Width/Height larger than the source
+    /// frame, or negative) to something ffmpeg's crop filter can actually apply. Previously only
+    /// Width/Height were clamped here — X/Y were passed straight through as `Math.Max(0, ...)`
+    /// with no UPPER bound, so an offset larger than the source (e.g. X=999999 on a 1920px-wide
+    /// video) produced an invalid `crop=w:h:999999:y` filter that ffmpeg rejects outright,
+    /// failing the whole job — silently breaking the UI's own "Values are clamped to the frame
+    /// bounds during conversion" promise (Edit_CropClampNotice).</summary>
+    private static (int X, int Y, int Width, int Height) ClampedCrop(CropRect crop, int sourceWidth, int sourceHeight)
     {
-        var x = Math.Max(0, crop.X);
-        var y = Math.Max(0, crop.Y);
+        var x = Math.Clamp(crop.X, 0, Math.Max(0, sourceWidth - 1));
+        var y = Math.Clamp(crop.Y, 0, Math.Max(0, sourceHeight - 1));
         var w = Math.Max(1, Math.Min(crop.Width, sourceWidth - x));
         var h = Math.Max(1, Math.Min(crop.Height, sourceHeight - y));
-        return (w, h);
+        return (x, y, w, h);
     }
 
     /// <summary>Computes the frame dimensions AFTER crop and rotation (the two pre-overlay
@@ -113,7 +121,7 @@ public static class FFmpegFilterGraphBuilder
         var height = sourceHeight;
 
         if (edit.Crop is CropRect crop)
-            (width, height) = ClampedCropSize(crop, sourceWidth, sourceHeight);
+            (_, _, width, height) = ClampedCrop(crop, sourceWidth, sourceHeight);
 
         if (edit.Rotation is RotationDegrees.Rotate90 or RotationDegrees.Rotate270)
             (width, height) = (height, width);

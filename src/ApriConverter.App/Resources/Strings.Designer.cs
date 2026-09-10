@@ -493,6 +493,8 @@ namespace ApriConverter.App.Resources {
 
         public static string Benchmark_FFmpegNotFound => ResourceManager.GetString("Benchmark_FFmpegNotFound", resourceCulture)!;
 
+        public static string Hardware_UnknownCpu => ResourceManager.GetString("Hardware_UnknownCpu", resourceCulture)!;
+
         public static string Benchmark_FailedFormat => ResourceManager.GetString("Benchmark_FailedFormat", resourceCulture)!;
 
         public static string ImageFilesFilter => ResourceManager.GetString("ImageFilesFilter", resourceCulture)!;

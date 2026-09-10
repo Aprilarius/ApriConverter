@@ -19,7 +19,7 @@ public sealed class WmiHardwareInfoProvider : IHardwareInfoProvider
         // needs no WMI at all, so that one field stays accurate even in the total-failure case.
         try
         {
-            var cpuName = QuerySingle("SELECT Name FROM Win32_Processor", "Name") ?? "Неизвестный CPU";
+            var cpuName = QuerySingle("SELECT Name FROM Win32_Processor", "Name") ?? Resources.Strings.Hardware_UnknownCpu;
             var gpuNames = QueryMultiple("SELECT Name FROM Win32_VideoController", "Name");
             var totalRamRaw = QuerySingle("SELECT TotalPhysicalMemory FROM Win32_ComputerSystem", "TotalPhysicalMemory");
             var totalRamBytes = long.TryParse(totalRamRaw, out var ram) ? ram : 0L;
@@ -28,7 +28,7 @@ public sealed class WmiHardwareInfoProvider : IHardwareInfoProvider
         }
         catch (Exception ex) when (ex is System.Management.ManagementException or UnauthorizedAccessException or InvalidOperationException or COMException)
         {
-            return new HardwareInfo("Неизвестный CPU", Array.Empty<string>(), 0, Environment.ProcessorCount);
+            return new HardwareInfo(Resources.Strings.Hardware_UnknownCpu, Array.Empty<string>(), 0, Environment.ProcessorCount);
         }
     }
 

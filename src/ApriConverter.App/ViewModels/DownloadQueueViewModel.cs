@@ -319,6 +319,16 @@ public partial class DownloadQueueViewModel : ObservableObject
         if (_jobsById.TryGetValue(jobId, out var job) && job.Status == JobStatus.Running) return;
         _jobsById.Remove(jobId);
         var item = Items.FirstOrDefault(i => i.JobId == jobId);
-        if (item is not null) Items.Remove(item);
+        if (item is null) return;
+        // Mirrors QueueViewModel.RemoveJob's cleanup — without this, every removed queue row
+        // leaked its "apriconverter-dlthumb-*.jpg" temp file forever (only an OS temp-folder
+        // sweep would ever reclaim it).
+        if (item.ThumbnailPath is string thumbnailPath)
+        {
+            try { File.Delete(thumbnailPath); }
+            catch (IOException) { /* best-effort — WPF's Image binding may still hold the file open */ }
+            catch (UnauthorizedAccessException) { /* best-effort */ }
+        }
+        Items.Remove(item);
     }
 }

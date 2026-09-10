@@ -36,6 +36,19 @@ public class FFmpegFilterGraphBuilderTests
         FFmpegFilterGraphBuilder.Build(edit, 1920, 1080).Should().Be("crop=120:80:1800:1000");
     }
 
+    [Fact]
+    public void Build_CropOffsetEntirelyPastSourceBounds_ClampsOffsetTooNotJustSize()
+    {
+        // Audit finding: only Width/Height were ever clamped — X/Y went straight through as
+        // Math.Max(0, ...) with no UPPER bound. A crop offset larger than the source frame (the
+        // plain numeric TextBoxes on the Edit screen impose no range limit) previously produced
+        // an invalid "crop=w:h:5000:5000" filter that ffmpeg rejects outright, failing the whole
+        // job despite the UI's own "values are clamped to the frame bounds" promise.
+        var edit = new EditSettings { Crop = new CropRect(5000, 5000, 100, 100) };
+
+        FFmpegFilterGraphBuilder.Build(edit, 1920, 1080).Should().Be("crop=1:1:1919:1079");
+    }
+
     [Theory]
     [InlineData(RotationDegrees.Rotate90, "transpose=1")]
     [InlineData(RotationDegrees.Rotate180, "transpose=1,transpose=1")]
