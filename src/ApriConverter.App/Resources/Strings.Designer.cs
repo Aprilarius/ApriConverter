@@ -193,6 +193,8 @@ namespace ApriConverter.App.Resources {
 
         public static string Upscale_ModeLabel => ResourceManager.GetString("Upscale_ModeLabel", resourceCulture)!;
 
+        public static string Upscale_SettingsApplyToNewFilesHint => ResourceManager.GetString("Upscale_SettingsApplyToNewFilesHint", resourceCulture)!;
+
         public static string Upscale_ModeMultiplier => ResourceManager.GetString("Upscale_ModeMultiplier", resourceCulture)!;
 
         public static string Upscale_ModeTargetResolution => ResourceManager.GetString("Upscale_ModeTargetResolution", resourceCulture)!;

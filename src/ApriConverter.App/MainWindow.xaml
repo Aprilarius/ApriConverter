@@ -972,10 +972,22 @@
                                  not just a cosmetic gap: SelectedMode/SelectedMultiplier/
                                  SelectedResolution are read fresh by AddFileAsync for every file,
                                  so losing access to them meant every subsequent file silently kept
-                                 whatever was selected before the queue table appeared). -->
+                                 whatever was selected before the queue table appeared).
+
+                                 Deliberately NOT retroactive: each already-queued UpscaleJob keeps
+                                 the Mode/Multiplier/Resolution it was created with (its own row's
+                                 MetaLabel tag shows exactly what that is) — changing this control
+                                 only affects files added AFTER the change, matching the per-item
+                                 settings this screen was explicitly designed around (code review
+                                 flagged the resulting UI ambiguity: the control's visual weight
+                                 here reads like a batch-wide setting even though it isn't one;
+                                 making it retroactive instead would have been the wrong fix, since
+                                 it would silently override settings already chosen per-file — so
+                                 the caption below is the fix, not a data-model change). -->
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="24,0,0,0">
                                 <StackPanel Margin="0,0,16,0">
                                     <TextBlock Text="{x:Static res:Strings.Upscale_ModeLabel}" Style="{StaticResource FieldLabelStyle}"/>
+                                    <TextBlock Text="{x:Static res:Strings.Upscale_SettingsApplyToNewFilesHint}" Style="{StaticResource BodyMutedStyle}" FontSize="10.5" Margin="0,0,0,2"/>
                                     <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,8,0,0">
                                         <StackPanel Orientation="Horizontal">
                                             <RadioButton Content="{x:Static res:Strings.Upscale_ModeMultiplier}" GroupName="upscalemode-queued" Style="{StaticResource SegOptionFirstStyle}"

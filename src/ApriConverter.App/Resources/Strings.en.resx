@@ -259,6 +259,9 @@
   <data name="Upscale_ModeLabel" xml:space="preserve">
     <value>Mode</value>
   </data>
+  <data name="Upscale_SettingsApplyToNewFilesHint" xml:space="preserve">
+    <value>Applies to newly added files</value>
+  </data>
   <data name="Upscale_ModeMultiplier" xml:space="preserve">
     <value>Multiplier</value>
   </data>

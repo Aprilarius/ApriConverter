@@ -217,6 +217,18 @@ public partial class UpscaleQueueViewModel : ObservableObject
             job.ErrorMessage = Strings.Upscale_UpscaleError;
             _logger.LogWarning("Upscale failed for {File}: {Error}", job.SourceFilePath, ex.RawOutput);
         }
+        catch (Video2xNotFoundException ex)
+        {
+            // The startup probe (Video2xCapabilities.DetectAsync) found the binary present, but
+            // it can be quarantined by antivirus or the folder deleted mid-session — falling
+            // through to the generic Exception handler below would show "Unexpected error"
+            // instead of the dedicated, already-existing "video2x not found" message (found in
+            // code review — this exact treatment already exists for FFmpegNotFoundException/
+            // YtDlpNotFoundException elsewhere in the app).
+            job.Status = JobStatus.Failed;
+            job.ErrorMessage = Strings.Upscale_NotFoundError;
+            _logger.LogWarning(ex, "video2x binary not found upscaling {File}", job.SourceFilePath);
+        }
         catch (Exception ex)
         {
             job.Status = JobStatus.Failed;

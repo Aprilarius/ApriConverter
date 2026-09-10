@@ -318,6 +318,9 @@
   <data name="Upscale_ModeLabel" xml:space="preserve">
     <value>Режим</value>
   </data>
+  <data name="Upscale_SettingsApplyToNewFilesHint" xml:space="preserve">
+    <value>Применяется к новым файлам</value>
+  </data>
   <data name="Upscale_ModeMultiplier" xml:space="preserve">
     <value>Множитель</value>
   </data>
