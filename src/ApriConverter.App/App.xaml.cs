@@ -77,6 +77,8 @@ public partial class App : Application
                 services.AddSingleton<IVideo2xLocator>(_ => new Video2xLocator(AppContext.BaseDirectory));
                 services.AddSingleton<IVideo2xService>(sp => new Video2xService(
                     sp.GetRequiredService<IVideo2xLocator>(),
+                    sp.GetRequiredService<IMediaProbe>(),
+                    Path.Combine(AppContext.BaseDirectory, "tools", "ffmpeg", "ffmpeg.exe"),
                     sp.GetService<ILogger<Video2xService>>()));
                 services.AddSingleton<Video2xCapabilities>();
                 services.AddSingleton(sp => new UpscaleQueueViewModel(

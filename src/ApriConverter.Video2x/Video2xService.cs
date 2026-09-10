@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using ApriConverter.Core.Abstractions;
 using ApriConverter.Core.Exceptions;
 using ApriConverter.Core.Models;
 using Microsoft.Extensions.Logging;
@@ -7,15 +8,24 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ApriConverter.Video2x;
 
-public sealed class Video2xService : ApriConverter.Core.Abstractions.IVideo2xService
+public sealed class Video2xService : IVideo2xService
 {
     private readonly IVideo2xLocator _locator;
+    private readonly IMediaProbe? _mediaProbe;
+    private readonly string? _ffmpegExePath;
     private readonly Video2xProgressParser _progressParser = new();
     private readonly ILogger<Video2xService> _logger;
 
-    public Video2xService(IVideo2xLocator locator, ILogger<Video2xService>? logger = null)
+    /// <summary>mediaProbe/ffmpegExePath are only needed for Target-resolution jobs (see
+    /// UpscaleToTargetResolutionAsync) — optional/nullable so every existing caller that only
+    /// exercises Multiplier mode (most of this class's own tests included) keeps compiling
+    /// unchanged. A Target-resolution job run against an instance missing either throws a clear
+    /// Video2xUpscaleException instead of silently building an invalid video2x command.</summary>
+    public Video2xService(IVideo2xLocator locator, IMediaProbe? mediaProbe = null, string? ffmpegExePath = null, ILogger<Video2xService>? logger = null)
     {
         _locator = locator;
+        _mediaProbe = mediaProbe;
+        _ffmpegExePath = ffmpegExePath;
         _logger = logger ?? NullLogger<Video2xService>.Instance;
     }
 
@@ -98,7 +108,130 @@ public sealed class Video2xService : ApriConverter.Core.Abstractions.IVideo2xSer
         return true;
     }
 
-    public async Task UpscaleAsync(UpscaleJob job, IProgress<UpscaleProgress> progress, CancellationToken cancellationToken = default)
+    public Task UpscaleAsync(UpscaleJob job, IProgress<UpscaleProgress> progress, CancellationToken cancellationToken = default) =>
+        job.Mode == UpscaleMode.TargetResolution
+            ? UpscaleToTargetResolutionAsync(job, progress, cancellationToken)
+            : RunVideo2xPassAsync(job.SourceFilePath, job.OutputFilePath, job.Multiplier == UpscaleMultiplier.X4 ? 4 : 2, job.SourceFilePath, progress, cancellationToken);
+
+    /// <summary>RealESRGAN cannot target an arbitrary output size — confirmed against the real
+    /// binary: passing "-w"/"-h" (this app's original, never-actually-tested implementation of
+    /// Target-resolution mode) fails every single job with "Scaling factor must be set to 2, 3,
+    /// or 4 for RealESRGAN." The model architecture only supports fixed integer scale factors, so
+    /// the only correct way to honor a user-picked target resolution is: run video2x at whichever
+    /// supported factor (2x or 4x — this app only ever offers those two, see UpscaleMultiplier)
+    /// reaches or exceeds it, then have ffmpeg (already bundled for every other feature) resize
+    /// the AI-upscaled result down to the exact requested pixel dimensions.</summary>
+    private async Task UpscaleToTargetResolutionAsync(UpscaleJob job, IProgress<UpscaleProgress> progress, CancellationToken cancellationToken)
+    {
+        if (_mediaProbe is null || _ffmpegExePath is null)
+            throw new Video2xUpscaleException("Target-resolution upscaling requires this Video2xService to be configured with both a media prober and ffmpeg.");
+
+        var source = await _mediaProbe.ProbeAsync(job.SourceFilePath, cancellationToken);
+        var (targetWidth, targetHeight) = ResolutionDimensions(job.Resolution);
+        var factor = RequiredScalingFactor(source.Width, source.Height, targetWidth, targetHeight);
+
+        var tempPath = Path.Combine(Path.GetTempPath(), $"apriconverter-upscale-{job.Id}{Path.GetExtension(job.OutputFilePath)}");
+        try
+        {
+            await RunVideo2xPassAsync(job.SourceFilePath, tempPath, factor, job.SourceFilePath, progress, cancellationToken);
+
+            var (upscaledWidth, upscaledHeight) = (source.Width * factor, source.Height * factor);
+            if (upscaledWidth == targetWidth && upscaledHeight == targetHeight)
+            {
+                MoveOverwrite(tempPath, job.OutputFilePath);
+            }
+            else if (upscaledWidth >= targetWidth && upscaledHeight >= targetHeight)
+            {
+                // Only ever a downscale from here (the >= check above) — never stretching
+                // already-AI-upscaled content back up, which would just blur out the detail
+                // RealESRGAN just added.
+                await ResizeExactAsync(tempPath, job.OutputFilePath, targetWidth, targetHeight, cancellationToken);
+            }
+            else
+            {
+                // Even a 4x RealESRGAN pass couldn't reach the requested resolution from this
+                // source (e.g. targeting 2160p from a 240p clip) — deliver the best AI-upscaled
+                // result available rather than stretching the rest of the way with a plain scale
+                // filter, which would defeat the entire point of using an AI upscaler.
+                _logger.LogWarning(
+                    "Target resolution {TargetWidth}x{TargetHeight} unreachable from {SourceWidth}x{SourceHeight} even at {Factor}x for {File} — delivering the {Factor}x result instead",
+                    targetWidth, targetHeight, source.Width, source.Height, factor, job.SourceFilePath, factor);
+                MoveOverwrite(tempPath, job.OutputFilePath);
+            }
+        }
+        finally
+        {
+            try { if (File.Exists(tempPath)) File.Delete(tempPath); }
+            catch (IOException) { /* best-effort — already moved off this path on the success paths above */ }
+            catch (UnauthorizedAccessException) { /* best-effort */ }
+        }
+    }
+
+    /// <summary>Smallest of this app's two supported RealESRGAN factors (2x/4x — see
+    /// UpscaleMultiplier) that reaches or exceeds the target in both dimensions. A source with an
+    /// unknown/corrupted probe (width or height &lt;= 0) gets the best-effort maximum factor
+    /// rather than a divide-by-zero.</summary>
+    internal static int RequiredScalingFactor(int sourceWidth, int sourceHeight, int targetWidth, int targetHeight)
+    {
+        if (sourceWidth <= 0 || sourceHeight <= 0) return 4;
+        var neededFactor = Math.Max((double)targetWidth / sourceWidth, (double)targetHeight / sourceHeight);
+        return neededFactor <= 2.0 ? 2 : 4;
+    }
+
+    private static void MoveOverwrite(string sourcePath, string destinationPath)
+    {
+        if (File.Exists(destinationPath)) File.Delete(destinationPath);
+        File.Move(sourcePath, destinationPath);
+    }
+
+    /// <summary>Final exact-dimensions pass for Target-resolution mode, run via the app's own
+    /// bundled ffmpeg (the same binary Convert/Compress/Edit already require) — mirrors the
+    /// Kill-on-cancel/dual-stream-drain pattern every other process runner in this codebase
+    /// uses.</summary>
+    private async Task ResizeExactAsync(string inputPath, string outputPath, int width, int height, CancellationToken cancellationToken)
+    {
+        var psi = new ProcessStartInfo(_ffmpegExePath!)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        psi.ArgumentList.Add("-y");
+        psi.ArgumentList.Add("-i");
+        psi.ArgumentList.Add(inputPath);
+        psi.ArgumentList.Add("-vf");
+        psi.ArgumentList.Add(FormattableString.Invariant($"scale={width}:{height}"));
+        psi.ArgumentList.Add("-c:v");
+        psi.ArgumentList.Add("libx264");
+        psi.ArgumentList.Add("-c:a");
+        psi.ArgumentList.Add("copy");
+        psi.ArgumentList.Add(outputPath);
+
+        using var process = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start ffmpeg for target-resolution resize");
+
+        await using var registration = cancellationToken.Register(() =>
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch (InvalidOperationException) { /* already exited */ }
+        });
+
+        var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
+        var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+        await Task.WhenAll(stdoutTask, stderrTask);
+        await process.WaitForExitAsync(cancellationToken);
+
+        if (cancellationToken.IsCancellationRequested)
+            throw new OperationCanceledException(cancellationToken);
+
+        if (process.ExitCode != 0)
+        {
+            _logger.LogError("ffmpeg exact-resize to {Width}x{Height} failed with exit code {ExitCode}: {Error}", width, height, process.ExitCode, stderrTask.Result);
+            throw new Video2xUpscaleException(stderrTask.Result);
+        }
+    }
+
+    private async Task RunVideo2xPassAsync(string sourcePath, string outputPath, int scalingFactor, string logFilePath, IProgress<UpscaleProgress> progress, CancellationToken cancellationToken)
     {
         var exePath = _locator.Locate() ?? throw new Video2xNotFoundException();
 
@@ -109,7 +242,7 @@ public sealed class Video2xService : ApriConverter.Core.Abstractions.IVideo2xSer
             UseShellExecute = false,
             CreateNoWindow = true
         };
-        foreach (var arg in BuildArguments(job))
+        foreach (var arg in BuildArguments(sourcePath, outputPath, scalingFactor))
             psi.ArgumentList.Add(arg);
 
         using var process = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start video2x");
@@ -152,40 +285,33 @@ public sealed class Video2xService : ApriConverter.Core.Abstractions.IVideo2xSer
 
         if (process.ExitCode != 0)
         {
-            // The real diagnostic content (e.g. a GPU out-of-memory message) is on stdout, not
-            // stderr — stderr only ever carries the Vulkan/ncnn device dump. Join both so the
-            // failure reason and the device context are both present.
+            // The real diagnostic content (e.g. a GPU out-of-memory message, or — the bug this
+            // exact plumbing surfaced — "Scaling factor must be set to 2, 3, or 4 for
+            // RealESRGAN") is on stdout, not stderr — stderr only ever carries the Vulkan/ncnn
+            // device dump. Join both so the failure reason and the device context are both
+            // present.
             var errorText = string.Join('\n', stdoutNonProgressLines.TakeLast(20).Concat(stderrLines.TakeLast(20)));
-            _logger.LogError("video2x failed with exit code {ExitCode} for {File}: {Error}", process.ExitCode, job.SourceFilePath, errorText);
+            _logger.LogError("video2x failed with exit code {ExitCode} for {File}: {Error}", process.ExitCode, logFilePath, errorText);
             throw new Video2xUpscaleException(errorText);
         }
     }
 
-    internal IEnumerable<string> BuildArguments(UpscaleJob job)
+    /// <summary>Always uses "-s" (RealESRGAN's only supported way to scale — see
+    /// UpscaleToTargetResolutionAsync's remarks for why "-w"/"-h" never worked here). Static, not
+    /// job-shaped, so both the Multiplier-mode single pass and the Target-resolution mode's
+    /// intermediate pass can share it.</summary>
+    internal static IEnumerable<string> BuildArguments(string sourcePath, string outputPath, int scalingFactor)
     {
         yield return "-i";
-        yield return job.SourceFilePath;
+        yield return sourcePath;
         yield return "-o";
-        yield return job.OutputFilePath;
+        yield return outputPath;
         yield return "-p";
         yield return "realesrgan";
         yield return "--realesrgan-model";
         yield return "realesr-animevideov3";
-
-        if (job.Mode == UpscaleMode.Multiplier)
-        {
-            yield return "-s";
-            yield return job.Multiplier == UpscaleMultiplier.X4 ? "4" : "2";
-        }
-        else
-        {
-            var (width, height) = ResolutionDimensions(job.Resolution);
-            yield return "-w";
-            yield return width.ToString(CultureInfo.InvariantCulture);
-            yield return "-h";
-            yield return height.ToString(CultureInfo.InvariantCulture);
-        }
-
+        yield return "-s";
+        yield return scalingFactor.ToString(CultureInfo.InvariantCulture);
         yield return "-c";
         yield return "libx264";
     }

@@ -43,40 +43,39 @@ public class Video2xServiceTests
     }
 
     [Fact]
-    public void BuildArguments_MultiplierMode_UsesScalingFactorFlag()
+    public async Task UpscaleAsync_TargetResolutionModeWithoutMediaProbeConfigured_ThrowsClearException()
     {
+        // Audit finding: Target-resolution mode needs a media prober (to size the RealESRGAN
+        // pass) and ffmpeg (for the final exact-resize pass) — an instance missing either must
+        // fail with a clear, specific message instead of silently misbehaving or NullReferenceException.
         var service = new Video2xService(new NullVideo2xLocator());
-        var job = MakeJob(UpscaleMode.Multiplier, UpscaleMultiplier.X4);
+        var job = MakeJob(UpscaleMode.TargetResolution);
 
-        var args = service.BuildArguments(job).ToList();
+        var act = async () => await service.UpscaleAsync(job, new Progress<UpscaleProgress>());
+
+        await act.Should().ThrowAsync<ApriConverter.Core.Exceptions.Video2xUpscaleException>()
+            .WithMessage("*media prober*ffmpeg*");
+    }
+
+    [Fact]
+    public void BuildArguments_UsesScalingFactorFlag_NeverWidthHeight()
+    {
+        // Real-world bug this fixes: video2x rejects "-w"/"-h" for the realesrgan processor
+        // outright ("Scaling factor must be set to 2, 3, or 4 for RealESRGAN"), failing every
+        // Target-resolution job unconditionally. RealESRGAN only ever accepts "-s" now, for both
+        // Multiplier mode and the Target-resolution mode's intermediate pass.
+        var args = Video2xService.BuildArguments("C:\\in.mp4", "C:\\out.mp4", 4).ToList();
 
         args.Should().Contain("-s");
         args[args.IndexOf("-s") + 1].Should().Be("4");
         args.Should().NotContain("-w");
-    }
-
-    [Fact]
-    public void BuildArguments_TargetResolutionMode_UsesWidthHeightFlags()
-    {
-        var service = new Video2xService(new NullVideo2xLocator());
-        var job = MakeJob(UpscaleMode.TargetResolution, resolution: UpscaleResolution.P2160);
-
-        var args = service.BuildArguments(job).ToList();
-
-        args.Should().Contain("-w");
-        args[args.IndexOf("-w") + 1].Should().Be("3840");
-        args.Should().Contain("-h");
-        args[args.IndexOf("-h") + 1].Should().Be("2160");
-        args.Should().NotContain("-s");
+        args.Should().NotContain("-h");
     }
 
     [Fact]
     public void BuildArguments_AlwaysUsesRealesrganProcessorAndBundledModel()
     {
-        var service = new Video2xService(new NullVideo2xLocator());
-        var job = MakeJob();
-
-        var args = service.BuildArguments(job).ToList();
+        var args = Video2xService.BuildArguments("C:\\in.mp4", "C:\\out.mp4", 2).ToList();
 
         args.Should().Contain("-p");
         args[args.IndexOf("-p") + 1].Should().Be("realesrgan");
@@ -87,15 +86,23 @@ public class Video2xServiceTests
     [Fact]
     public void BuildArguments_IncludesInputAndOutputPaths()
     {
-        var service = new Video2xService(new NullVideo2xLocator());
-        var job = MakeJob();
-
-        var args = service.BuildArguments(job).ToList();
+        var args = Video2xService.BuildArguments("C:\\in.mp4", "C:\\out.mp4", 2).ToList();
 
         args.Should().Contain("-i");
-        args[args.IndexOf("-i") + 1].Should().Be(job.SourceFilePath);
+        args[args.IndexOf("-i") + 1].Should().Be("C:\\in.mp4");
         args.Should().Contain("-o");
-        args[args.IndexOf("-o") + 1].Should().Be(job.OutputFilePath);
+        args[args.IndexOf("-o") + 1].Should().Be("C:\\out.mp4");
+    }
+
+    [Theory]
+    [InlineData(1920, 1080, 3840, 2160, 2)] // exactly 2x needed -> 2
+    [InlineData(1280, 720, 3840, 2160, 4)] // exactly 3x needed -> rounds up to the next supported factor, 4
+    [InlineData(640, 360, 1280, 720, 2)] // exactly 2x needed -> 2
+    [InlineData(320, 180, 3840, 2160, 4)] // 12x needed, way past 4x -> capped at the max supported factor, 4
+    [InlineData(0, 0, 1920, 1080, 4)] // corrupted/unknown probe -> best-effort maximum
+    public void RequiredScalingFactor_PicksSmallestSupportedFactorThatReachesTarget(int sourceWidth, int sourceHeight, int targetWidth, int targetHeight, int expectedFactor)
+    {
+        Video2xService.RequiredScalingFactor(sourceWidth, sourceHeight, targetWidth, targetHeight).Should().Be(expectedFactor);
     }
 
     [Theory]
