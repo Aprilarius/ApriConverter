@@ -144,6 +144,30 @@ public partial class App : Application
         // thread and after the window is already visible, so first launch never feels stuck.
         _ = DetectHardwareCapabilitiesAsync();
         _ = DetectVideo2xCapabilitiesAsync();
+        SweepStaleUpscaleTempFiles();
+    }
+
+    /// <summary>Video2xService's two-pass Target-resolution pipeline (and the Multiplier-mode
+    /// remux path) stage a full-size intermediate video in %TEMP% while a job runs — a 4x
+    /// RealESRGAN pass on a 1080p source easily produces a multi-gigabyte file there. Each job's
+    /// own finally block deletes its temp file on normal completion or cancellation, but an app
+    /// crash or kill mid-job orphans it permanently (found in code review). A best-effort sweep
+    /// at every startup — not just after a crash — keeps these from silently accumulating on
+    /// whatever drive happens to host %TEMP%, which is very often the small system drive and not
+    /// the (possibly much larger) drive the user actually configured as their Upscale output.</summary>
+    private static void SweepStaleUpscaleTempFiles()
+    {
+        try
+        {
+            foreach (var path in Directory.EnumerateFiles(Path.GetTempPath(), "apriconverter-upscale-*"))
+            {
+                try { File.Delete(path); }
+                catch (IOException) { /* still in use by a job somehow surviving this restart — leave it */ }
+                catch (UnauthorizedAccessException) { /* best-effort */ }
+            }
+        }
+        catch (IOException) { /* %TEMP% itself unreadable — not fatal, just skip the sweep */ }
+        catch (UnauthorizedAccessException) { /* best-effort */ }
     }
 
     private async Task DetectHardwareCapabilitiesAsync()
