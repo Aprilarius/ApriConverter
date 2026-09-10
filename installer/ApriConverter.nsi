@@ -1,4 +1,4 @@
-; ApriConverter installer script (NSIS)
+﻿; ApriConverter installer script (NSIS)
 ; Builds a single setup.exe from the self-contained win-x64 publish output.
 ; Replaces the previous Inno Setup script (ApriConverter.iss, kept for reference) —
 ; from this build onward, NSIS is the installer toolchain for this project.
