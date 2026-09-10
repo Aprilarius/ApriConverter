@@ -24,10 +24,18 @@
     <conv:DownloadFormatEqualsConverter x:Key="DownloadFormatEqualsConverter"/>
     <conv:DownloadFormatIsVideoVisibilityConverter x:Key="DownloadFormatIsVideoVisibilityConverter"/>
     <conv:VideoQualityLabelConverter x:Key="VideoQualityLabelConverter"/>
+    <conv:UpscaleModeEqualsConverter x:Key="UpscaleModeEqualsConverter"/>
+    <conv:UpscaleModeIsTargetResolutionVisibilityConverter x:Key="UpscaleModeIsTargetResolutionVisibilityConverter"/>
+    <conv:UpscaleMultiplierEqualsConverter x:Key="UpscaleMultiplierEqualsConverter"/>
+    <conv:UpscaleResolutionLabelConverter x:Key="UpscaleResolutionLabelConverter"/>
     <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
 
     <DataTemplate x:Key="VideoQualityComboItemTemplate">
         <TextBlock Text="{Binding Converter={StaticResource VideoQualityLabelConverter}}"/>
+    </DataTemplate>
+
+    <DataTemplate x:Key="UpscaleResolutionComboItemTemplate">
+        <TextBlock Text="{Binding Converter={StaticResource UpscaleResolutionLabelConverter}}"/>
     </DataTemplate>
 
     <!-- ==================== .hr — a strong 2px rule ==================== -->
@@ -175,6 +183,14 @@
     <Style x:Key="SideNavDownloadStyle" TargetType="Button" BasedOn="{StaticResource SideNavButtonStyle}">
         <Style.Triggers>
             <DataTrigger Binding="{Binding Navigation.IsDownloadActive}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Accent100Brush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Accent700Brush}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="SideNavUpscaleStyle" TargetType="Button" BasedOn="{StaticResource SideNavButtonStyle}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Navigation.IsUpscaleActive}" Value="True">
                 <Setter Property="Background" Value="{DynamicResource Accent100Brush}"/>
                 <Setter Property="Foreground" Value="{DynamicResource Accent700Brush}"/>
             </DataTrigger>

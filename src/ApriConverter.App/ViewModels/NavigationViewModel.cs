@@ -8,6 +8,7 @@ public enum AppSection
     Convert,
     Compress,
     Download,
+    Upscale,
     History,
     Settings,
     Edit
@@ -22,6 +23,7 @@ public partial class NavigationViewModel : ObservableObject
     public bool IsConvertActive => CurrentSection == AppSection.Convert;
     public bool IsCompressActive => CurrentSection == AppSection.Compress;
     public bool IsDownloadActive => CurrentSection == AppSection.Download;
+    public bool IsUpscaleActive => CurrentSection == AppSection.Upscale;
     public bool IsHistoryActive => CurrentSection == AppSection.History;
     public bool IsSettingsActive => CurrentSection == AppSection.Settings;
     public bool IsEditActive => CurrentSection == AppSection.Edit;
@@ -31,6 +33,7 @@ public partial class NavigationViewModel : ObservableObject
         OnPropertyChanged(nameof(IsConvertActive));
         OnPropertyChanged(nameof(IsCompressActive));
         OnPropertyChanged(nameof(IsDownloadActive));
+        OnPropertyChanged(nameof(IsUpscaleActive));
         OnPropertyChanged(nameof(IsHistoryActive));
         OnPropertyChanged(nameof(IsSettingsActive));
         OnPropertyChanged(nameof(IsEditActive));
