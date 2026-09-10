@@ -952,13 +952,61 @@
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
-                        <StackPanel Grid.Row="0" Margin="0,0,0,24">
-                            <TextBlock Text="{x:Static res:Strings.Upscale_Title}" Style="{StaticResource H1Style}" Margin="0,0,0,4"/>
-                            <TextBlock Style="{StaticResource BodyMutedStyle}">
-                                <Run Text="{Binding Upscale.Items.Count, Mode=OneWay}"/>
-                                <Run Text="{x:Static res:Strings.Convert_FilesQueuedSuffix}"/>
-                            </TextBlock>
-                        </StackPanel>
+                        <Grid Grid.Row="0" Margin="0,0,0,24">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Bottom">
+                                <TextBlock Text="{x:Static res:Strings.Upscale_Title}" Style="{StaticResource H1Style}" Margin="0,0,0,4"/>
+                                <TextBlock Style="{StaticResource BodyMutedStyle}">
+                                    <Run Text="{Binding Upscale.Items.Count, Mode=OneWay}"/>
+                                    <Run Text="{x:Static res:Strings.Convert_FilesQueuedSuffix}"/>
+                                </TextBlock>
+                            </StackPanel>
+
+                            <!-- Mode/multiplier/resolution stay reachable here — previously these
+                                 controls only existed on the Empty-state card, so the instant the
+                                 first file was queued they vanished with no way back to them for
+                                 any file added afterward via "Добавить ещё" (a real reported bug,
+                                 not just a cosmetic gap: SelectedMode/SelectedMultiplier/
+                                 SelectedResolution are read fresh by AddFileAsync for every file,
+                                 so losing access to them meant every subsequent file silently kept
+                                 whatever was selected before the queue table appeared). -->
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="24,0,0,0">
+                                <StackPanel Margin="0,0,16,0">
+                                    <TextBlock Text="{x:Static res:Strings.Upscale_ModeLabel}" Style="{StaticResource FieldLabelStyle}"/>
+                                    <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,8,0,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton Content="{x:Static res:Strings.Upscale_ModeMultiplier}" GroupName="upscalemode-queued" Style="{StaticResource SegOptionFirstStyle}"
+                                                         IsChecked="{Binding Upscale.SelectedMode, Converter={StaticResource UpscaleModeEqualsConverter}, ConverterParameter=Multiplier}"/>
+                                            <RadioButton Content="{x:Static res:Strings.Upscale_ModeTargetResolution}" GroupName="upscalemode-queued" Style="{StaticResource SegOptionStyle}"
+                                                         IsChecked="{Binding Upscale.SelectedMode, Converter={StaticResource UpscaleModeEqualsConverter}, ConverterParameter=TargetResolution}"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <StackPanel Visibility="{Binding Upscale.SelectedMode, Converter={StaticResource UpscaleModeIsMultiplierVisibilityConverter}}">
+                                    <TextBlock Text="{x:Static res:Strings.Upscale_MultiplierLabel}" Style="{StaticResource FieldLabelStyle}"/>
+                                    <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,8,0,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton Content="×2" GroupName="upscalemultiplier-queued" Style="{StaticResource SegOptionFirstStyle}"
+                                                         IsChecked="{Binding Upscale.SelectedMultiplier, Converter={StaticResource UpscaleMultiplierEqualsConverter}, ConverterParameter=X2}"/>
+                                            <RadioButton Content="×4" GroupName="upscalemultiplier-queued" Style="{StaticResource SegOptionStyle}"
+                                                         IsChecked="{Binding Upscale.SelectedMultiplier, Converter={StaticResource UpscaleMultiplierEqualsConverter}, ConverterParameter=X4}"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <StackPanel Visibility="{Binding Upscale.SelectedMode, Converter={StaticResource UpscaleModeIsTargetResolutionVisibilityConverter}}">
+                                    <TextBlock Text="{x:Static res:Strings.Upscale_ResolutionLabel}" Style="{StaticResource FieldLabelStyle}"/>
+                                    <ComboBox Margin="0,8,0,0" HorizontalAlignment="Left" MinWidth="160"
+                                              ItemsSource="{Binding Upscale.AvailableResolutions}"
+                                              SelectedItem="{Binding Upscale.SelectedResolution}"
+                                              ItemTemplate="{StaticResource UpscaleResolutionComboItemTemplate}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
 
                         <Border Grid.Row="1" BorderThickness="0,2,0,0" BorderBrush="{DynamicResource DividerBrush}">
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -1049,6 +1097,21 @@
                                                         ToolTip="{x:Static res:Strings.Tooltip_CancelJob}"
                                                         Visibility="{Binding CanCancel, Converter={StaticResource BoolToVisibilityConverter}}"
                                                         Command="{Binding DataContext.Upscale.CancelJobCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding JobId}">
+                                                    <Path Width="15" Height="15" Stretch="Uniform" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="2"
+                                                          Data="M18 6 L6 18 M6 6 L18 18"/>
+                                                </Button>
+                                                <!-- Once a job stops being cancellable (Completed/Failed/Cancelled), CanCancel flips
+                                                     false and the button above disappears entirely — previously that left a finished
+                                                     row with NO button at all while still on this Progress screen, so cancelling a
+                                                     job and then trying to remove it from the queue had no visible way to do so short
+                                                     of clicking "Завершить" to leave this screen first. Same cell, mutually exclusive
+                                                     via the inverse of the same CanCancel binding, wired to the same RemoveJobCommand
+                                                     the Queue-table screen's "×" button already uses successfully. -->
+                                                <Button Grid.Column="3" Style="{StaticResource BtnIconStyle}" Foreground="{DynamicResource Neutral100Brush}"
+                                                        ToolTip="{x:Static res:Strings.Tooltip_RemoveFromQueue}"
+                                                        Visibility="{Binding CanCancel, Converter={StaticResource InverseBoolToVisibilityConverter}}"
+                                                        Command="{Binding DataContext.Upscale.RemoveJobCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding JobId}">
                                                     <Path Width="15" Height="15" Stretch="Uniform" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="2"
                                                           Data="M18 6 L6 18 M6 6 L18 18"/>
