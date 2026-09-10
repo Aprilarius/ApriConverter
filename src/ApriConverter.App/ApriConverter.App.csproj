@@ -4,12 +4,14 @@
     <ProjectReference Include="..\ApriConverter.Core\ApriConverter.Core.csproj" />
     <ProjectReference Include="..\ApriConverter.FFmpeg\ApriConverter.FFmpeg.csproj" />
     <ProjectReference Include="..\ApriConverter.YtDlp\ApriConverter.YtDlp.csproj" />
+    <ProjectReference Include="..\ApriConverter.Video2x\ApriConverter.Video2x.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <None Include="..\..\tools\ffmpeg\ffmpeg.exe" Link="tools\ffmpeg\ffmpeg.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\tools\ffmpeg\ffmpeg.exe')" />
     <None Include="..\..\tools\ffmpeg\ffprobe.exe" Link="tools\ffmpeg\ffprobe.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\tools\ffmpeg\ffprobe.exe')" />
     <None Include="..\..\tools\yt-dlp\yt-dlp.exe" Link="tools\yt-dlp\yt-dlp.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\tools\yt-dlp\yt-dlp.exe')" />
+    <None Include="..\..\tools\video2x\**\*" CopyToOutputDirectory="PreserveNewest" LinkBase="tools\video2x" Condition="Exists('..\..\tools\video2x\video2x.exe')" />
   </ItemGroup>
 
   <ItemGroup>

@@ -9,6 +9,7 @@ using ApriConverter.Core;
 using ApriConverter.Core.Abstractions;
 using ApriConverter.Core.Models;
 using ApriConverter.FFmpeg;
+using ApriConverter.Video2x;
 using ApriConverter.YtDlp;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -73,6 +74,15 @@ public partial class App : Application
                 services.AddSingleton(sp => new DownloadQueueViewModel(
                     sp.GetRequiredService<IYtDlpService>(),
                     sp.GetService<ILogger<DownloadQueueViewModel>>()));
+                services.AddSingleton<IVideo2xLocator>(_ => new Video2xLocator(AppContext.BaseDirectory));
+                services.AddSingleton<IVideo2xService>(sp => new Video2xService(
+                    sp.GetRequiredService<IVideo2xLocator>(),
+                    sp.GetService<ILogger<Video2xService>>()));
+                services.AddSingleton<Video2xCapabilities>();
+                services.AddSingleton(sp => new UpscaleQueueViewModel(
+                    sp.GetRequiredService<IVideo2xService>(),
+                    sp.GetRequiredService<Video2xCapabilities>(),
+                    sp.GetService<ILogger<UpscaleQueueViewModel>>()));
                 services.AddSingleton<MainViewModel>();
                 services.AddSingleton<MainWindow>();
             })
@@ -123,6 +133,7 @@ public partial class App : Application
         // Hardware-encoder detection runs a handful of ~1s trial encodes — do it off the UI
         // thread and after the window is already visible, so first launch never feels stuck.
         _ = DetectHardwareCapabilitiesAsync();
+        _ = DetectVideo2xCapabilitiesAsync();
     }
 
     private async Task DetectHardwareCapabilitiesAsync()
@@ -139,6 +150,21 @@ public partial class App : Application
         catch (Exception ex)
         {
             Log.Warning(ex, "Hardware encoder detection failed — continuing with software encoding only");
+        }
+    }
+
+    private async Task DetectVideo2xCapabilitiesAsync()
+    {
+        var capabilities = Host.Services.GetRequiredService<Video2xCapabilities>();
+        var service = Host.Services.GetRequiredService<IVideo2xService>();
+
+        try
+        {
+            await capabilities.DetectAsync(service);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "video2x capability detection failed — Upscale will report itself unavailable");
         }
     }
 
