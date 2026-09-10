@@ -25,9 +25,10 @@ public partial class MainWindow : Window
     /// A no-op (and harmless if it fails) on Windows 10, which doesn't round corners anyway.</summary>
     private void MainWindow_OnSourceInitialized(object? sender, EventArgs e)
     {
+        var hwnd = new WindowInteropHelper(this).Handle;
+
         try
         {
-            var hwnd = new WindowInteropHelper(this).Handle;
             var preference = DwmWindowCornerPreference.DoNotRound;
             DwmSetWindowAttribute(hwnd, DwmWindowAttribute.WindowCornerPreference, ref preference, sizeof(uint));
         }
@@ -35,7 +36,85 @@ public partial class MainWindow : Window
         {
             // dwmapi.dll missing/unavailable — not fatal, just keep whatever corners the OS gives us.
         }
+
+        // A WindowStyle="None" + WindowChrome window, maximized the normal way (WindowState =
+        // Maximized), does NOT automatically size itself to the monitor's actual work area the
+        // way a bordered window does — WPF measures it against the FULL monitor bounds, which
+        // includes the taskbar. The result: the window overlaps/hides behind the taskbar on one
+        // edge, and every pixel-measured element near that edge (the sidebar's bottom nav items,
+        // the queue table's footer buttons, the title bar's own minimize/maximize/close buttons
+        // on a taskbar docked to the top) ends up partly covered or unreachable — exactly the
+        // "UI shifts, becomes awkward to use in fullscreen" complaint. Hooking WM_GETMINMAXINFO
+        // and computing the real per-monitor work area (accounting for taskbar position/size and
+        // multi-monitor setups) is the standard, documented fix for this exact WindowChrome
+        // limitation — see Microsoft's own WPF samples for borderless windows.
+        HwndSource.FromHwnd(hwnd)?.AddHook(WindowProc);
     }
+
+    private const int WM_GETMINMAXINFO = 0x0024;
+
+    private static IntPtr WindowProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == WM_GETMINMAXINFO)
+            WmGetMinMaxInfo(hwnd, lParam);
+        return IntPtr.Zero;
+    }
+
+    /// <summary>Fills in MINMAXINFO's maximized position/size using the actual work area (screen
+    /// bounds minus the taskbar) of whichever monitor the window is mostly on — not the primary
+    /// monitor, and not the monitor's full bounds — so "Maximize" always lands exactly within the
+    /// visible, non-taskbar-occluded area, on any monitor, at any taskbar position/size.</summary>
+    private static void WmGetMinMaxInfo(IntPtr hwnd, IntPtr lParam)
+    {
+        var monitor = MonitorFromWindow(hwnd, MonitorDefaultToNearest);
+        if (monitor == IntPtr.Zero) return;
+
+        var monitorInfo = new MonitorInfo { cbSize = Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfo(monitor, ref monitorInfo)) return;
+
+        var workArea = monitorInfo.rcWork;
+        var monitorArea = monitorInfo.rcMonitor;
+
+        var minMaxInfo = Marshal.PtrToStructure<MinMaxInfo>(lParam);
+        minMaxInfo.ptMaxPosition.X = workArea.Left - monitorArea.Left;
+        minMaxInfo.ptMaxPosition.Y = workArea.Top - monitorArea.Top;
+        minMaxInfo.ptMaxSize.X = workArea.Right - workArea.Left;
+        minMaxInfo.ptMaxSize.Y = workArea.Bottom - workArea.Top;
+        Marshal.StructureToPtr(minMaxInfo, lParam, true);
+    }
+
+    private const uint MonitorDefaultToNearest = 0x00000002;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Point { public int X; public int Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MinMaxInfo
+    {
+        public Point ptReserved;
+        public Point ptMaxSize;
+        public Point ptMaxPosition;
+        public Point ptMinTrackSize;
+        public Point ptMaxTrackSize;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect { public int Left; public int Top; public int Right; public int Bottom; }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+    private struct MonitorInfo
+    {
+        public int cbSize;
+        public Rect rcMonitor;
+        public Rect rcWork;
+        public uint dwFlags;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MonitorInfo lpmi);
 
     private enum DwmWindowAttribute
     {
