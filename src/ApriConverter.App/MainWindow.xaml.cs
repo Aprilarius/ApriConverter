@@ -79,6 +79,20 @@ public partial class MainWindow : Window
         await AddFilesAsync(viewModel.CompressQueue, dialog.FileNames);
     }
 
+    private async void AddUpscaleFileButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Filter = $"{Strings.VideoFilesFilter}|*.mp4;*.mkv;*.avi;*.mov;*.webm;*.flv;*.wmv|{Strings.AllFilesFilter}|*.*",
+            Multiselect = true
+        };
+        if (dialog.ShowDialog() != true) return;
+
+        var viewModel = (MainViewModel)DataContext;
+        foreach (var path in dialog.FileNames)
+            await viewModel.Upscale.AddFileCommand.ExecuteAsync(path);
+    }
+
     private async void MainWindow_OnDrop(object sender, DragEventArgs e)
     {
         if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;

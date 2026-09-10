@@ -88,6 +88,13 @@
                                 <TextBlock Text="{x:Static res:Strings.Download_Title}" Margin="10,0,0,0" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
+                        <Button Style="{StaticResource SideNavUpscaleStyle}" Command="{Binding Navigation.NavigateToCommand}" CommandParameter="Upscale">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Width="16" Height="16" Stretch="Uniform" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="2"
+                                      Data="M8 3 H5 A2,2 0 0 0 3,5 V8 M16 3 H19 A2,2 0 0 1 21,5 V8 M21 16 V19 A2,2 0 0 1 19,21 H16 M8 21 H5 A2,2 0 0 1 3,19 V16"/>
+                                <TextBlock Text="{x:Static res:Strings.Upscale_Title}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource SideNavHistoryStyle}" Command="{Binding Navigation.NavigateToCommand}" CommandParameter="History">
                             <StackPanel Orientation="Horizontal">
                                 <Path Width="16" Height="16" Stretch="Uniform" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="2"
@@ -860,6 +867,198 @@
                                         Command="{Binding Download.ResumeAllCommand}"
                                         Visibility="{Binding Download.IsQueuePaused, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                 <Button Content="{x:Static res:Strings.DownloadProgress_FinishButton}" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding FinishDownloadBatchCommand}"/>
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </Grid>
+
+                <!-- ============ UPSCALE SECTION ============ -->
+                <Grid Visibility="{Binding Navigation.IsUpscaleActive, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- No-GPU state -->
+                    <Grid Margin="48" Visibility="{Binding Upscale.ShowNoGpuState, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420">
+                            <Path Width="40" Height="40" Stretch="Uniform" Stroke="{DynamicResource Neutral500Brush}" StrokeThickness="1.6" HorizontalAlignment="Center" Margin="0,0,0,16"
+                                  Data="M12,3 A9,9 0 1 0 12.01,3 Z M12 8 L12 13 M12 16 L12 16.01"/>
+                            <TextBlock Text="{x:Static res:Strings.Upscale_NoGpuTitle}" Style="{StaticResource H4Style}" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                            <TextBlock Text="{x:Static res:Strings.Upscale_NoGpuMessage}" Style="{StaticResource BodyMutedStyle}" TextWrapping="Wrap" TextAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Empty state -->
+                    <Grid Margin="48" Visibility="{Binding Upscale.ShowEmptyState, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <StackPanel Grid.Row="0" Margin="0,0,0,20">
+                            <TextBlock Text="{x:Static res:Strings.Upscale_Title}" Style="{StaticResource H1Style}" Margin="0,0,0,6"/>
+                            <TextBlock Text="{x:Static res:Strings.Upscale_Subtitle}" Style="{StaticResource BodyMutedStyle}"/>
+                        </StackPanel>
+                        <Border Grid.Row="1" Style="{StaticResource CardStyle}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
+                                Effect="{DynamicResource ShadowMd}" Padding="20" VerticalAlignment="Top" MaxWidth="420" HorizontalAlignment="Left">
+                            <StackPanel>
+                                <TextBlock Text="{x:Static res:Strings.Upscale_ModeLabel}" Style="{StaticResource FieldLabelStyle}"/>
+                                <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,8,0,16">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Content="{x:Static res:Strings.Upscale_ModeMultiplier}" GroupName="upscalemode" Style="{StaticResource SegOptionFirstStyle}"
+                                                     IsChecked="{Binding Upscale.SelectedMode, Converter={StaticResource UpscaleModeEqualsConverter}, ConverterParameter=Multiplier}"/>
+                                        <RadioButton Content="{x:Static res:Strings.Upscale_ModeTargetResolution}" GroupName="upscalemode" Style="{StaticResource SegOptionStyle}"
+                                                     IsChecked="{Binding Upscale.SelectedMode, Converter={StaticResource UpscaleModeEqualsConverter}, ConverterParameter=TargetResolution}"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <StackPanel Visibility="{Binding Upscale.SelectedMode, Converter={StaticResource UpscaleModeIsMultiplierVisibilityConverter}}">
+                                    <TextBlock Text="{x:Static res:Strings.Upscale_MultiplierLabel}" Style="{StaticResource FieldLabelStyle}"/>
+                                    <Border Style="{StaticResource SegContainerStyle}" HorizontalAlignment="Left" Margin="0,8,0,16">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton Content="×2" GroupName="upscalemultiplier" Style="{StaticResource SegOptionFirstStyle}"
+                                                         IsChecked="{Binding Upscale.SelectedMultiplier, Converter={StaticResource UpscaleMultiplierEqualsConverter}, ConverterParameter=X2}"/>
+                                            <RadioButton Content="×4" GroupName="upscalemultiplier" Style="{StaticResource SegOptionStyle}"
+                                                         IsChecked="{Binding Upscale.SelectedMultiplier, Converter={StaticResource UpscaleMultiplierEqualsConverter}, ConverterParameter=X4}"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <StackPanel Visibility="{Binding Upscale.SelectedMode, Converter={StaticResource UpscaleModeIsTargetResolutionVisibilityConverter}}">
+                                    <TextBlock Text="{x:Static res:Strings.Upscale_ResolutionLabel}" Style="{StaticResource FieldLabelStyle}"/>
+                                    <ComboBox Margin="0,8,0,16" HorizontalAlignment="Left" MinWidth="180"
+                                              ItemsSource="{Binding Upscale.AvailableResolutions}"
+                                              SelectedItem="{Binding Upscale.SelectedResolution}"
+                                              ItemTemplate="{StaticResource UpscaleResolutionComboItemTemplate}"/>
+                                </StackPanel>
+
+                                <Button Content="{x:Static res:Strings.Upscale_SelectFileButton}" Style="{StaticResource BtnPrimaryStyle}" HorizontalAlignment="Left"
+                                        Click="AddUpscaleFileButton_OnClick"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Queue table state -->
+                    <Grid Margin="48,40" Visibility="{Binding Upscale.ShowQueueTable, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <StackPanel Grid.Row="0" Margin="0,0,0,24">
+                            <TextBlock Text="{x:Static res:Strings.Upscale_Title}" Style="{StaticResource H1Style}" Margin="0,0,0,4"/>
+                            <TextBlock Style="{StaticResource BodyMutedStyle}">
+                                <Run Text="{Binding Upscale.Items.Count, Mode=OneWay}"/>
+                                <Run Text="{x:Static res:Strings.Convert_FilesQueuedSuffix}"/>
+                            </TextBlock>
+                        </StackPanel>
+
+                        <Border Grid.Row="1" BorderThickness="0,2,0,0" BorderBrush="{DynamicResource DividerBrush}">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding Upscale.Items}" Margin="0,8,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:UpscaleJobItemViewModel}">
+                                            <Grid Margin="0,10,0,10">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="70"/>
+                                                    <ColumnDefinition Width="32"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceBrush}"/>
+                                                    <Border Style="{StaticResource TagBaseStyle}" Background="{DynamicResource Accent100Brush}" Margin="8,0,0,0"
+                                                            Visibility="{Binding IsFinishedSuccessfully, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                        <TextBlock Text="{Binding StatusLabel}" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Accent800Brush}"/>
+                                                    </Border>
+                                                    <Border Style="{StaticResource TagBaseStyle}" BorderBrush="{DynamicResource Neutral400Brush}" BorderThickness="1" Background="Transparent" Margin="8,0,0,0"
+                                                            Visibility="{Binding IsFinishedWithError, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                            ToolTip="{Binding ErrorMessage}">
+                                                        <TextBlock Text="{Binding StatusLabel}" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Neutral700Brush}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <Border Grid.Column="1" Style="{StaticResource TagBaseStyle}" Background="{DynamicResource Neutral100Brush}" HorizontalAlignment="Left">
+                                                    <TextBlock Text="{Binding MetaLabel}" Style="{StaticResource TagTextStyle}" Foreground="{DynamicResource Neutral800Brush}"/>
+                                                </Border>
+                                                <Button Grid.Column="2" Style="{StaticResource BtnIconStyle}" ToolTip="{x:Static res:Strings.Tooltip_RemoveFromQueue}"
+                                                        Command="{Binding DataContext.Upscale.RemoveJobCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding JobId}">
+                                                    <Path Width="15" Height="15" Stretch="Uniform" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="2"
+                                                          Data="M18 6 L6 18 M6 6 L18 18"/>
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Border>
+
+                        <Grid Grid.Row="2" Margin="0,20,0,0">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Content="{x:Static res:Strings.Upscale_AddMoreButton}" Style="{StaticResource BtnSecondaryStyle}" Margin="0,0,10,0" Click="AddUpscaleFileButton_OnClick"/>
+                                <Button Content="{x:Static res:Strings.Upscale_UpscaleAllButton}" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding Upscale.StartQueueCommand}"/>
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+
+                    <!-- Progress (dark) state -->
+                    <Grid Background="{DynamicResource Neutral900Brush}" Visibility="{Binding Upscale.ShowProgress, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Grid Margin="48,40">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <StackPanel Grid.Row="0" Margin="0,0,0,20">
+                                <TextBlock Text="{x:Static res:Strings.UpscaleProgress_Title}" FontFamily="{DynamicResource HeadingFontFamily}" FontWeight="ExtraBold" FontSize="26" Foreground="{DynamicResource Neutral100Brush}" Margin="0,0,0,4"/>
+                                <TextBlock Text="{x:Static res:Strings.UpscaleProgress_Subtitle}" Foreground="{DynamicResource Neutral400Brush}" FontSize="13.5"/>
+                            </StackPanel>
+                            <ProgressBar Grid.Row="1" Style="{StaticResource ApriProgressBarStyle}" Height="6" Margin="0,0,0,28"
+                                         Minimum="0" Maximum="100" Value="{Binding Upscale.OverallProgressPercent, Mode=OneWay}"/>
+                            <ScrollViewer Grid.Row="2">
+                                <ItemsControl ItemsSource="{Binding Upscale.Items}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:UpscaleJobItemViewModel}">
+                                            <Grid Margin="0,12,0,12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="60"/>
+                                                    <ColumnDefinition Width="150"/>
+                                                    <ColumnDefinition Width="32"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                                    <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" FontSize="13.5" Foreground="{DynamicResource Neutral100Brush}" TextTrimming="CharacterEllipsis" Margin="0,0,0,6"/>
+                                                    <ProgressBar Style="{StaticResource ApriProgressBarStyle}" Height="4" Margin="0,0,0,4"
+                                                                 Minimum="0" Maximum="100" Value="{Binding ProgressPercent, Mode=OneWay}"/>
+                                                    <TextBlock Text="{Binding EncodingStatsLabel}" FontSize="11.5" Foreground="{DynamicResource Neutral500Brush}" TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1" Text="{Binding MetaLabel}" FontSize="12.5" Foreground="{DynamicResource Neutral400Brush}" VerticalAlignment="Center"/>
+                                                <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding StatusLabel}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Neutral100Brush}" HorizontalAlignment="Right"
+                                                               ToolTip="{Binding ErrorMessage}"/>
+                                                    <TextBlock Text="{Binding ProgressLabel}" FontSize="11" Foreground="{DynamicResource Neutral500Brush}" HorizontalAlignment="Right" Margin="0,2,0,0"/>
+                                                </StackPanel>
+                                                <Button Grid.Column="3" Style="{StaticResource BtnIconStyle}" Foreground="{DynamicResource Neutral100Brush}"
+                                                        ToolTip="{x:Static res:Strings.Tooltip_CancelJob}"
+                                                        Visibility="{Binding CanCancel, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                        Command="{Binding DataContext.Upscale.CancelJobCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding JobId}">
+                                                    <Path Width="15" Height="15" Stretch="Uniform" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="2"
+                                                          Data="M18 6 L6 18 M6 6 L18 18"/>
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
+                                <Button Content="{x:Static res:Strings.Progress_PauseAll}" Style="{StaticResource BtnSecondaryStyle}" Foreground="{DynamicResource Neutral100Brush}" BorderBrush="{DynamicResource Neutral600Brush}" Margin="0,0,10,0"
+                                        Command="{Binding Upscale.PauseAllCommand}"
+                                        Visibility="{Binding Upscale.IsQueuePaused, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                                <Button Content="{x:Static res:Strings.Progress_ResumeAll}" Style="{StaticResource BtnSecondaryStyle}" Foreground="{DynamicResource Neutral100Brush}" BorderBrush="{DynamicResource Neutral600Brush}" Margin="0,0,10,0"
+                                        Command="{Binding Upscale.ResumeAllCommand}"
+                                        Visibility="{Binding Upscale.IsQueuePaused, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                <Button Content="{x:Static res:Strings.UpscaleProgress_FinishButton}" Style="{StaticResource BtnPrimaryStyle}" Command="{Binding FinishUpscaleBatchCommand}"/>
                             </StackPanel>
                         </Grid>
                     </Grid>

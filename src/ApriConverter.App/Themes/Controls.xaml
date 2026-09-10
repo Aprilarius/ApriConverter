@@ -28,6 +28,7 @@
     <conv:UpscaleModeIsTargetResolutionVisibilityConverter x:Key="UpscaleModeIsTargetResolutionVisibilityConverter"/>
     <conv:UpscaleMultiplierEqualsConverter x:Key="UpscaleMultiplierEqualsConverter"/>
     <conv:UpscaleResolutionLabelConverter x:Key="UpscaleResolutionLabelConverter"/>
+    <conv:UpscaleModeIsMultiplierVisibilityConverter x:Key="UpscaleModeIsMultiplierVisibilityConverter"/>
     <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
 
     <DataTemplate x:Key="VideoQualityComboItemTemplate">
