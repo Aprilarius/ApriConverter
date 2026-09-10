@@ -34,6 +34,55 @@ public class FFmpegArgumentBuilderTests
         args.Last().Should().Be("out.mp4");
     }
 
+    [Theory]
+    [InlineData(ContainerFormat.Mp4)]
+    [InlineData(ContainerFormat.Mov)]
+    public void Build_Mp4OrMovContainer_AddsFaststartMovflag(ContainerFormat container)
+    {
+        // Real bug this fixes: without "-movflags +faststart", the moov atom (duration + every
+        // seek point) is written at the END of an MP4/MOV file, so any player that doesn't fully
+        // random-access the file before reporting duration shows the clip stuck at 0:00 and
+        // unseekable — reported against a real converted file.
+        var encoding = new EncodingSettings
+        {
+            Container = container,
+            VideoCodec = VideoCodec.H264,
+            AudioCodec = AudioCodec.Aac,
+            VideoBitrateKbps = 4000,
+            AudioBitrateKbps = 128
+        };
+
+        var args = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mp4");
+
+        var argsList = args.ToList();
+        argsList.Should().Contain("-movflags");
+        argsList[argsList.IndexOf("-movflags") + 1].Should().Be("+faststart");
+    }
+
+    [Theory]
+    [InlineData(ContainerFormat.Mkv)]
+    [InlineData(ContainerFormat.WebM)]
+    [InlineData(ContainerFormat.Avi)]
+    [InlineData(ContainerFormat.Flv)]
+    [InlineData(ContainerFormat.Wmv)]
+    public void Build_NonMp4MovContainer_OmitsFaststartMovflag(ContainerFormat container)
+    {
+        // -movflags is specific to the mov/mp4/ismv muxer — passing it for any other container's
+        // muxer is at best a no-op and at worst an "unrecognized option" failure.
+        var encoding = new EncodingSettings
+        {
+            Container = container,
+            VideoCodec = VideoCodec.H264,
+            AudioCodec = AudioCodec.Aac,
+            VideoBitrateKbps = 4000,
+            AudioBitrateKbps = 128
+        };
+
+        var args = FFmpegArgumentBuilder.Build("in.mp4", encoding, "out.mkv");
+
+        args.Should().NotContain("-movflags");
+    }
+
     [Fact]
     public void Build_NoResolutionOverride_OmitsScaleFilter()
     {

@@ -127,6 +127,22 @@ public static class FFmpegArgumentBuilder
             }
         }
 
+        // Without this, the moov atom (the index carrying duration and every seek point) is
+        // written at the END of an MP4/MOV file, after all the frame data — the normal muxer
+        // behavior, since it can't know the final atom offsets until encoding finishes. Any
+        // player or preview control that doesn't fully random-access the file before reporting
+        // duration (this was reported against a real converted file: playable, but stuck at
+        // 0:00 and unseekable) reads only what's been written so far and never finds it. Moving
+        // the index to the front of the file (a cheap remux pass, no re-encoding) fixes this for
+        // every player. MKV/WebM/AVI/FLV/WMV muxers don't recognize -movflags at all — video2x's
+        // and yt-dlp's own writers already default to sane behavior for those, so this is scoped
+        // to exactly the two container families that actually have the problem.
+        if (encoding.Container is ContainerFormat.Mp4 or ContainerFormat.Mov)
+        {
+            args.Add("-movflags");
+            args.Add("+faststart");
+        }
+
         args.Add(outputFilePath);
         return args;
     }
