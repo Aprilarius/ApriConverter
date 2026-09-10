@@ -111,7 +111,48 @@ public sealed class Video2xService : IVideo2xService
     public Task UpscaleAsync(UpscaleJob job, IProgress<UpscaleProgress> progress, CancellationToken cancellationToken = default) =>
         job.Mode == UpscaleMode.TargetResolution
             ? UpscaleToTargetResolutionAsync(job, progress, cancellationToken)
-            : RunVideo2xPassAsync(job.SourceFilePath, job.OutputFilePath, job.Multiplier == UpscaleMultiplier.X4 ? 4 : 2, job.SourceFilePath, progress, cancellationToken);
+            : UpscaleWithMultiplierAsync(job, progress, cancellationToken);
+
+    /// <summary>Confirmed against the real binary: video2x's own muxing writes the moov atom (the
+    /// index carrying duration and every seek point) at the END of the output file, exactly like
+    /// plain ffmpeg without "-movflags +faststart" — a real converted-then-upscaled file was
+    /// reported playable but stuck at 0:00 and unseekable. video2x exposes no equivalent flag (see
+    /// its own --help output: no --movflags or similar), so the fix runs video2x into a temp file
+    /// and finishes with a fast remux (bundled ffmpeg, -c copy, no re-encode) that moves the atom
+    /// to the front — the same fix already applied to Convert/Compress's own ffmpeg invocations.</summary>
+    private async Task UpscaleWithMultiplierAsync(UpscaleJob job, IProgress<UpscaleProgress> progress, CancellationToken cancellationToken)
+    {
+        var factor = job.Multiplier == UpscaleMultiplier.X4 ? 4 : 2;
+        var tempPath = Path.Combine(Path.GetTempPath(), $"apriconverter-upscale-{job.Id}{Path.GetExtension(job.OutputFilePath)}");
+        try
+        {
+            await RunVideo2xPassAsync(job.SourceFilePath, tempPath, factor, job.SourceFilePath, progress, cancellationToken);
+            await FinalizeOutputAsync(tempPath, job.OutputFilePath, cancellationToken);
+        }
+        finally
+        {
+            try { if (File.Exists(tempPath)) File.Delete(tempPath); }
+            catch (IOException) { /* best-effort — already moved off this path on the success path above */ }
+            catch (UnauthorizedAccessException) { /* best-effort */ }
+        }
+    }
+
+    /// <summary>Moves video2x's raw output to its final destination, remuxing through ffmpeg
+    /// (-c copy -movflags +faststart, no re-encode) when ffmpeg is available — best-effort: if
+    /// this Video2xService instance has no ffmpeg configured, falls back to a plain file move so
+    /// Multiplier-mode upscaling (which otherwise needs no ffmpeg at all) still works, just
+    /// without the seek-index fix.</summary>
+    private async Task FinalizeOutputAsync(string sourcePath, string destinationPath, CancellationToken cancellationToken)
+    {
+        if (_ffmpegExePath is null)
+        {
+            _logger.LogWarning("No ffmpeg configured — delivering {File} without a faststart remux (it will play, but may be unseekable/stuck at 0:00 in some players)", destinationPath);
+            MoveOverwrite(sourcePath, destinationPath);
+            return;
+        }
+
+        await RemuxWithFaststartAsync(sourcePath, destinationPath, cancellationToken);
+    }
 
     /// <summary>RealESRGAN cannot target an arbitrary output size — confirmed against the real
     /// binary: passing "-w"/"-h" (this app's original, never-actually-tested implementation of
@@ -138,13 +179,14 @@ public sealed class Video2xService : IVideo2xService
             var (upscaledWidth, upscaledHeight) = (source.Width * factor, source.Height * factor);
             if (upscaledWidth == targetWidth && upscaledHeight == targetHeight)
             {
-                MoveOverwrite(tempPath, job.OutputFilePath);
+                await RemuxWithFaststartAsync(tempPath, job.OutputFilePath, cancellationToken);
             }
             else if (upscaledWidth >= targetWidth && upscaledHeight >= targetHeight)
             {
                 // Only ever a downscale from here (the >= check above) — never stretching
                 // already-AI-upscaled content back up, which would just blur out the detail
-                // RealESRGAN just added.
+                // RealESRGAN just added. This re-encode pass already includes +faststart, so no
+                // separate remux is needed afterward.
                 await ResizeExactAsync(tempPath, job.OutputFilePath, targetWidth, targetHeight, cancellationToken);
             }
             else
@@ -156,7 +198,7 @@ public sealed class Video2xService : IVideo2xService
                 _logger.LogWarning(
                     "Target resolution {TargetWidth}x{TargetHeight} unreachable from {SourceWidth}x{SourceHeight} even at {Factor}x for {File} — delivering the {Factor}x result instead",
                     targetWidth, targetHeight, source.Width, source.Height, factor, job.SourceFilePath, factor);
-                MoveOverwrite(tempPath, job.OutputFilePath);
+                await RemuxWithFaststartAsync(tempPath, job.OutputFilePath, cancellationToken);
             }
         }
         finally
@@ -206,6 +248,8 @@ public sealed class Video2xService : IVideo2xService
         psi.ArgumentList.Add("libx264");
         psi.ArgumentList.Add("-c:a");
         psi.ArgumentList.Add("copy");
+        psi.ArgumentList.Add("-movflags");
+        psi.ArgumentList.Add("+faststart");
         psi.ArgumentList.Add(outputPath);
 
         using var process = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start ffmpeg for target-resolution resize");
@@ -228,6 +272,53 @@ public sealed class Video2xService : IVideo2xService
         {
             _logger.LogError("ffmpeg exact-resize to {Width}x{Height} failed with exit code {ExitCode}: {Error}", width, height, process.ExitCode, stderrTask.Result);
             throw new Video2xUpscaleException(stderrTask.Result);
+        }
+    }
+
+    /// <summary>Cheap remux (no re-encode: -c copy) that moves the moov atom to the front of the
+    /// file — see UpscaleAsync's remarks for why video2x's own output needs this. Same
+    /// Kill-on-cancel/dual-stream-drain pattern as every other process runner here.</summary>
+    private async Task RemuxWithFaststartAsync(string inputPath, string outputPath, CancellationToken cancellationToken)
+    {
+        var psi = new ProcessStartInfo(_ffmpegExePath!)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        psi.ArgumentList.Add("-y");
+        psi.ArgumentList.Add("-i");
+        psi.ArgumentList.Add(inputPath);
+        psi.ArgumentList.Add("-c");
+        psi.ArgumentList.Add("copy");
+        psi.ArgumentList.Add("-movflags");
+        psi.ArgumentList.Add("+faststart");
+        psi.ArgumentList.Add(outputPath);
+
+        using var process = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start ffmpeg for faststart remux");
+
+        await using var registration = cancellationToken.Register(() =>
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch (InvalidOperationException) { /* already exited */ }
+        });
+
+        var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
+        var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+        await Task.WhenAll(stdoutTask, stderrTask);
+        await process.WaitForExitAsync(cancellationToken);
+
+        if (cancellationToken.IsCancellationRequested)
+            throw new OperationCanceledException(cancellationToken);
+
+        if (process.ExitCode != 0)
+        {
+            // Remuxing a file video2x itself just produced successfully failing is unexpected —
+            // best-effort fall back to delivering the un-remuxed result rather than losing the
+            // whole job over a cosmetic seek-index step.
+            _logger.LogWarning("ffmpeg faststart remux failed with exit code {ExitCode}: {Error} — delivering the un-remuxed result instead", process.ExitCode, stderrTask.Result);
+            MoveOverwrite(inputPath, outputPath);
         }
     }
 
