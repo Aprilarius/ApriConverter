@@ -70,6 +70,16 @@ public sealed class FFmpegHardwareBenchmarkService : IHardwareBenchmarkService
         using var process = Process.Start(psi);
         if (process is null) return null;
 
+        // Matches the Kill-on-cancel registration every other process-spawning service in this
+        // codebase has (FFprobeService, Video2xService, YtDlpService) — without it, a cancelled
+        // benchmark run would leave this test-encode process running as an orphan instead of
+        // being torn down with the rest of the operation.
+        await using var registration = cancellationToken.Register(() =>
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch (InvalidOperationException) { /* already exited */ }
+        });
+
         var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
         await Task.WhenAll(stdoutTask, stderrTask);

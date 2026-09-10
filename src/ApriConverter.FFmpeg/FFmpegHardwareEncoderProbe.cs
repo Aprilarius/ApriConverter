@@ -42,6 +42,17 @@ public sealed class FFmpegHardwareEncoderProbe : IHardwareEncoderProbe
         using var process = Process.Start(psi);
         if (process is null) return false;
 
+        // Every other process-spawning service in this codebase kills its child on cancellation
+        // (see FFprobeService, Video2xService, YtDlpService) — this one didn't, so if the caller's
+        // token were ever actually cancelled (currently it never is in production; App.xaml.cs's
+        // DetectHardwareCapabilitiesAsync passes none), the ffmpeg test-encode process would keep
+        // running as an orphan instead of being torn down with the cancelled operation.
+        await using var registration = cancellationToken.Register(() =>
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch (InvalidOperationException) { /* already exited */ }
+        });
+
         // Drain both streams concurrently — a one-second test encode can still emit enough
         // stderr chatter to fill the pipe buffer and deadlock WaitForExitAsync otherwise
         // (the exact footgun documented in Phase 1's FFprobeServiceIntegrationTests).

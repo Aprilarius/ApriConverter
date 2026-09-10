@@ -26,6 +26,14 @@ public sealed class YtDlpService : ApriConverter.Core.Abstractions.IYtDlpService
         _logger = logger ?? NullLogger<YtDlpService>.Instance;
     }
 
+    /// <summary>Ceiling on the metadata lookup. DownloadQueueViewModel.AddUrlAsync calls this with
+    /// no token and gives the user no way to cancel it — the "Add" button is simply disabled while
+    /// IsFetchingInfo is true (see MainWindow.xaml). Without this, a stalled network read (a dead
+    /// host, a captive portal, yt-dlp itself hanging on a slow extractor) would leave that spinner
+    /// running forever with no recovery short of restarting the app — the same class of bug as
+    /// Video2xService.IsUpscaleAvailableAsync's own missing timeout.</summary>
+    private static readonly TimeSpan FetchInfoTimeout = TimeSpan.FromSeconds(60);
+
     public async Task<VideoInfo> FetchInfoAsync(string url, CancellationToken cancellationToken = default)
     {
         var ytDlpPath = _locator.Locate() ?? throw new YtDlpNotFoundException();
@@ -48,21 +56,32 @@ public sealed class YtDlpService : ApriConverter.Core.Abstractions.IYtDlpService
 
         using var process = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start yt-dlp");
 
-        await using var registration = cancellationToken.Register(() =>
+        using var timeoutCts = new CancellationTokenSource(FetchInfoTimeout);
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
+        var linkedToken = linkedCts.Token;
+
+        await using var registration = linkedToken.Register(() =>
         {
             try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
             catch (InvalidOperationException) { /* already exited */ }
         });
 
-        var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
-        await Task.WhenAll(stdoutTask, stderrTask);
-        await process.WaitForExitAsync(cancellationToken);
+        try
+        {
+            var stdoutTask = process.StandardOutput.ReadToEndAsync(linkedToken);
+            var stderrTask = process.StandardError.ReadToEndAsync(linkedToken);
+            await Task.WhenAll(stdoutTask, stderrTask);
+            await process.WaitForExitAsync(linkedToken);
 
-        if (process.ExitCode != 0)
-            throw new YtDlpDownloadException(stderrTask.Result);
+            if (process.ExitCode != 0)
+                throw new YtDlpDownloadException(stderrTask.Result);
 
-        return ParseVideoInfoJson(stdoutTask.Result);
+            return ParseVideoInfoJson(stdoutTask.Result);
+        }
+        catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            throw new YtDlpDownloadException($"Timed out after {FetchInfoTimeout.TotalSeconds:0}s waiting for yt-dlp to fetch video info");
+        }
     }
 
     internal static VideoInfo ParseVideoInfoJson(string json)

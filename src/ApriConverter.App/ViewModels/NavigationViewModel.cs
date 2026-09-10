@@ -42,6 +42,12 @@ public partial class NavigationViewModel : ObservableObject
     [RelayCommand]
     private void NavigateTo(string section)
     {
-        CurrentSection = Enum.Parse<AppSection>(section);
+        // TryParse, not Parse — every current CommandParameter in MainWindow.xaml matches an
+        // AppSection name exactly, but Parse throws ArgumentException on any future typo/rename
+        // mismatch, crashing navigation entirely instead of just doing nothing for that one button
+        // (the same "guard instead of trusting a string to always match" discipline already
+        // applied to every other stringly-typed lookup in this codebase).
+        if (Enum.TryParse<AppSection>(section, out var parsed))
+            CurrentSection = parsed;
     }
 }
