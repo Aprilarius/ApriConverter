@@ -223,6 +223,8 @@ namespace ApriConverter.App.Resources {
 
         public static string Upscale_NoGpuMessage => ResourceManager.GetString("Upscale_NoGpuMessage", resourceCulture)!;
 
+        public static string Upscale_CheckingGpu => ResourceManager.GetString("Upscale_CheckingGpu", resourceCulture)!;
+
         public static string UpscaleProgress_Title => ResourceManager.GetString("UpscaleProgress_Title", resourceCulture)!;
 
         public static string UpscaleProgress_Subtitle => ResourceManager.GetString("UpscaleProgress_Subtitle", resourceCulture)!;

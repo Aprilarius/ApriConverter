@@ -304,6 +304,9 @@
   <data name="Upscale_NoGpuMessage" xml:space="preserve">
     <value>Upscaling needs a Vulkan-capable GPU. No such GPU was found on this computer.</value>
   </data>
+  <data name="Upscale_CheckingGpu" xml:space="preserve">
+    <value>Checking GPU support…</value>
+  </data>
   <data name="UpscaleProgress_Title" xml:space="preserve">
     <value>Upscaling…</value>
   </data>

@@ -363,6 +363,9 @@
   <data name="Upscale_NoGpuMessage" xml:space="preserve">
     <value>Для апскейла видео нужна видеокарта с поддержкой Vulkan. На этом компьютере такая видеокарта не найдена.</value>
   </data>
+  <data name="Upscale_CheckingGpu" xml:space="preserve">
+    <value>Проверяем поддержку GPU…</value>
+  </data>
   <data name="UpscaleProgress_Title" xml:space="preserve">
     <value>Апскейлим…</value>
   </data>

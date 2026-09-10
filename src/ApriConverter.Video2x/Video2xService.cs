@@ -19,6 +19,8 @@ public sealed class Video2xService : ApriConverter.Core.Abstractions.IVideo2xSer
         _logger = logger ?? NullLogger<Video2xService>.Instance;
     }
 
+    public bool IsBinaryPresent() => _locator.Locate() is not null;
+
     public async Task<bool> IsUpscaleAvailableAsync(CancellationToken cancellationToken = default)
     {
         var exePath = _locator.Locate();
@@ -47,12 +49,26 @@ public sealed class Video2xService : ApriConverter.Core.Abstractions.IVideo2xSer
 
     /// <summary>Real "--list-devices" output starts each GPU entry with "<index>. <name>", e.g.
     /// "0. AMD Radeon RX 9070" — a full structured parse of the GPU's name/specs isn't needed for
-    /// this yes/no availability check (see the design spec for why).</summary>
-    private static bool IsDeviceListLine(string line)
+    /// this yes/no availability check (see the design spec for why). Internal (not private) so
+    /// Video2xServiceTests can exercise the heuristic directly against fake stdout without
+    /// spawning a real process — this project sets InternalsVisibleTo ApriConverter.Tests,
+    /// mirroring YtDlpService.BuildArguments's visibility.</summary>
+    internal static bool IsDeviceListLine(string line)
     {
         if (line.Length < 2 || !char.IsDigit(line[0])) return false;
         var dotIndex = line.IndexOf('.');
-        return dotIndex > 0 && dotIndex < line.Length - 1;
+        // Require the digit(s)-then-dot to sit at the very start of the (already-trimmed) line
+        // (e.g. "0." or "12."), all leading characters before the dot to be digits, AND the dot
+        // to be immediately followed by a space — i.e. "<index>. <name>". That last check is what
+        // rejects a bare version string like "6.4.0 changelog notes": its first dot ("6.4.0") is
+        // followed by another digit ("4"), not a space, so it doesn't look like "<index>. <name>"
+        // the way a real device line ("0. AMD Radeon RX 9070") does. Without it, a version-number
+        // line sharing the leading digit-dot shape would false-positive.
+        if (dotIndex <= 0 || dotIndex >= line.Length - 1) return false;
+        if (line[dotIndex + 1] != ' ') return false;
+        for (var i = 0; i < dotIndex; i++)
+            if (!char.IsDigit(line[i])) return false;
+        return true;
     }
 
     public async Task UpscaleAsync(UpscaleJob job, IProgress<UpscaleProgress> progress, CancellationToken cancellationToken = default)
@@ -90,12 +106,15 @@ public sealed class Video2xService : ApriConverter.Core.Abstractions.IVideo2xSer
         // dump at process start. Both streams still need draining concurrently regardless, for
         // the same "undrained pipe buffer hangs the process" reason every other process runner
         // in this codebase already documents.
+        var stdoutNonProgressLines = new List<string>();
         string? stdoutLine;
         while ((stdoutLine = await process.StandardOutput.ReadLineAsync(cancellationToken)) != null)
         {
             var parsed = _progressParser.TryParse(stdoutLine);
             if (parsed is not null)
                 progress.Report(parsed);
+            else
+                stdoutNonProgressLines.Add(stdoutLine);
         }
 
         await stderrTask;
@@ -106,7 +125,10 @@ public sealed class Video2xService : ApriConverter.Core.Abstractions.IVideo2xSer
 
         if (process.ExitCode != 0)
         {
-            var errorText = string.Join('\n', stderrLines.TakeLast(20));
+            // The real diagnostic content (e.g. a GPU out-of-memory message) is on stdout, not
+            // stderr — stderr only ever carries the Vulkan/ncnn device dump. Join both so the
+            // failure reason and the device context are both present.
+            var errorText = string.Join('\n', stdoutNonProgressLines.TakeLast(20).Concat(stderrLines.TakeLast(20)));
             _logger.LogError("video2x failed with exit code {ExitCode} for {File}: {Error}", process.ExitCode, job.SourceFilePath, errorText);
             throw new Video2xUpscaleException(errorText);
         }

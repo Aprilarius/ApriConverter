@@ -878,13 +878,20 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
+                    <!-- Checking-GPU state (detection still in flight) -->
+                    <Grid Margin="48" Visibility="{Binding Upscale.ShowCheckingGpu, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420">
+                            <TextBlock Text="{x:Static res:Strings.Upscale_CheckingGpu}" Style="{StaticResource BodyMutedStyle}" TextWrapping="Wrap" TextAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
+
                     <!-- No-GPU state -->
                     <Grid Margin="48" Visibility="{Binding Upscale.ShowNoGpuState, Converter={StaticResource BoolToVisibilityConverter}}">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420">
                             <Path Width="40" Height="40" Stretch="Uniform" Stroke="{DynamicResource Neutral500Brush}" StrokeThickness="1.6" HorizontalAlignment="Center" Margin="0,0,0,16"
                                   Data="M12,3 A9,9 0 1 0 12.01,3 Z M12 8 L12 13 M12 16 L12 16.01"/>
                             <TextBlock Text="{x:Static res:Strings.Upscale_NoGpuTitle}" Style="{StaticResource H4Style}" HorizontalAlignment="Center" Margin="0,0,0,8"/>
-                            <TextBlock Text="{x:Static res:Strings.Upscale_NoGpuMessage}" Style="{StaticResource BodyMutedStyle}" TextWrapping="Wrap" TextAlignment="Center"/>
+                            <TextBlock Text="{Binding Upscale.NoGpuMessage}" Style="{StaticResource BodyMutedStyle}" TextWrapping="Wrap" TextAlignment="Center"/>
                         </StackPanel>
                     </Grid>
 

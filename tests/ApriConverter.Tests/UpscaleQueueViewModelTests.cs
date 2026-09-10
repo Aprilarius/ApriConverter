@@ -1,3 +1,4 @@
+using ApriConverter.App.Resources;
 using ApriConverter.App.ViewModels;
 using ApriConverter.Core;
 using ApriConverter.Core.Exceptions;
@@ -39,6 +40,35 @@ public class UpscaleQueueViewModelTests
         var vm = MakeViewModel(new FakeVideo2xService(), CreateTempDir(), gpuAvailable: false);
 
         vm.ShowNoGpuState.Should().BeTrue();
+        vm.ShowEmptyState.Should().BeFalse();
+    }
+
+    [Fact]
+    public void NoGpuMessage_BinaryMissing_ReturnsNotFoundText()
+    {
+        // The "No such GPU was found" message is wrong when the real cause is a missing/quarantined
+        // video2x binary — NoGpuMessage should swap to the not-found text in that case instead.
+        var service = new FakeVideo2xService { IsAvailableResult = false, BinaryPresentResult = false };
+        var capabilities = new Video2xCapabilities();
+        capabilities.DetectAsync(service).GetAwaiter().GetResult();
+        var vm = new UpscaleQueueViewModel(service, capabilities) { OutputFolder = CreateTempDir() };
+
+        vm.IsBinaryMissing.Should().BeTrue();
+        vm.NoGpuMessage.Should().Be(Strings.Upscale_NotFoundError);
+    }
+
+    [Fact]
+    public void ShowCheckingGpu_BeforeDetectAsyncCompletes_IsTrueAndOtherStatesAreFalse()
+    {
+        // Detection is an async probe that spawns a process and can take a few seconds cold —
+        // until it completes at least once, the VM should report "still checking", not a
+        // confidently wrong no-GPU or empty state.
+        var service = new FakeVideo2xService();
+        var capabilities = new Video2xCapabilities(); // DetectAsync deliberately not called
+        var vm = new UpscaleQueueViewModel(service, capabilities) { OutputFolder = CreateTempDir() };
+
+        vm.ShowCheckingGpu.Should().BeTrue();
+        vm.ShowNoGpuState.Should().BeFalse();
         vm.ShowEmptyState.Should().BeFalse();
     }
 
@@ -188,5 +218,29 @@ public class UpscaleQueueViewModelTests
         vm.Items[0].Eta.Should().Be(TimeSpan.FromSeconds(30));
 
         block.TrySetResult(true);
+    }
+
+    [Fact]
+    public async Task StartQueueAsync_ThreeJobsQueued_OnlyOneRunsAtATime()
+    {
+        // Upscale's concurrency is hardcoded to 1 (RealESRGAN is too GPU-memory-heavy for
+        // parallel jobs) and is never configurable from Settings, unlike Convert/Compress/Download.
+        var tempDir = CreateTempDir();
+        var block = new TaskCompletionSource<bool>();
+        var service = new FakeVideo2xService { BlockUpscaleUntil = block };
+        var vm = MakeViewModel(service, tempDir);
+        for (var i = 0; i < 3; i++)
+        {
+            var sourceFile = Path.Combine(tempDir, $"clip{i}.mp4");
+            File.WriteAllBytes(sourceFile, new byte[] { 1 });
+            await vm.AddFileAsync(sourceFile);
+        }
+
+        await vm.StartQueueAsync();
+        await WaitUntilAsync(() => vm.Items.Count(i => i.Status == JobStatus.Running) == 1);
+
+        vm.Items.Count(i => i.Status == JobStatus.Running).Should().Be(1);
+
+        block.TrySetResult(true); // release the blocked job for cleanliness
     }
 }

@@ -8,12 +8,15 @@ namespace ApriConverter.Tests;
 internal sealed class FakeVideo2xService : IVideo2xService
 {
     public bool IsAvailableResult { get; set; } = true;
+    public bool BinaryPresentResult { get; set; } = true;
     public Exception? ThrowOnUpscale { get; set; }
     public List<UpscaleJob> UpscaledJobs { get; } = new();
     public TaskCompletionSource<bool>? BlockUpscaleUntil { get; set; }
     public UpscaleProgress? ProgressToReportBeforeCompleting { get; set; }
 
     public Task<bool> IsUpscaleAvailableAsync(CancellationToken cancellationToken = default) => Task.FromResult(IsAvailableResult);
+
+    public bool IsBinaryPresent() => BinaryPresentResult;
 
     public async Task UpscaleAsync(UpscaleJob job, IProgress<UpscaleProgress> progress, CancellationToken cancellationToken = default)
     {

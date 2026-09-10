@@ -97,4 +97,15 @@ public class Video2xServiceTests
         args.Should().Contain("-o");
         args[args.IndexOf("-o") + 1].Should().Be(job.OutputFilePath);
     }
+
+    [Theory]
+    [InlineData("0. AMD Radeon RX 9070", true)]
+    [InlineData("12. NVIDIA GeForce RTX 4090", true)]
+    [InlineData("", false)]
+    [InlineData("Video2X version 6.4.0", false)]
+    [InlineData("6.4.0 changelog notes", false)]
+    public void IsDeviceListLine_ParsesListDevicesOutputHeuristic(string line, bool expected)
+    {
+        Video2xService.IsDeviceListLine(line).Should().Be(expected);
+    }
 }

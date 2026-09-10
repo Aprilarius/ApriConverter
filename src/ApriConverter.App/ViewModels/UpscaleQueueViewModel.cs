@@ -38,6 +38,8 @@ public partial class UpscaleQueueViewModel : ObservableObject
     [ObservableProperty] private UpscaleMultiplier _selectedMultiplier = UpscaleMultiplier.X2;
     [ObservableProperty] private UpscaleResolution _selectedResolution = UpscaleResolution.P1080;
     [ObservableProperty] private bool _isGpuAvailable;
+    [ObservableProperty] private bool _isBinaryMissing;
+    [ObservableProperty] private bool _hasDetectedGpu;
 
     public ObservableCollection<UpscaleJobItemViewModel> Items { get; } = new();
 
@@ -48,17 +50,29 @@ public partial class UpscaleQueueViewModel : ObservableObject
     /// in (Task 6), not retrofitted later the way Download's equivalent event had to be.</summary>
     public event EventHandler<UpscaleJobItemViewModel>? JobFinished;
 
-    public bool ShowNoGpuState => !IsGpuAvailable;
-    public bool ShowEmptyState => IsGpuAvailable && !HasItems;
-    public bool ShowQueueTable => IsGpuAvailable && HasItems && !ShowProgressScreen;
-    public bool ShowProgress => IsGpuAvailable && ShowProgressScreen;
+    /// <summary>Still probing — video2x's own detection (spawning "--list-devices", loading
+    /// ~166MB of DLLs and enumerating Vulkan) can take a few seconds on a cold cache. Gates every
+    /// other state below so none of them show prematurely off the default-false IsGpuAvailable.</summary>
+    public bool ShowCheckingGpu => !HasDetectedGpu;
+    public bool ShowNoGpuState => HasDetectedGpu && !IsGpuAvailable;
+    public bool ShowEmptyState => HasDetectedGpu && IsGpuAvailable && !HasItems;
+    public bool ShowQueueTable => HasDetectedGpu && IsGpuAvailable && HasItems && !ShowProgressScreen;
+    public bool ShowProgress => HasDetectedGpu && IsGpuAvailable && ShowProgressScreen;
+
+    /// <summary>The No-GPU screen's message — swapped to the "video2x was not found" text when
+    /// the real cause is a missing/quarantined binary rather than an actual lack of a
+    /// Vulkan-capable GPU, so the user isn't told to buy a GPU they already have.</summary>
+    public string NoGpuMessage => IsBinaryMissing ? Strings.Upscale_NotFoundError : Strings.Upscale_NoGpuMessage;
 
     partial void OnHasItemsChanged(bool value) => RaiseViewStateChanged();
     partial void OnShowProgressScreenChanged(bool value) => RaiseViewStateChanged();
     partial void OnIsGpuAvailableChanged(bool value) => RaiseViewStateChanged();
+    partial void OnHasDetectedGpuChanged(bool value) => RaiseViewStateChanged();
+    partial void OnIsBinaryMissingChanged(bool value) => OnPropertyChanged(nameof(NoGpuMessage));
 
     private void RaiseViewStateChanged()
     {
+        OnPropertyChanged(nameof(ShowCheckingGpu));
         OnPropertyChanged(nameof(ShowNoGpuState));
         OnPropertyChanged(nameof(ShowEmptyState));
         OnPropertyChanged(nameof(ShowQueueTable));
@@ -73,7 +87,14 @@ public partial class UpscaleQueueViewModel : ObservableObject
         Items.CollectionChanged += (_, _) => HasItems = Items.Count > 0;
 
         IsGpuAvailable = capabilities.IsAvailable;
-        capabilities.Detected += (_, _) => IsGpuAvailable = capabilities.IsAvailable;
+        IsBinaryMissing = capabilities.IsBinaryMissing;
+        HasDetectedGpu = capabilities.HasDetected;
+        capabilities.Detected += (_, _) =>
+        {
+            IsGpuAvailable = capabilities.IsAvailable;
+            IsBinaryMissing = capabilities.IsBinaryMissing;
+            HasDetectedGpu = capabilities.HasDetected;
+        };
     }
 
     [RelayCommand]
