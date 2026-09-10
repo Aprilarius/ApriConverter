@@ -243,4 +243,35 @@ public class UpscaleQueueViewModelTests
 
         block.TrySetResult(true); // release the blocked job for cleanliness
     }
+
+    [Fact]
+    public async Task AddFileAsync_SourceFileDoesNotExist_DoesNotQueueJob()
+    {
+        // Audit finding: a path that vanished between the file dialog closing and this call (or
+        // any future caller that doesn't itself verify existence, e.g. drag-and-drop) must never
+        // be queued — it would sit until StartQueueAsync spawns video2x only to fail immediately.
+        var tempDir = CreateTempDir();
+        var missingFile = Path.Combine(tempDir, "does-not-exist.mp4");
+        var vm = MakeViewModel(new FakeVideo2xService(), tempDir);
+
+        await vm.AddFileAsync(missingFile);
+
+        vm.Items.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AddFileAsync_OutputFolderEqualsSourceFolder_NeverProducesOutputPathEqualToSource()
+    {
+        // Defense-in-depth check matching QueueViewModel.IsOutputPathTaken: the "_upscaled" suffix
+        // already makes source == output impossible today by construction, but the explicit guard
+        // must hold even if that naming scheme changes later.
+        var tempDir = CreateTempDir();
+        var sourceFile = Path.Combine(tempDir, "clip.mp4");
+        File.WriteAllBytes(sourceFile, new byte[] { 1 });
+        var vm = MakeViewModel(new FakeVideo2xService(), tempDir);
+
+        await vm.AddFileAsync(sourceFile);
+
+        vm.Items[0].OutputFilePath.Should().NotBe(Path.GetFullPath(sourceFile));
+    }
 }

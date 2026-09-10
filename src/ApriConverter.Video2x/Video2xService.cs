@@ -21,6 +21,13 @@ public sealed class Video2xService : ApriConverter.Core.Abstractions.IVideo2xSer
 
     public bool IsBinaryPresent() => _locator.Locate() is not null;
 
+    /// <summary>Belt-and-suspenders ceiling on the "--list-devices" probe. A hung/broken Vulkan
+    /// driver is a known real-world ncnn failure mode; without this, the probe (called with
+    /// CancellationToken.None from App.xaml.cs's startup detection path) could hang forever,
+    /// stranding the UI on "checking GPU support" with an orphaned video2x.exe. 15s is generous —
+    /// a healthy probe returns in well under a second — while still bounding the worst case.</summary>
+    private static readonly TimeSpan ListDevicesTimeout = TimeSpan.FromSeconds(15);
+
     public async Task<bool> IsUpscaleAvailableAsync(CancellationToken cancellationToken = default)
     {
         var exePath = _locator.Locate();
@@ -38,13 +45,33 @@ public sealed class Video2xService : ApriConverter.Core.Abstractions.IVideo2xSer
         using var process = Process.Start(psi);
         if (process is null) return false;
 
-        var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
-        await Task.WhenAll(stdoutTask, stderrTask);
-        await process.WaitForExitAsync(cancellationToken);
+        using var timeoutCts = new CancellationTokenSource(ListDevicesTimeout);
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
+        var linkedToken = linkedCts.Token;
 
-        var stdout = stdoutTask.Result;
-        return stdout.Split('\n').Any(line => IsDeviceListLine(line.Trim()));
+        await using var registration = linkedToken.Register(() =>
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch (InvalidOperationException) { /* already exited */ }
+        });
+
+        try
+        {
+            var stdoutTask = process.StandardOutput.ReadToEndAsync(linkedToken);
+            var stderrTask = process.StandardError.ReadToEndAsync(linkedToken);
+            await Task.WhenAll(stdoutTask, stderrTask);
+            await process.WaitForExitAsync(linkedToken);
+
+            var stdout = stdoutTask.Result;
+            return stdout.Split('\n').Any(line => IsDeviceListLine(line.Trim()));
+        }
+        catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            // The probe itself timed out (not an external cancellation) — treat exactly like
+            // "no GPU found" rather than surfacing an exception from a purely diagnostic probe.
+            _logger.LogWarning("video2x --list-devices did not complete within {Timeout} — treating as unavailable", ListDevicesTimeout);
+            return false;
+        }
     }
 
     /// <summary>Real "--list-devices" output starts each GPU entry with "<index>. <name>", e.g.

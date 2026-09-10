@@ -22,7 +22,6 @@ namespace ApriConverter.App.ViewModels;
 public partial class UpscaleQueueViewModel : ObservableObject
 {
     private readonly IVideo2xService _video2x;
-    private readonly Video2xCapabilities _capabilities;
     private readonly ILogger<UpscaleQueueViewModel> _logger;
     private readonly Dictionary<Guid, CancellationTokenSource> _runningJobs = new();
     private readonly Dictionary<Guid, UpscaleJob> _jobsById = new();
@@ -82,7 +81,6 @@ public partial class UpscaleQueueViewModel : ObservableObject
     public UpscaleQueueViewModel(IVideo2xService video2x, Video2xCapabilities capabilities, ILogger<UpscaleQueueViewModel>? logger = null)
     {
         _video2x = video2x;
-        _capabilities = capabilities;
         _logger = logger ?? NullLogger<UpscaleQueueViewModel>.Instance;
         Items.CollectionChanged += (_, _) => HasItems = Items.Count > 0;
 
@@ -100,6 +98,18 @@ public partial class UpscaleQueueViewModel : ObservableObject
     [RelayCommand]
     public async Task AddFileAsync(string filePath)
     {
+        // Guard against queueing a job that is guaranteed to fail: the file picker verifies
+        // existence at selection time, but the file can vanish (deleted/ejected/unmounted)
+        // between the dialog closing and this call, and any future non-dialog caller (e.g. a
+        // drag-and-drop route added later) can't be assumed to have checked at all. Without
+        // this, the job would sit in the queue until StartQueueAsync spawns video2x, which
+        // would fail immediately with a raw video2x error instead of never having been queued.
+        if (!File.Exists(filePath))
+        {
+            _logger.LogWarning("Upscale.AddFileAsync: source file does not exist, skipping: {File}", filePath);
+            return;
+        }
+
         var extension = ".mp4"; // always .mp4 — see the Global Constraints note on why the
                                  // source's own container can't just be reused (libx264 isn't
                                  // valid in every container this app's file picker accepts).
@@ -124,19 +134,27 @@ public partial class UpscaleQueueViewModel : ObservableObject
 
     /// <summary>Same collision-avoidance discipline as QueueViewModel.BuildOutputPath and
     /// DownloadQueueViewModel.BuildOutputPath — never a path already occupied on disk or already
-    /// claimed by another queued job.</summary>
+    /// claimed by another queued job, and (matching QueueViewModel.IsOutputPathTaken) never the
+    /// source path itself. The "_upscaled" suffix already makes that collision impossible today
+    /// by construction, but the explicit check is belt-and-suspenders against a future change to
+    /// the naming scheme, and keeps this method consistent with the same guarantee Convert's
+    /// RunJobAsync relies on before its own delete-original / cancellation cleanup.</summary>
     private string BuildOutputPath(string sourceFilePath, string extension)
     {
         var fileName = Path.GetFileNameWithoutExtension(sourceFilePath);
         var safeName = InvalidFileNameChars.Replace(fileName, "_").Trim();
         if (safeName.Length == 0) safeName = "video";
 
+        var sourceFullPath = SafeFullPath(sourceFilePath);
         var suffix = string.Empty;
         for (var attempt = 0; ; attempt++)
         {
             var candidate = Path.Combine(OutputFolder, $"{safeName}_upscaled{suffix}{extension}");
-            if (!File.Exists(candidate) && _jobsById.Values.All(j => !string.Equals(SafeFullPath(j.OutputFilePath), SafeFullPath(candidate), StringComparison.OrdinalIgnoreCase)))
-                return candidate;
+            var candidateFullPath = SafeFullPath(candidate);
+            var isTaken = string.Equals(candidateFullPath, sourceFullPath, StringComparison.OrdinalIgnoreCase)
+                || File.Exists(candidate)
+                || _jobsById.Values.Any(j => string.Equals(SafeFullPath(j.OutputFilePath), candidateFullPath, StringComparison.OrdinalIgnoreCase));
+            if (!isTaken) return candidate;
             suffix = $" ({attempt + 1})";
         }
     }
