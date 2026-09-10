@@ -250,6 +250,32 @@ public class HistoryViewModelTests
         history.Entries[0].Succeeded.Should().BeTrue();
     }
 
+    [Fact]
+    public async Task TrackUpscaleQueue_SuccessfulUpscale_RecordsAnEntry()
+    {
+        // Test gap found in code review: TrackUpscaleQueue existed from the Upscale feature's
+        // very first commit, but nothing verified the JobFinished -> History wiring actually
+        // works end-to-end — only TrackDownloadQueue had this coverage.
+        var tempDir = Path.Combine(Path.GetTempPath(), $"apriconverter-history-upscale-test-{Guid.NewGuid()}");
+        Directory.CreateDirectory(tempDir);
+        var sourceFile = Path.Combine(tempDir, "clip.mp4");
+        File.WriteAllBytes(sourceFile, new byte[] { 1 });
+        var service = new FakeVideo2xService();
+        var capabilities = new Video2xCapabilities();
+        await capabilities.DetectAsync(service);
+        var upscale = new UpscaleQueueViewModel(service, capabilities) { OutputFolder = tempDir };
+        var history = new HistoryViewModel();
+        history.TrackUpscaleQueue(upscale);
+
+        await upscale.AddFileAsync(sourceFile);
+        await upscale.StartQueueAsync();
+        await WaitUntilAsync(() => upscale.Items[0].Status == JobStatus.Completed);
+
+        history.Entries.Should().ContainSingle();
+        history.Entries[0].FileName.Should().Be(upscale.Items[0].FileName);
+        history.Entries[0].Succeeded.Should().BeTrue();
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition, int timeoutMs = 2000)
     {
         var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
