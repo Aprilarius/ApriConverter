@@ -26,6 +26,7 @@
     <ProjectReference Include="..\..\src\ApriConverter.Core\ApriConverter.Core.csproj" />
     <ProjectReference Include="..\..\src\ApriConverter.FFmpeg\ApriConverter.FFmpeg.csproj" />
     <ProjectReference Include="..\..\src\ApriConverter.YtDlp\ApriConverter.YtDlp.csproj" />
+    <ProjectReference Include="..\..\src\ApriConverter.Video2x\ApriConverter.Video2x.csproj" />
     <ProjectReference Include="..\..\src\ApriConverter.App\ApriConverter.App.csproj" />
   </ItemGroup>
 
