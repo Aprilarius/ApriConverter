@@ -1170,6 +1170,14 @@
                             <ItemsControl ItemsSource="{Binding History.FilteredEntries}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type vm:HistoryEntry}">
+                                      <!-- Divider drawn as a plain bottom border on the row itself, not a
+                                           separately-positioned line hanging off a negative bottom margin
+                                           (the previous approach) — that placement only happened to land
+                                           in the gap between rows for one specific row height; any taller
+                                           row (long ToolTip-bearing status tag, different DPI/font
+                                           metrics) could shift it into overlapping the next row's text.
+                                           A real border on the row's own bottom edge can't ever do that. -->
+                                      <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
                                         <Grid Margin="0,10,0,10">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
@@ -1200,8 +1208,8 @@
                                                 <Path Width="15" Height="15" Stretch="Uniform" StrokeThickness="2" Stroke="{DynamicResource Neutral600Brush}"
                                                       Data="M3 7 L3 19 L21 19 L21 9 L11 9 L9 7 Z"/>
                                             </Button>
-                                            <Border Grid.ColumnSpan="6" Style="{StaticResource HrStyle}" Height="1" VerticalAlignment="Bottom" Margin="0,10,0,-10"/>
                                         </Grid>
+                                      </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
@@ -1324,6 +1332,8 @@
                                 </StackPanel>
                             </Border>
                         </Grid>
+                        <Border Style="{StaticResource HrStyle}" Height="1" Margin="0,0,0,16"/>
+
                         <Grid Margin="0,0,0,16">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -1388,6 +1398,7 @@
                             <Button Grid.Column="1" Content="{x:Static res:Strings.OutputDialog_Apply}" Style="{StaticResource BtnSecondaryStyle}" Command="{Binding Benchmark.ApplyRecommendationCommand}"/>
                         </Grid>
 
+                        <Border Style="{StaticResource HrStyle}" Margin="0,4,0,16"/>
                         <TextBlock Text="{x:Static res:Strings.Settings_Behavior}" Style="{StaticResource H6Style}" Margin="0,0,0,4"/>
                         <Grid Margin="0,12,0,12">
                             <Grid.ColumnDefinitions>
@@ -1405,6 +1416,8 @@
                                 </StackPanel>
                             </Border>
                         </Grid>
+                        <Border Style="{StaticResource HrStyle}" Height="1" Margin="0,0,0,12"/>
+
                         <Grid Margin="0,12,0,12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
