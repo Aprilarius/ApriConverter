@@ -78,15 +78,15 @@ public partial class App : Application
                 services.AddSingleton<IVideo2xService>(sp => new Video2xService(
                     sp.GetRequiredService<IVideo2xLocator>(),
                     sp.GetRequiredService<IMediaProbe>(),
-                    // Route through the same IFFmpegLocator every other ffmpeg-shelling service in
-                    // this app uses, instead of hardcoding "tools/ffmpeg/ffmpeg.exe" directly —
-                    // that hardcoded path doesn't check the file actually exists (quarantined by
-                    // antivirus, a corrupted install) and ignores the user's Settings-configured
-                    // custom ffmpeg path entirely. A missing bundled exe would previously reach
-                    // Process.Start with a non-null-but-nonexistent path, throwing a raw
-                    // Win32Exception ("cannot find the file") instead of the clean, expected
-                    // Video2xUpscaleException every other missing-ffmpeg path in this app produces.
-                    sp.GetRequiredService<IFFmpegLocator>().Locate()?.FFmpegExePath,
+                    // The IFFmpegLocator itself, not a path resolved once here — Video2xService
+                    // re-calls Locate() per operation, exactly like every other ffmpeg-shelling
+                    // service in this app (FFprobeService, FFmpegProcessRunner, etc.). Resolving
+                    // it once at this singleton's construction time meant a bundled ffmpeg missing
+                    // at startup (quarantined by antivirus, a corrupted install) stayed permanently
+                    // unusable even after the user configured a working custom path in Settings —
+                    // this factory only runs once, so a since-fixed IFFmpegLocator.Locate() result
+                    // would never be re-read.
+                    sp.GetRequiredService<IFFmpegLocator>(),
                     sp.GetService<ILogger<Video2xService>>()));
                 services.AddSingleton<Video2xCapabilities>();
                 services.AddSingleton(sp => new UpscaleQueueViewModel(

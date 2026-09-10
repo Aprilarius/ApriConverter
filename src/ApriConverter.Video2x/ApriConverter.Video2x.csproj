@@ -2,6 +2,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ApriConverter.Core\ApriConverter.Core.csproj" />
+    <!-- IFFmpegLocator, for the Target-resolution resize/faststart-remux passes — resolved
+         per-call rather than snapshotted once, matching every other consumer in the app (see
+         Video2xService's constructor comment). -->
+    <ProjectReference Include="..\ApriConverter.FFmpeg\ApriConverter.FFmpeg.csproj" />
   </ItemGroup>
 
   <ItemGroup>

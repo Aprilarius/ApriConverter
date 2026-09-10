@@ -3,6 +3,7 @@ using System.Globalization;
 using ApriConverter.Core.Abstractions;
 using ApriConverter.Core.Exceptions;
 using ApriConverter.Core.Models;
+using ApriConverter.FFmpeg;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -12,22 +13,33 @@ public sealed class Video2xService : IVideo2xService
 {
     private readonly IVideo2xLocator _locator;
     private readonly IMediaProbe? _mediaProbe;
-    private readonly string? _ffmpegExePath;
+    private readonly IFFmpegLocator? _ffmpegLocator;
     private readonly Video2xProgressParser _progressParser = new();
+    private readonly FFmpegProgressParser _ffmpegProgressParser = new();
     private readonly ILogger<Video2xService> _logger;
 
-    /// <summary>mediaProbe/ffmpegExePath are only needed for Target-resolution jobs (see
+    /// <summary>mediaProbe/ffmpegLocator are only needed for Target-resolution jobs (see
     /// UpscaleToTargetResolutionAsync) — optional/nullable so every existing caller that only
     /// exercises Multiplier mode (most of this class's own tests included) keeps compiling
     /// unchanged. A Target-resolution job run against an instance missing either throws a clear
-    /// Video2xUpscaleException instead of silently building an invalid video2x command.</summary>
-    public Video2xService(IVideo2xLocator locator, IMediaProbe? mediaProbe = null, string? ffmpegExePath = null, ILogger<Video2xService>? logger = null)
+    /// Video2xUpscaleException instead of silently building an invalid video2x command.
+    ///
+    /// ffmpegLocator is an IFFmpegLocator, not a pre-resolved path string — resolved fresh on
+    /// every call (see FfmpegExePath below), matching every other ffmpeg-shelling service in this
+    /// codebase (FFprobeService, FFmpegProcessRunner, FFmpegThumbnailService, etc.), all of which
+    /// re-call Locate() per operation rather than capturing a path once. Capturing a path at
+    /// construction time meant a missing-at-startup bundled ffmpeg stayed permanently unusable
+    /// even after the user configured a working custom path in Settings, since this service is a
+    /// singleton built once at DI-container startup.</summary>
+    public Video2xService(IVideo2xLocator locator, IMediaProbe? mediaProbe = null, IFFmpegLocator? ffmpegLocator = null, ILogger<Video2xService>? logger = null)
     {
         _locator = locator;
         _mediaProbe = mediaProbe;
-        _ffmpegExePath = ffmpegExePath;
+        _ffmpegLocator = ffmpegLocator;
         _logger = logger ?? NullLogger<Video2xService>.Instance;
     }
+
+    private string? FfmpegExePath => _ffmpegLocator?.Locate()?.FFmpegExePath;
 
     public bool IsBinaryPresent() => _locator.Locate() is not null;
 
@@ -144,15 +156,28 @@ public sealed class Video2xService : IVideo2xService
     /// without the seek-index fix.</summary>
     private async Task FinalizeOutputAsync(string sourcePath, string destinationPath, CancellationToken cancellationToken)
     {
-        if (_ffmpegExePath is null)
+        var ffmpegExePath = FfmpegExePath;
+        if (ffmpegExePath is null)
         {
             _logger.LogWarning("No ffmpeg configured — delivering {File} without a faststart remux (it will play, but may be unseekable/stuck at 0:00 in some players)", destinationPath);
             MoveOverwrite(sourcePath, destinationPath);
             return;
         }
 
-        await RemuxWithFaststartAsync(sourcePath, destinationPath, cancellationToken);
+        await RemuxWithFaststartAsync(ffmpegExePath, sourcePath, destinationPath, cancellationToken);
     }
+
+    /// <summary>Whether video2x's raw upscaled output already matches, still needs a downscale
+    /// to, or can never reach (even at 4x) the requested target height. A pure decision — no
+    /// process spawn — precisely so the three-way branch this drives can be unit-tested directly
+    /// instead of only through a full end-to-end video2x+ffmpeg run.</summary>
+    internal enum ResizeDecision { AlreadyExact, NeedsDownscale, Unreachable }
+
+    internal static ResizeDecision DecideResize(int upscaledHeight, int targetHeight) => upscaledHeight == targetHeight
+        ? ResizeDecision.AlreadyExact
+        : upscaledHeight > targetHeight
+            ? ResizeDecision.NeedsDownscale
+            : ResizeDecision.Unreachable;
 
     /// <summary>RealESRGAN cannot target an arbitrary output size — confirmed against the real
     /// binary: passing "-w"/"-h" (this app's original, never-actually-tested implementation of
@@ -161,44 +186,62 @@ public sealed class Video2xService : IVideo2xService
     /// the only correct way to honor a user-picked target resolution is: run video2x at whichever
     /// supported factor (2x or 4x — this app only ever offers those two, see UpscaleMultiplier)
     /// reaches or exceeds it, then have ffmpeg (already bundled for every other feature) resize
-    /// the AI-upscaled result down to the exact requested pixel dimensions.</summary>
+    /// the AI-upscaled result down to the exact requested HEIGHT.
+    ///
+    /// Height only, not a forced W:H canvas — the four resolution choices (720p/1080p/1440p/2160p)
+    /// name a height, exactly like every video tool's own quality picker (YouTube, HandBrake).
+    /// The original implementation forced a 16:9 W AND H pair regardless of the source's own
+    /// aspect ratio, so a portrait phone clip (the single most common upscale source) or any 4:3
+    /// source came out geometrically squashed into a 16:9 frame. Scaling to "-2:height" instead
+    /// keeps the source's own aspect ratio and only forces the height (the "-2" asks ffmpeg to
+    /// pick the nearest even width automatically, since yuv420p needs an even width).</summary>
     private async Task UpscaleToTargetResolutionAsync(UpscaleJob job, IProgress<UpscaleProgress> progress, CancellationToken cancellationToken)
     {
-        if (_mediaProbe is null || _ffmpegExePath is null)
+        var ffmpegExePath = FfmpegExePath;
+        if (_mediaProbe is null || ffmpegExePath is null)
             throw new Video2xUpscaleException("Target-resolution upscaling requires this Video2xService to be configured with both a media prober and ffmpeg.");
 
         var source = await _mediaProbe.ProbeAsync(job.SourceFilePath, cancellationToken);
-        var (targetWidth, targetHeight) = ResolutionDimensions(job.Resolution);
-        var factor = RequiredScalingFactor(source.Width, source.Height, targetWidth, targetHeight);
+        var targetHeight = TargetHeight(job.Resolution);
+        var factor = RequiredScalingFactor(source.Height, targetHeight);
+        var decision = DecideResize(source.Height * factor, targetHeight);
 
         var tempPath = Path.Combine(Path.GetTempPath(), $"apriconverter-upscale-{job.Id}{Path.GetExtension(job.OutputFilePath)}");
         try
         {
-            await RunVideo2xPassAsync(job.SourceFilePath, tempPath, factor, job.SourceFilePath, progress, cancellationToken);
+            // When a resize pass follows, reserve its own slice of the progress range (90-100%)
+            // instead of leaving the UI pinned at whatever percentage video2x's own pass last
+            // reported through a full libx264 re-encode of an already-upscaled frame — on a large
+            // source that re-encode is not instant, and an unmoving progress bar reads as a hang.
+            var video2xProgress = decision == ResizeDecision.NeedsDownscale
+                ? new Progress<UpscaleProgress>(p => progress.Report(p with { PercentComplete = p.PercentComplete * 0.9 }))
+                : progress;
 
-            var (upscaledWidth, upscaledHeight) = (source.Width * factor, source.Height * factor);
-            if (upscaledWidth == targetWidth && upscaledHeight == targetHeight)
+            await RunVideo2xPassAsync(job.SourceFilePath, tempPath, factor, job.SourceFilePath, video2xProgress, cancellationToken);
+
+            switch (decision)
             {
-                await RemuxWithFaststartAsync(tempPath, job.OutputFilePath, cancellationToken);
-            }
-            else if (upscaledWidth >= targetWidth && upscaledHeight >= targetHeight)
-            {
-                // Only ever a downscale from here (the >= check above) — never stretching
-                // already-AI-upscaled content back up, which would just blur out the detail
-                // RealESRGAN just added. This re-encode pass already includes +faststart, so no
-                // separate remux is needed afterward.
-                await ResizeExactAsync(tempPath, job.OutputFilePath, targetWidth, targetHeight, cancellationToken);
-            }
-            else
-            {
-                // Even a 4x RealESRGAN pass couldn't reach the requested resolution from this
-                // source (e.g. targeting 2160p from a 240p clip) — deliver the best AI-upscaled
-                // result available rather than stretching the rest of the way with a plain scale
-                // filter, which would defeat the entire point of using an AI upscaler.
-                _logger.LogWarning(
-                    "Target resolution {TargetWidth}x{TargetHeight} unreachable from {SourceWidth}x{SourceHeight} even at {Factor}x for {File} — delivering the {Factor}x result instead",
-                    targetWidth, targetHeight, source.Width, source.Height, factor, job.SourceFilePath, factor);
-                await RemuxWithFaststartAsync(tempPath, job.OutputFilePath, cancellationToken);
+                case ResizeDecision.AlreadyExact:
+                    await RemuxWithFaststartAsync(ffmpegExePath, tempPath, job.OutputFilePath, cancellationToken);
+                    break;
+                case ResizeDecision.NeedsDownscale:
+                    // Only ever a downscale from here — never stretching already-AI-upscaled
+                    // content back up, which would just blur out the detail RealESRGAN just
+                    // added. This re-encode pass already includes +faststart, so no separate
+                    // remux is needed afterward.
+                    await ResizeExactAsync(ffmpegExePath, tempPath, job.OutputFilePath, targetHeight, source.Duration, progress, cancellationToken);
+                    break;
+                default:
+                    // Even a 4x RealESRGAN pass couldn't reach the requested height from this
+                    // source (e.g. targeting 2160p from a 240p clip) — deliver the best
+                    // AI-upscaled result available rather than stretching the rest of the way
+                    // with a plain scale filter, which would defeat the entire point of using an
+                    // AI upscaler.
+                    _logger.LogWarning(
+                        "Target height {TargetHeight} unreachable from source height {SourceHeight} even at {Factor}x for {File} — delivering the {Factor}x result instead",
+                        targetHeight, source.Height, factor, job.SourceFilePath, factor);
+                    await RemuxWithFaststartAsync(ffmpegExePath, tempPath, job.OutputFilePath, cancellationToken);
+                    break;
             }
         }
         finally
@@ -210,13 +253,14 @@ public sealed class Video2xService : IVideo2xService
     }
 
     /// <summary>Smallest of this app's two supported RealESRGAN factors (2x/4x — see
-    /// UpscaleMultiplier) that reaches or exceeds the target in both dimensions. A source with an
-    /// unknown/corrupted probe (width or height &lt;= 0) gets the best-effort maximum factor
+    /// UpscaleMultiplier) that reaches or exceeds the target HEIGHT (see
+    /// UpscaleToTargetResolutionAsync's remarks for why height-only, not width+height). A source
+    /// with an unknown/corrupted probe (height &lt;= 0) gets the best-effort maximum factor
     /// rather than a divide-by-zero.</summary>
-    internal static int RequiredScalingFactor(int sourceWidth, int sourceHeight, int targetWidth, int targetHeight)
+    internal static int RequiredScalingFactor(int sourceHeight, int targetHeight)
     {
-        if (sourceWidth <= 0 || sourceHeight <= 0) return 4;
-        var neededFactor = Math.Max((double)targetWidth / sourceWidth, (double)targetHeight / sourceHeight);
+        if (sourceHeight <= 0) return 4;
+        var neededFactor = (double)targetHeight / sourceHeight;
         return neededFactor <= 2.0 ? 2 : 4;
     }
 
@@ -226,13 +270,16 @@ public sealed class Video2xService : IVideo2xService
         File.Move(sourcePath, destinationPath);
     }
 
-    /// <summary>Final exact-dimensions pass for Target-resolution mode, run via the app's own
-    /// bundled ffmpeg (the same binary Convert/Compress/Edit already require) — mirrors the
-    /// Kill-on-cancel/dual-stream-drain pattern every other process runner in this codebase
-    /// uses.</summary>
-    private async Task ResizeExactAsync(string inputPath, string outputPath, int width, int height, CancellationToken cancellationToken)
+    /// <summary>Final exact-height pass for Target-resolution mode ("-2:height" keeps the
+    /// source's own aspect ratio — see UpscaleToTargetResolutionAsync's remarks), run via the
+    /// app's own bundled ffmpeg — mirrors the Kill-on-cancel/dual-stream-drain pattern every other
+    /// process runner in this codebase uses, and reports real progress (scaled into the 90-100%
+    /// tail of the job) via the same FFmpegProgressParser Convert/Compress already use, instead of
+    /// leaving the UI pinned through what can be a multi-minute re-encode of a large upscaled
+    /// frame.</summary>
+    private async Task ResizeExactAsync(string ffmpegExePath, string inputPath, string outputPath, int targetHeight, TimeSpan totalDuration, IProgress<UpscaleProgress> progress, CancellationToken cancellationToken)
     {
-        var psi = new ProcessStartInfo(_ffmpegExePath!)
+        var psi = new ProcessStartInfo(ffmpegExePath)
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -243,7 +290,7 @@ public sealed class Video2xService : IVideo2xService
         psi.ArgumentList.Add("-i");
         psi.ArgumentList.Add(inputPath);
         psi.ArgumentList.Add("-vf");
-        psi.ArgumentList.Add(FormattableString.Invariant($"scale={width}:{height}"));
+        psi.ArgumentList.Add(FormattableString.Invariant($"scale=-2:{targetHeight}"));
         psi.ArgumentList.Add("-c:v");
         psi.ArgumentList.Add("libx264");
         psi.ArgumentList.Add("-c:a");
@@ -260,9 +307,21 @@ public sealed class Video2xService : IVideo2xService
             catch (InvalidOperationException) { /* already exited */ }
         });
 
+        // ffmpeg writes its own "frame=...time=...speed=..." progress to stderr (the opposite of
+        // video2x's stdout convention — each process runner in this codebase documents its own
+        // binary's actual behavior rather than assuming they match).
         var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
-        await Task.WhenAll(stdoutTask, stderrTask);
+        var stderrLines = new List<string>();
+        string? stderrLine;
+        while ((stderrLine = await process.StandardError.ReadLineAsync(cancellationToken)) != null)
+        {
+            stderrLines.Add(stderrLine);
+            var parsed = _ffmpegProgressParser.TryParse(stderrLine, totalDuration);
+            if (parsed is not null)
+                progress.Report(new UpscaleProgress(90.0 + parsed.PercentComplete * 0.1, 0, 0, parsed.Fps, parsed.Eta));
+        }
+
+        await stdoutTask;
         await process.WaitForExitAsync(cancellationToken);
 
         if (cancellationToken.IsCancellationRequested)
@@ -270,17 +329,18 @@ public sealed class Video2xService : IVideo2xService
 
         if (process.ExitCode != 0)
         {
-            _logger.LogError("ffmpeg exact-resize to {Width}x{Height} failed with exit code {ExitCode}: {Error}", width, height, process.ExitCode, stderrTask.Result);
-            throw new Video2xUpscaleException(stderrTask.Result);
+            var errorText = string.Join('\n', stderrLines.TakeLast(20));
+            _logger.LogError("ffmpeg exact-resize to height {Height} failed with exit code {ExitCode}: {Error}", targetHeight, process.ExitCode, errorText);
+            throw new Video2xUpscaleException(errorText);
         }
     }
 
     /// <summary>Cheap remux (no re-encode: -c copy) that moves the moov atom to the front of the
     /// file — see UpscaleAsync's remarks for why video2x's own output needs this. Same
     /// Kill-on-cancel/dual-stream-drain pattern as every other process runner here.</summary>
-    private async Task RemuxWithFaststartAsync(string inputPath, string outputPath, CancellationToken cancellationToken)
+    private async Task RemuxWithFaststartAsync(string ffmpegExePath, string inputPath, string outputPath, CancellationToken cancellationToken)
     {
-        var psi = new ProcessStartInfo(_ffmpegExePath!)
+        var psi = new ProcessStartInfo(ffmpegExePath)
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -407,12 +467,12 @@ public sealed class Video2xService : IVideo2xService
         yield return "libx264";
     }
 
-    private static (int Width, int Height) ResolutionDimensions(UpscaleResolution resolution) => resolution switch
+    private static int TargetHeight(UpscaleResolution resolution) => resolution switch
     {
-        UpscaleResolution.P720 => (1280, 720),
-        UpscaleResolution.P1080 => (1920, 1080),
-        UpscaleResolution.P1440 => (2560, 1440),
-        UpscaleResolution.P2160 => (3840, 2160),
-        _ => (1920, 1080)
+        UpscaleResolution.P720 => 720,
+        UpscaleResolution.P1080 => 1080,
+        UpscaleResolution.P1440 => 1440,
+        UpscaleResolution.P2160 => 2160,
+        _ => 1080
     };
 }
