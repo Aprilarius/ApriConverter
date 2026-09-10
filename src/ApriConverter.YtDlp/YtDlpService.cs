@@ -226,6 +226,18 @@ public sealed class YtDlpService : ApriConverter.Core.Abstractions.IYtDlpService
             yield return BuildVideoFormatSelector(job.Quality);
             yield return "--merge-output-format";
             yield return "mp4";
+            // Same root cause, same fix, as the -movflags +faststart added to
+            // FFmpegArgumentBuilder for Convert/Compress and to Video2xService for Upscale:
+            // yt-dlp's Merger postprocessor (runs whenever "bestvideo+bestaudio" resolves to two
+            // separate streams, the common case above the lowest quality tiers) shells to ffmpeg
+            // with "-c copy" and no faststart flag, so the moov atom lands at the end of the
+            // merged file — a downloaded video would play but be unseekable/stuck at 0:00 in
+            // players that don't fully random-access before reporting duration (found in code
+            // review: the same fix Convert/Compress/Upscale already got, missed for Download).
+            // "_o" targets the OUTPUT side of the Merger's own ffmpeg invocation specifically —
+            // confirmed against the real binary.
+            yield return "--postprocessor-args";
+            yield return "Merger+ffmpeg_o:-movflags +faststart";
         }
 
         yield return "-o";

@@ -237,7 +237,14 @@ public partial class UpscaleQueueViewModel : ObservableObject
 
     private void RecalculateOverallProgress()
     {
-        var running = _runningJobs.Keys.Select(id => _jobsById[id]).ToList();
+        // Guarded lookup (not a bare indexer): RemoveJob deletes from _jobsById the moment a
+        // job's Status leaves Running (e.g. right after Cancel), but the entry can linger in
+        // _runningJobs a little longer — killing a video2x process holding a Vulkan context isn't
+        // instantaneous. If the user hits the Progress screen's "×" Remove button in that window
+        // and a straggling buffered progress callback fires before the process actually exits,
+        // an unguarded _jobsById[id] here throws KeyNotFoundException on the dispatcher thread —
+        // an unhandled exception, i.e. an app crash (found in code review).
+        var running = _runningJobs.Keys.Where(_jobsById.ContainsKey).Select(id => _jobsById[id]).ToList();
         OverallProgressPercent = running.Count == 0 ? 0 : running.Average(j => j.ProgressPercent);
     }
 

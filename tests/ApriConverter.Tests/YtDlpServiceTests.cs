@@ -172,6 +172,50 @@ public class YtDlpServiceTests
     }
 
     [Fact]
+    public void BuildArguments_VideoFormat_AddsFaststartPostprocessorArgsForMerger()
+    {
+        // Found in code review: the same "-movflags +faststart" fix already applied to
+        // Convert/Compress/Upscale was missing for Download. yt-dlp's Merger postprocessor
+        // (which runs whenever bestvideo+bestaudio resolves to two separate streams — the common
+        // case above the lowest quality tiers) shells to ffmpeg with "-c copy" and no faststart
+        // flag, producing the identical unseekable/stuck-at-0:00 output.
+        var service = new YtDlpService(new NullYtDlpLocator(), "C:\\fake\\ffmpeg");
+        var job = new DownloadJob
+        {
+            Url = "https://example.com/watch?v=abc",
+            Title = "Video",
+            Format = DownloadFormat.Video,
+            Quality = VideoQuality.Best,
+            OutputFilePath = "C:\\out\\video.mp4"
+        };
+
+        var args = service.BuildArguments(job).ToList();
+
+        args.Should().Contain("--postprocessor-args");
+        args[args.IndexOf("--postprocessor-args") + 1].Should().Be("Merger+ffmpeg_o:-movflags +faststart");
+    }
+
+    [Fact]
+    public void BuildArguments_AudioOnlyFormat_OmitsFaststartPostprocessorArgs()
+    {
+        // -movflags is mp4/mov-muxer-specific and Merger doesn't run for the audio-extraction
+        // path at all (mp3 output) — the flag would be meaningless there.
+        var service = new YtDlpService(new NullYtDlpLocator(), "C:\\fake\\ffmpeg");
+        var job = new DownloadJob
+        {
+            Url = "https://example.com/watch?v=abc",
+            Title = "Audio",
+            Format = DownloadFormat.AudioOnly,
+            Quality = VideoQuality.Best,
+            OutputFilePath = "C:\\out\\audio.mp3"
+        };
+
+        var args = service.BuildArguments(job).ToList();
+
+        args.Should().NotContain("--postprocessor-args");
+    }
+
+    [Fact]
     public void ParseVideoInfoJson_PlaylistEntryWithNeitherIdNorUrl_IsSkipped()
     {
         const string json = """

@@ -303,7 +303,10 @@ public partial class QueueViewModel : ObservableObject
 
     private void RecalculateOverallProgress()
     {
-        var running = _runningJobs.Keys.Select(id => _jobsById[id]).ToList();
+        // Guarded lookup (not a bare indexer) — defense-in-depth against the same race Upscale's/
+        // Download's own queues have a live remove-button path for: RemoveJob can delete a job
+        // from _jobsById while it lingers in _runningJobs a little longer (found in code review).
+        var running = _runningJobs.Keys.Where(_jobsById.ContainsKey).Select(id => _jobsById[id]).ToList();
         OverallProgressPercent = running.Count == 0 ? 0 : running.Average(j => j.ProgressPercent);
     }
 

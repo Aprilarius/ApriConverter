@@ -260,7 +260,12 @@ public partial class DownloadQueueViewModel : ObservableObject
 
     private void RecalculateOverallProgress()
     {
-        var running = _runningJobs.Keys.Select(id => _jobsById[id]).ToList();
+        // Guarded lookup (not a bare indexer) — RemoveJob can delete a job from _jobsById while
+        // it lingers in _runningJobs a little longer (tearing down a killed process isn't
+        // instantaneous); a straggling progress callback landing in that window would otherwise
+        // throw KeyNotFoundException on the dispatcher thread (found in code review, alongside
+        // the identical pattern in UpscaleQueueViewModel).
+        var running = _runningJobs.Keys.Where(_jobsById.ContainsKey).Select(id => _jobsById[id]).ToList();
         OverallProgressPercent = running.Count == 0 ? 0 : running.Average(j => j.ProgressPercent);
     }
 
