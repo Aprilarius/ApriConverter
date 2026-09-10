@@ -42,7 +42,8 @@ public class SettingsViewModelTests : IDisposable
         var compressQueue = new CompressQueueViewModel(new ThrowingMediaProbe(), new ThrowingConversionEngine(), compressionSettings);
         var theme = new FakeThemeServiceForSettingsTests();
         var download = new DownloadQueueViewModel(new FakeYtDlpService());
-        var mainViewModel = new MainViewModel(navigation, queue, outputSettings, hardwareInfo, history, new ThrowingHardwareBenchmarkService(), new ThrowingThumbnailServiceForSettingsViewModelTests(), store, theme, compressionSettings, compressQueue, download);
+        var upscale = new UpscaleQueueViewModel(new FakeVideo2xService(), new Video2xCapabilities());
+        var mainViewModel = new MainViewModel(navigation, queue, outputSettings, hardwareInfo, history, new ThrowingHardwareBenchmarkService(), new ThrowingThumbnailServiceForSettingsViewModelTests(), store, theme, compressionSettings, compressQueue, download, upscale);
         return (mainViewModel.Settings, store, theme);
     }
 
@@ -148,8 +149,9 @@ public class SettingsViewModelTests : IDisposable
         var ytDlp = new ControllableYtDlpService { BlockDownloadUntil = new TaskCompletionSource<bool>() };
         var download = new DownloadQueueViewModel(ytDlp);
         download.Configure(1); // starting limit, same as App.xaml.cs's real startup call
+        var upscale = new UpscaleQueueViewModel(new FakeVideo2xService(), new Video2xCapabilities());
         var mainViewModel = new MainViewModel(navigation, queue, outputSettings, hardwareInfo, history,
-            new ThrowingHardwareBenchmarkService(), new ThrowingThumbnailServiceForSettingsViewModelTests(), store, theme, compressionSettings, compressQueue, download);
+            new ThrowingHardwareBenchmarkService(), new ThrowingThumbnailServiceForSettingsViewModelTests(), store, theme, compressionSettings, compressQueue, download, upscale);
         download.OutputFolder = Path.GetTempPath();
 
         mainViewModel.Settings.SimultaneousConversions = 3;

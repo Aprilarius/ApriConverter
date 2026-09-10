@@ -19,6 +19,7 @@ public partial class MainViewModel : ObservableObject
     public CompressionSettingsViewModel CompressionSettings { get; }
     public QueueViewModel CompressQueue { get; }
     public DownloadQueueViewModel Download { get; }
+    public UpscaleQueueViewModel Upscale { get; }
 
     private readonly IThemeService _themeService;
     private readonly IThumbnailService _thumbnailService;
@@ -37,7 +38,8 @@ public partial class MainViewModel : ObservableObject
         IThemeService themeService,
         CompressionSettingsViewModel compressionSettings,
         CompressQueueViewModel compressQueue,
-        DownloadQueueViewModel download)
+        DownloadQueueViewModel download,
+        UpscaleQueueViewModel upscale)
     {
         Navigation = navigation;
         Queue = queue;
@@ -49,22 +51,28 @@ public partial class MainViewModel : ObservableObject
         CompressionSettings = compressionSettings;
         CompressQueue = compressQueue;
         Download = download;
+        Upscale = upscale;
 
         History.TrackQueue(Queue);
         History.TrackQueue(CompressQueue);
         History.TrackDownloadQueue(Download);
+        History.TrackUpscaleQueue(Upscale);
 
         var settings = settingsStore.Load();
         OutputSettings.OutputFolder = settings.DefaultOutputFolder
             ?? Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
         CompressionSettings.OutputFolder = OutputSettings.OutputFolder;
-        // Download shares the same default output folder per the user's explicit choice — no
-        // separate "downloads" folder setting.
+        // Download and Upscale share the same default output folder per the user's explicit
+        // choice for Download — no separate setting for either.
         Download.OutputFolder = OutputSettings.OutputFolder;
+        Upscale.OutputFolder = OutputSettings.OutputFolder;
         OutputSettings.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(OutputSettingsViewModel.OutputFolder))
+            {
                 Download.OutputFolder = OutputSettings.OutputFolder;
+                Upscale.OutputFolder = OutputSettings.OutputFolder;
+            }
         };
         OutputSettings.JobEncodingRequested += (_, e) => Queue.SetJobEncoding(e.JobId, e.Encoding);
 
@@ -131,6 +139,14 @@ public partial class MainViewModel : ObservableObject
     private void FinishDownloadBatch()
     {
         Download.AcknowledgeBatchFinished();
+        Navigation.CurrentSection = AppSection.History;
+    }
+
+    /// <summary>Same as FinishConvertBatch, for the Upscale progress screen.</summary>
+    [RelayCommand]
+    private void FinishUpscaleBatch()
+    {
+        Upscale.AcknowledgeBatchFinished();
         Navigation.CurrentSection = AppSection.History;
     }
 }

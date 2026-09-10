@@ -53,6 +53,14 @@ public partial class HistoryViewModel : ObservableObject
         queue.JobFinished += (_, item) => Add(item);
     }
 
+    /// <summary>Same as TrackQueue/TrackDownloadQueue, for the Upscale screen — wired in from
+    /// the very first commit this type exists (MainViewModel), unlike Download's equivalent
+    /// event, which shipped without this and needed a retrofit later in the same session.</summary>
+    public void TrackUpscaleQueue(UpscaleQueueViewModel queue)
+    {
+        queue.JobFinished += (_, item) => Add(item);
+    }
+
     private void Add(JobItemViewModel item)
     {
         var succeeded = item.Status == JobStatus.Completed;
@@ -80,6 +88,22 @@ public partial class HistoryViewModel : ObservableObject
             // A download has no separate "source" size to fall back to — a failed/cancelled
             // download's partial output is always deleted by DownloadQueueViewModel.RunJobAsync,
             // so there is nothing left on disk to measure for a failed entry either way.
+            SizeBytes: succeeded ? SafeFileLength(item.OutputFilePath, 0) : 0,
+            Succeeded: succeeded,
+            FinishedAt: DateTime.Now,
+            OutputFilePath: item.OutputFilePath,
+            ErrorMessage: item.ErrorMessage));
+    }
+
+    private void Add(UpscaleJobItemViewModel item)
+    {
+        var succeeded = item.Status == JobStatus.Completed;
+        Entries.Insert(0, new HistoryEntry(
+            FileName: item.FileName,
+            TargetLabel: item.MetaLabel,
+            // An upscale has no separate "source" size to fall back to for a failed entry — a
+            // failed/cancelled job's partial output is always deleted by
+            // UpscaleQueueViewModel.RunJobAsync, same reasoning as the Download equivalent.
             SizeBytes: succeeded ? SafeFileLength(item.OutputFilePath, 0) : 0,
             Succeeded: succeeded,
             FinishedAt: DateTime.Now,

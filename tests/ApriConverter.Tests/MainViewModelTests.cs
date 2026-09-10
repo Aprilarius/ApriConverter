@@ -36,7 +36,8 @@ public class MainViewModelTests : IDisposable
         var compressionSettings = new CompressionSettingsViewModel(new HardwareCapabilities(), settingsStore);
         var compressQueue = new CompressQueueViewModel(mediaProbe ?? new FakeMediaProbeForMainViewModelTests(), new FakeConversionEngineForMainViewModelTests(), compressionSettings);
         var download = new DownloadQueueViewModel(new FakeYtDlpService());
-        return new MainViewModel(navigation, queue, outputSettings, hardwareInfo, history, new ThrowingHardwareBenchmarkService(), new ThrowingThumbnailServiceForMainViewModelTests(), settingsStore, themeService, compressionSettings, compressQueue, download);
+        var upscale = new UpscaleQueueViewModel(new FakeVideo2xService(), new Video2xCapabilities());
+        return new MainViewModel(navigation, queue, outputSettings, hardwareInfo, history, new ThrowingHardwareBenchmarkService(), new ThrowingThumbnailServiceForMainViewModelTests(), settingsStore, themeService, compressionSettings, compressQueue, download, upscale);
     }
 
     [Fact]
