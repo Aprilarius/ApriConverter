@@ -1,0 +1,264 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Text.RegularExpressions;
+using ApriConverter.App.Resources;
+using ApriConverter.Core;
+using ApriConverter.Core.Abstractions;
+using ApriConverter.Core.Exceptions;
+using ApriConverter.Core.Models;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace ApriConverter.App.ViewModels;
+
+/// <summary>Drives the "Апскейл" (Upscale) screen — mirrors DownloadQueueViewModel's shape
+/// (Empty/Queue/Progress states, ShowProgressScreen persisting until acknowledged, per-job
+/// Cancel, Pause/Resume all, JobFinished -> History) with one addition: an extra "no GPU" state
+/// gating everything else, since RealESRGAN has no CPU fallback. Concurrency is hardcoded to 1
+/// (RealESRGAN is too GPU-memory-heavy for parallel jobs) and is never configurable from
+/// Settings, unlike Convert/Compress/Download.</summary>
+public partial class UpscaleQueueViewModel : ObservableObject
+{
+    private readonly IVideo2xService _video2x;
+    private readonly Video2xCapabilities _capabilities;
+    private readonly ILogger<UpscaleQueueViewModel> _logger;
+    private readonly Dictionary<Guid, CancellationTokenSource> _runningJobs = new();
+    private readonly Dictionary<Guid, UpscaleJob> _jobsById = new();
+    private const int MaxConcurrency = 1;
+
+    [ObservableProperty] private bool _hasItems;
+    [ObservableProperty] private bool _isConverting;
+    [ObservableProperty] private bool _showProgressScreen;
+    [ObservableProperty] private bool _isQueuePaused;
+    [ObservableProperty] private double _overallProgressPercent;
+    [ObservableProperty] private string _outputFolder = string.Empty;
+    [ObservableProperty] private UpscaleMode _selectedMode = UpscaleMode.Multiplier;
+    [ObservableProperty] private UpscaleMultiplier _selectedMultiplier = UpscaleMultiplier.X2;
+    [ObservableProperty] private UpscaleResolution _selectedResolution = UpscaleResolution.P1080;
+    [ObservableProperty] private bool _isGpuAvailable;
+
+    public ObservableCollection<UpscaleJobItemViewModel> Items { get; } = new();
+
+    public IReadOnlyList<UpscaleResolution> AvailableResolutions { get; } = Enum.GetValues<UpscaleResolution>();
+
+    /// <summary>Raised whenever a job finishes (Completed or Failed), for History to record it —
+    /// wired to HistoryViewModel.TrackUpscaleQueue from the same commit this type is introduced
+    /// in (Task 6), not retrofitted later the way Download's equivalent event had to be.</summary>
+    public event EventHandler<UpscaleJobItemViewModel>? JobFinished;
+
+    public bool ShowNoGpuState => !IsGpuAvailable;
+    public bool ShowEmptyState => IsGpuAvailable && !HasItems;
+    public bool ShowQueueTable => IsGpuAvailable && HasItems && !ShowProgressScreen;
+    public bool ShowProgress => IsGpuAvailable && ShowProgressScreen;
+
+    partial void OnHasItemsChanged(bool value) => RaiseViewStateChanged();
+    partial void OnShowProgressScreenChanged(bool value) => RaiseViewStateChanged();
+    partial void OnIsGpuAvailableChanged(bool value) => RaiseViewStateChanged();
+
+    private void RaiseViewStateChanged()
+    {
+        OnPropertyChanged(nameof(ShowNoGpuState));
+        OnPropertyChanged(nameof(ShowEmptyState));
+        OnPropertyChanged(nameof(ShowQueueTable));
+        OnPropertyChanged(nameof(ShowProgress));
+    }
+
+    public UpscaleQueueViewModel(IVideo2xService video2x, Video2xCapabilities capabilities, ILogger<UpscaleQueueViewModel>? logger = null)
+    {
+        _video2x = video2x;
+        _capabilities = capabilities;
+        _logger = logger ?? NullLogger<UpscaleQueueViewModel>.Instance;
+        Items.CollectionChanged += (_, _) => HasItems = Items.Count > 0;
+
+        IsGpuAvailable = capabilities.IsAvailable;
+        capabilities.Detected += (_, _) => IsGpuAvailable = capabilities.IsAvailable;
+    }
+
+    [RelayCommand]
+    public async Task AddFileAsync(string filePath)
+    {
+        var extension = ".mp4"; // always .mp4 — see the Global Constraints note on why the
+                                 // source's own container can't just be reused (libx264 isn't
+                                 // valid in every container this app's file picker accepts).
+        var outputPath = BuildOutputPath(filePath, extension);
+        var job = new UpscaleJob
+        {
+            SourceFilePath = filePath,
+            Mode = SelectedMode,
+            Multiplier = SelectedMultiplier,
+            Resolution = SelectedResolution,
+            OutputFilePath = outputPath
+        };
+        _jobsById[job.Id] = job;
+        Items.Add(new UpscaleJobItemViewModel(job));
+        await Task.CompletedTask;
+    }
+
+    private static readonly Regex InvalidFileNameChars = InvalidFileNameCharsRegex();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"[<>:""/\\|?*\x00-\x1F]")]
+    private static partial Regex InvalidFileNameCharsRegex();
+
+    /// <summary>Same collision-avoidance discipline as QueueViewModel.BuildOutputPath and
+    /// DownloadQueueViewModel.BuildOutputPath — never a path already occupied on disk or already
+    /// claimed by another queued job.</summary>
+    private string BuildOutputPath(string sourceFilePath, string extension)
+    {
+        var fileName = Path.GetFileNameWithoutExtension(sourceFilePath);
+        var safeName = InvalidFileNameChars.Replace(fileName, "_").Trim();
+        if (safeName.Length == 0) safeName = "video";
+
+        var suffix = string.Empty;
+        for (var attempt = 0; ; attempt++)
+        {
+            var candidate = Path.Combine(OutputFolder, $"{safeName}_upscaled{suffix}{extension}");
+            if (!File.Exists(candidate) && _jobsById.Values.All(j => !string.Equals(SafeFullPath(j.OutputFilePath), SafeFullPath(candidate), StringComparison.OrdinalIgnoreCase)))
+                return candidate;
+            suffix = $" ({attempt + 1})";
+        }
+    }
+
+    private static string SafeFullPath(string path)
+    {
+        try { return Path.GetFullPath(path); }
+        catch (Exception ex) when (ex is ArgumentException or PathTooLongException or NotSupportedException) { return path; }
+    }
+
+    [RelayCommand]
+    public async Task StartQueueAsync()
+    {
+        IsQueuePaused = false;
+        while (_runningJobs.Count < MaxConcurrency)
+        {
+            var job = _jobsById.Values.FirstOrDefault(j => j.Status == JobStatus.Queued);
+            if (job is null) break;
+            ShowProgressScreen = true;
+            _ = RunJobAsync(job);
+        }
+        await Task.CompletedTask;
+    }
+
+    private async Task RunJobAsync(UpscaleJob job)
+    {
+        job.Status = JobStatus.Running;
+        var cts = new CancellationTokenSource();
+        _runningJobs[job.Id] = cts;
+        IsConverting = _runningJobs.Count > 0;
+
+        var itemVm = Items.First(i => i.JobId == job.Id);
+        itemVm.RefreshFromJob();
+
+        var progress = new Progress<UpscaleProgress>(p =>
+        {
+            job.ProgressPercent = p.PercentComplete;
+            job.Eta = p.Eta;
+            job.Fps = p.Fps;
+            RecalculateOverallProgress();
+            itemVm.RefreshFromJob();
+        });
+
+        try
+        {
+            await _video2x.UpscaleAsync(job, progress, cts.Token);
+            job.Status = JobStatus.Completed;
+        }
+        catch (OperationCanceledException)
+        {
+            if (job.Status != JobStatus.Paused)
+                job.Status = JobStatus.Cancelled;
+            try { if (File.Exists(job.OutputFilePath)) File.Delete(job.OutputFilePath); }
+            catch (IOException) { /* best-effort */ }
+            catch (UnauthorizedAccessException) { /* best-effort */ }
+        }
+        catch (Video2xUpscaleException ex)
+        {
+            job.Status = JobStatus.Failed;
+            job.ErrorMessage = Strings.Upscale_UpscaleError;
+            _logger.LogWarning("Upscale failed for {File}: {Error}", job.SourceFilePath, ex.RawOutput);
+        }
+        catch (Exception ex)
+        {
+            job.Status = JobStatus.Failed;
+            job.ErrorMessage = Strings.Upscale_UnexpectedError;
+            _logger.LogWarning(ex, "Unexpected error upscaling {File}", job.SourceFilePath);
+        }
+        finally
+        {
+            itemVm.RefreshFromJob();
+            _runningJobs.Remove(job.Id);
+            IsConverting = _runningJobs.Count > 0;
+            RecalculateOverallProgress();
+            if (job.Status is JobStatus.Completed or JobStatus.Failed)
+                JobFinished?.Invoke(this, itemVm);
+            if (!IsQueuePaused) await StartQueueAsync();
+        }
+    }
+
+    private void RecalculateOverallProgress()
+    {
+        var running = _runningJobs.Keys.Select(id => _jobsById[id]).ToList();
+        OverallProgressPercent = running.Count == 0 ? 0 : running.Average(j => j.ProgressPercent);
+    }
+
+    public void AcknowledgeBatchFinished() => ShowProgressScreen = false;
+
+    [RelayCommand]
+    public void PauseJob(Guid jobId)
+    {
+        if (!_jobsById.TryGetValue(jobId, out var job) || job.Status != JobStatus.Running) return;
+        job.Status = JobStatus.Paused;
+        if (_runningJobs.TryGetValue(jobId, out var cts))
+            cts.Cancel();
+        Items.First(i => i.JobId == jobId).RefreshFromJob();
+    }
+
+    [RelayCommand]
+    public void PauseAll()
+    {
+        IsQueuePaused = true;
+        foreach (var jobId in _runningJobs.Keys.ToList())
+            PauseJob(jobId);
+    }
+
+    [RelayCommand]
+    public void ResumeJob(Guid jobId)
+    {
+        if (!_jobsById.TryGetValue(jobId, out var job) || job.Status != JobStatus.Paused) return;
+        job.Status = JobStatus.Queued;
+        job.ProgressPercent = 0;
+        Items.First(i => i.JobId == jobId).RefreshFromJob();
+    }
+
+    [RelayCommand]
+    public async Task ResumeAllAsync()
+    {
+        foreach (var job in _jobsById.Values.Where(j => j.Status == JobStatus.Paused).ToList())
+            ResumeJob(job.Id);
+        IsQueuePaused = false;
+        await StartQueueAsync();
+    }
+
+    [RelayCommand]
+    public void CancelJob(Guid jobId)
+    {
+        // Guarded lookup, matching QueueViewModel.CancelJob's fix earlier this session — a stale
+        // jobId must no-op, never throw.
+        if (!_jobsById.TryGetValue(jobId, out var job)) return;
+        if (job.Status is JobStatus.Queued or JobStatus.Running or JobStatus.Paused)
+            job.Status = JobStatus.Cancelled;
+        if (_runningJobs.TryGetValue(jobId, out var cts))
+            cts.Cancel();
+        Items.First(i => i.JobId == jobId).RefreshFromJob();
+    }
+
+    [RelayCommand]
+    public void RemoveJob(Guid jobId)
+    {
+        if (_jobsById.TryGetValue(jobId, out var job) && job.Status == JobStatus.Running) return;
+        _jobsById.Remove(jobId);
+        var item = Items.FirstOrDefault(i => i.JobId == jobId);
+        if (item is not null) Items.Remove(item);
+    }
+}
