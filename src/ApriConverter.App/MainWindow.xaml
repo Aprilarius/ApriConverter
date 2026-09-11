@@ -29,7 +29,15 @@
         </Grid.RowDefinitions>
 
         <!-- ==================== Title bar ==================== -->
-        <Border Grid.Row="0" Background="{DynamicResource OnSurfaceBrush}">
+        <!-- Background is Neutral900Brush (theme-invariant, same token the permanently-dark
+             Progress screen uses), not OnSurfaceBrush. The reference design's title bar is a
+             fixed dark ink bar with white text, bound to the light theme's color-text token, not
+             to a value that flips per appearance. OnSurfaceBrush inverts to a near-white color
+             under the Dark theme, which would have painted this bar near-white while its title
+             text and window-control glyphs stayed hardcoded to Neutral100Brush (also near-white),
+             invisible white on white in Dark mode. Found during the design-fidelity pass
+             against design_handoff_apriconverter_ui/modernist-styles.css. -->
+        <Border Grid.Row="0" Background="{DynamicResource Neutral900Brush}">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>

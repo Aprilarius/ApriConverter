@@ -369,10 +369,14 @@
     <Style x:Key="CardSelectedStyle" TargetType="Border" BasedOn="{StaticResource CardStyle}">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
     </Style>
+    <!-- FontSize 17 matches modernist-styles.css .card-title exactly (the preset cards in the
+         output-settings dialog are this system's .card, and its title never got the ~10% bump
+         H1/H4/H6/BodyMuted received elsewhere — it was left at 15, smaller than spec, not part
+         of any deliberate scale change). Found during the design-fidelity pass. -->
     <Style x:Key="CardTitleStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{DynamicResource HeadingFontFamily}"/>
         <Setter Property="FontWeight" Value="ExtraBold"/>
-        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="FontSize" Value="17"/>
         <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}"/>
     </Style>
     <Style x:Key="CardMetaStyle" TargetType="TextBlock">
