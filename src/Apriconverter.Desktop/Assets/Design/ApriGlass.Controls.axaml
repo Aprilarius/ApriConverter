@@ -1,0 +1,103 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Нативные контролы Avalonia. Стили применяются только через явные Classes. -->
+  <Style Selector="Border.agPanel">
+    <Setter Property="Background" Value="{DynamicResource AG.PanelGradient}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource AG.EdgeBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="14"/>
+    <Setter Property="Padding" Value="16"/>
+  </Style>
+  <Style Selector="Border.agSelected">
+    <Setter Property="Background" Value="{DynamicResource AG.SelectedBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource AG.AccentBrush}"/>
+    <Setter Property="BorderThickness" Value="2"/>
+    <Setter Property="CornerRadius" Value="12"/>
+    <Setter Property="Padding" Value="12"/>
+  </Style>
+  <Style Selector="Button.agPrimary">
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Background" Value="{DynamicResource AG.PrimaryGradient}"/>
+    <Setter Property="Foreground" Value="{DynamicResource AG.OnAccentBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource AG.AccentBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="10"/>
+    <Setter Property="MinHeight" Value="48"/>
+    <Setter Property="Padding" Value="20,10"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="FontSize" Value="16"/>
+  </Style>
+  <Style Selector="Button.agPrimary:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AG.PrimaryHoverGradient}"/>
+    <Setter Property="Foreground" Value="{DynamicResource AG.OnAccentBrush}"/>
+  </Style>
+  <Style Selector="Button.agPrimary:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AG.PrimaryPressedGradient}"/>
+  </Style>
+  <Style Selector="Button.agPrimary:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AG.FieldBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource AG.MutedBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource AG.LineBrush}"/>
+  </Style>
+  <Style Selector="Button.agSecondary">
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Background" Value="{DynamicResource AG.RaisedBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource AG.TextBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource AG.LineBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="10"/>
+    <Setter Property="MinHeight" Value="44"/>
+    <Setter Property="Padding" Value="16,8"/>
+  </Style>
+  <Style Selector="Button.agSecondary:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AG.SelectedBrush}"/>
+  </Style>
+  <Style Selector="Button.agSecondary:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AG.FieldBrush}"/>
+  </Style>
+  <Style Selector="Button.agSecondary:disabled /template/ ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource AG.MutedBrush}"/>
+  </Style>
+  <Style Selector="Button.agIconButton">
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Width" Value="40"/>
+    <Setter Property="Height" Value="40"/>
+    <Setter Property="MinWidth" Value="40"/>
+    <Setter Property="MinHeight" Value="40"/>
+    <Setter Property="Padding" Value="8"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource AG.TextBrush}"/>
+    <Setter Property="CornerRadius" Value="8"/>
+  </Style>
+  <Style Selector="Button.agIconButton:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AG.RaisedBrush}"/>
+  </Style>
+  <Style Selector="Button.agIconButton:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AG.SelectedBrush}"/>
+  </Style>
+  <Style Selector="TextBox.agField, ComboBox.agField, NumericUpDown.agField">
+    <Setter Property="MinHeight" Value="40"/>
+    <Setter Property="Background" Value="{DynamicResource AG.FieldBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource AG.TextBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource AG.LineBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="8"/>
+  </Style>
+  <Style Selector="TextBlock.agCaption">
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="Foreground" Value="{DynamicResource AG.SecondaryBrush}"/>
+  </Style>
+  <Style Selector="TextBlock.agHeading">
+    <Setter Property="FontSize" Value="18"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Foreground" Value="{DynamicResource AG.TextBrush}"/>
+  </Style>
+  <Style Selector="TextBlock.agTarget">
+    <Setter Property="FontSize" Value="32"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Foreground" Value="{DynamicResource AG.TextBrush}"/>
+  </Style>
+  <!-- Фокус и клавиатурные состояния сохраняются от FluentTheme. -->
+</Styles>

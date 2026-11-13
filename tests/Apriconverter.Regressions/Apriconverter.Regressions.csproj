@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <ProductProject Condition="'$(ProductProject)' == ''">../../src/Apriconverter.Desktop/Apriconverter.Desktop.csproj</ProductProject>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="$(ProductProject)"/><PackageReference Include="Avalonia.Headless" Version="12.1.5"/></ItemGroup>
+</Project>

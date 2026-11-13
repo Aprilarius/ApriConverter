@@ -1,0 +1,26 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:Apriconverter.Desktop" xmlns:core="using:Apriconverter.Core"
+ x:Class="Apriconverter.Desktop.PresetsWindow" x:DataType="vm:MainViewModel" Title="{DynamicResource Text.445853374964A44E}" Width="760" Height="680" MinWidth="620" MinHeight="480" WindowStartupLocation="CenterOwner" Background="{DynamicResource AG.CanvasBrush}">
+ <Grid RowDefinitions="Auto,*,Auto" Margin="20" RowSpacing="12">
+  <StackPanel Spacing="8"><TextBlock Text="{DynamicResource Text.A1BE38E223E0931A}" FontSize="24" FontWeight="SemiBold"/><TextBlock Text="{DynamicResource Text.0331DD720D5BB27D}" Classes="agCaption" TextWrapping="Wrap"/></StackPanel>
+  <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled"><StackPanel Spacing="12" IsEnabled="{Binding IsIdle}">
+   <Border Classes="agPanel"><StackPanel Spacing="8">
+    <TextBlock Text="{DynamicResource Text.AF063546ED05CA5F}" Classes="agHeading"/>
+    <ComboBox ItemTemplate="{StaticResource LocalizedOptionTemplate}" x:Name="PurposePresetBox" ItemsSource="{Binding PurposePresets}" SelectedItem="{Binding SelectedPurposePreset}" HorizontalAlignment="Stretch" AutomationProperties.Name="{DynamicResource Text.4283AC34AC2602FB}"/>
+    <TextBlock Text="{vm:LocalizeBinding SelectedPurposePreset.Description}" TextWrapping="Wrap" Classes="agCaption"/>
+    <StackPanel IsVisible="{Binding PurposeNeedsTarget}" Spacing="6"><TextBlock Text="{DynamicResource Text.EBD1266BD3BA5A63}"/><TextBox x:Name="PurposeTargetInput" Text="{Binding PurposeTarget}" PlaceholderText="{DynamicResource Text.F56E4408E44E0779}" AutomationProperties.Name="{DynamicResource Text.B035A38F5FECF6F7}"/></StackPanel>
+    <Button x:Name="LoadPurposeButton" Content="{DynamicResource Text.5080A92FC2DC2CBC}" Command="{Binding LoadPurposePresetCommand}" Classes="agSecondary"/>
+   </StackPanel></Border>
+   <Border Classes="agPanel"><StackPanel Spacing="8">
+    <TextBlock Text="{DynamicResource Text.D659E27EBECD9524}" Classes="agHeading"/>
+    <ListBox x:Name="PresetLibraryList" ItemsSource="{Binding SavedPresets}" SelectedItem="{Binding SelectedPreset}" MinHeight="100" MaxHeight="180" AutomationProperties.Name="{DynamicResource Text.BE9B17C8151AE999}"><ListBox.ItemTemplate><DataTemplate x:DataType="core:EncodingPreset"><TextBlock Text="{Binding Name}"/></DataTemplate></ListBox.ItemTemplate></ListBox>
+    <TextBlock Text="{DynamicResource Text.CBCB5CF6FC4CA3DE}" IsVisible="{Binding !HasSavedPresets}" Classes="agCaption" TextWrapping="Wrap"/>
+    <Button Content="{DynamicResource Text.192BA68833B2E785}" Command="{Binding LoadPresetCommand}" Classes="agSecondary" IsEnabled="{Binding HasSavedPresets}"/>
+   </StackPanel></Border>
+   <Border Classes="agPanel"><StackPanel Spacing="8"><TextBlock Text="{DynamicResource Text.0918B4BA92684EAA}" Classes="agHeading"/><TextBox x:Name="PresetNameInput" Text="{Binding PresetName}" MaxLength="80" PlaceholderText="{DynamicResource Text.EF49ADCBFDD08B21}" AutomationProperties.Name="{DynamicResource Text.DC9756B3DEA7EEB7}"/>
+    <WrapPanel Orientation="Horizontal"><Button Content="{DynamicResource Text.276482BE87A24836}" Command="{Binding SaveNewPresetCommand}" Classes="agSecondary" Margin="0,0,8,8"/><Button Content="{DynamicResource Text.194306E20807E8A7}" Command="{Binding RenamePresetCommand}" IsEnabled="{Binding HasSavedPresets}" Classes="agSecondary" Margin="0,0,8,8"/><Button Content="{DynamicResource Text.94A38117F5E59648}" Command="{Binding RequestDeletePresetCommand}" IsEnabled="{Binding HasSavedPresets}" Classes="agSecondary" Margin="0,0,0,8"/></WrapPanel>
+    <StackPanel IsVisible="{Binding IsPresetDeletePending}" Spacing="8"><TextBlock Text="{DynamicResource Text.00797EDF919B00F2}" Foreground="{DynamicResource AG.DangerBrush}" TextWrapping="Wrap"/><WrapPanel><Button Content="{DynamicResource Text.02B27717F224A5B6}" Command="{Binding ConfirmDeletePresetCommand}" Classes="agSecondary" Margin="0,0,8,0"/><Button Content="{DynamicResource Text.97B65905439A8F41}" Command="{Binding CancelDeletePresetCommand}" Classes="agSecondary"/></WrapPanel></StackPanel>
+   </StackPanel></Border>
+  </StackPanel></ScrollViewer>
+  <StackPanel Grid.Row="2" Spacing="8"><TextBlock Text="{vm:LocalizeBinding PresetMessage}" TextWrapping="Wrap" Classes="agCaption"/><Button Content="{DynamicResource Text.EF05D57959CFDE50}" Click="CloseWindow" Classes="agPrimary" HorizontalAlignment="Right" MinWidth="120"/></StackPanel>
+ </Grid>
+</Window>

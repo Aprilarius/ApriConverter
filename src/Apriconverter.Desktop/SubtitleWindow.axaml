@@ -1,0 +1,25 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:Apriconverter.Desktop"
+ x:Class="Apriconverter.Desktop.SubtitleWindow" x:DataType="vm:SubtitleEditor" Title="{DynamicResource Text.BF52ABCA49A2BAB9}" Width="760" Height="680" MinWidth="620" MinHeight="480" WindowStartupLocation="CenterOwner" Background="{DynamicResource AG.CanvasBrush}">
+ <Grid Margin="20" RowDefinitions="Auto,*,Auto" RowSpacing="12">
+  <StackPanel Spacing="8"><TextBlock Text="{DynamicResource Text.BF52ABCA49A2BAB9}" FontSize="24" FontWeight="SemiBold"/><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SourcePath}"/></StackPanel>
+  <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled"><StackPanel Spacing="12">
+   <Border Classes="agCard"><StackPanel Spacing="10" IsEnabled="{Binding CanEdit}">
+    <Button Content="{DynamicResource Text.F3FCC5B670277F6A}" Command="{Binding LoadCommand}" Classes="agSecondary"/>
+    <TextBlock Text="{DynamicResource Text.A71B1C222F06A515}" TextWrapping="Wrap" Classes="agCaption"/>
+    <ItemsControl ItemsSource="{Binding Tracks}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:SubtitleTrackItem"><CheckBox IsChecked="{Binding IsSelected}" HorizontalContentAlignment="Stretch"><TextBlock Text="{vm:LocalizeBinding .}" TextWrapping="Wrap"/></CheckBox></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+    <ComboBox ItemsSource="{Binding Tracks}" SelectedItem="{Binding ExtractionTrack}" ItemTemplate="{StaticResource LocalizedOptionTemplate}" HorizontalAlignment="Stretch" AutomationProperties.Name="{DynamicResource Text.CC20F943AC511D46}"/>
+    <Button Content="{DynamicResource Text.7B21EBE5F7F981D7}" Command="{Binding ExtractCommand}" IsEnabled="{Binding CanExtract}" Classes="agSecondary"/>
+    <TextBlock Text="{DynamicResource Text.770EB7E197EF62DA}" Classes="agCaption"/>
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8"><TextBox x:Name="ExternalSrtPath" Text="{Binding ExternalSrt}" PlaceholderText="{DynamicResource Text.ECA971CDAA307D0E}" AutomationProperties.Name="{DynamicResource Text.AC229917E4A5ECBF}"/><Button Grid.Column="1" Content="{DynamicResource Text.FC81F890AD660CEE}" Click="BrowseSrt" Classes="agSecondary"/></Grid>
+    <TextBox Text="{Binding ExternalLanguage}" PlaceholderText="{DynamicResource Text.80F8306D23AF6298}" AutomationProperties.Name="{DynamicResource Text.6F18148A1657C106}" MaxLength="3"/>
+    <CheckBox Content="{DynamicResource Text.2F5803E938BEAD56}" IsChecked="{Binding ExternalDefault}"/>
+    <ComboBox ItemsSource="{Binding Containers}" SelectedIndex="{Binding Container}" ItemTemplate="{StaticResource LocalizedOptionTemplate}" HorizontalAlignment="Stretch" AutomationProperties.Name="{DynamicResource Text.A82F638A9302A824}"/>
+    <CheckBox IsChecked="{Binding AllowTextConversion}"><TextBlock Text="{DynamicResource Text.A3F0B8305CC51369}" TextWrapping="Wrap"/></CheckBox>
+    <TextBlock Text="{Binding OutputFolder}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding OutputFolder}" Classes="agCaption"/>
+    <Button Content="{DynamicResource Text.539D07A25A4DBC9E}" Command="{Binding AnalyzeCommand}" Classes="agSecondary"/>
+   </StackPanel></Border>
+   <TextBlock Text="{Binding ResultPath}" TextWrapping="Wrap"/><Button Content="{DynamicResource Text.736891F180E6F9E7}" Command="{Binding RevealResultCommand}" IsVisible="{Binding HasResult}" Classes="agSecondary"/>
+  </StackPanel></ScrollViewer>
+  <StackPanel Grid.Row="2" Spacing="8"><TextBlock Text="{vm:LocalizeBinding Summary}" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="{vm:LocalizeBinding Message}" TextWrapping="Wrap" MaxHeight="68" ToolTip.Tip="{vm:LocalizeBinding Message}" Classes="agCaption"/><ProgressBar IsIndeterminate="True" IsVisible="{Binding IsWorking}"/><Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8"><Button Content="{DynamicResource Text.A7A4033657E89FC9}" Click="CloseWindow" Classes="agSecondary" HorizontalAlignment="Left"/><Button Grid.Column="1" Content="{DynamicResource Text.8FBE9B75CBDFBFA6}" Command="{Binding CancelCommand}" IsVisible="{Binding IsWorking}" Classes="agSecondary"/><Button Grid.Column="2" Content="{DynamicResource Text.86E58A2EF6FA31A2}" Command="{Binding SaveCommand}" IsEnabled="{Binding CanSave}" Classes="agPrimary"/></Grid></StackPanel>
+ </Grid>
+</Window>

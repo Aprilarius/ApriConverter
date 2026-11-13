@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Apriconverter.Core/Apriconverter.Core.csproj" />
+    <Project Path="src/Apriconverter.Desktop/Apriconverter.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Apriconverter.PerformanceChecks/Apriconverter.PerformanceChecks.csproj" />
+    <Project Path="tests/Apriconverter.AlphaChecks/Apriconverter.AlphaChecks.csproj" />
+    <Project Path="tests/Apriconverter.Smoke/Apriconverter.Smoke.csproj" />
+    <Project Path="tests/Apriconverter.Compatibility/Apriconverter.Compatibility.csproj" />
+    <Project Path="tests/Apriconverter.Regressions/Apriconverter.Regressions.csproj" />
+    <Project Path="tests/Apriconverter.PreviewChecks/Apriconverter.PreviewChecks.csproj" />
+    <Project Path="tests/Apriconverter.UiChecks/Apriconverter.UiChecks.csproj" />
+    <Project Path="tests/Apriconverter.MergeChecks/Apriconverter.MergeChecks.csproj" />
+    <Project Path="tests/Apriconverter.MergeUiChecks/Apriconverter.MergeUiChecks.csproj" />
+    <Project Path="tests/Apriconverter.GlassChecks/Apriconverter.GlassChecks.csproj" />
+  </Folder>
+</Solution>
