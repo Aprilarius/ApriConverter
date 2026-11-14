@@ -17,6 +17,10 @@ A local video and audio converter for Windows x64, built with Avalonia and .NET 
 
 Source files and existing results are not overwritten. Work is staged per job; MP4/MOV results pass structural validation before publication. File-level profiles take precedence over defaults; editors apply changes explicitly.
 
+## Download
+
+[Release 2.8.0](https://github.com/Aprilarius/ApriConverter/releases/tag/v2.8.0) includes a Windows x64 installer, portable archive, project sources and SHA256 checksums. Binary packages are unsigned. Native corresponding-source inventory remains unfinished; see [THIRD-PARTY](THIRD-PARTY.md).
+
 ## Requirements
 
 Windows 10/11 x64. A self-contained binary package does not require a separate .NET installation. Build requirements and pinned runtime-tool restoration are documented in [BUILD](docs/BUILD.md).

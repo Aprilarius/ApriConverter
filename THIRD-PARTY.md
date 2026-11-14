@@ -29,6 +29,6 @@ Relevant upstream source locations:
 - LibVLC packaging: https://code.videolan.org/videolan/libvlc-nuget
 - FFmpeg redistribution guidance: https://ffmpeg.org/legal.html
 
-Native binary redistribution requires corresponding source/build information under the applicable licenses. A list of upstream URLs is not, by itself, a verified complete corresponding-source bundle. Binary release assets remain draft until that source inventory is complete; source publication of this repository does not certify that separate requirement. No new license is assigned to third-party code.
+Native binary redistribution requires corresponding source/build information under the applicable licenses. A list of upstream URLs is not, by itself, a verified complete corresponding-source bundle. Version 2.8.0 binary assets have been published. The complete native source inventory remains an open item; publication does not certify that separate requirement. No new license is assigned to third-party code.
 
 Core processing also incorporates services from the same owner's NexaConvert project: https://github.com/Aprilarius/NexaConvert . The desktop application uses Avalonia; no second application executable or WinUI wrapper is included.
