@@ -51,11 +51,22 @@ public partial class MainWindow
         inspector.IsVisible = !narrow || vm.WorkspaceSection == 1;
         details.RowDefinitions = new RowDefinitions(narrow ? "*" : "Auto,12,*");
         Grid.SetRow(inspector, narrow ? 0 : 2);
-        this.FindControl<Grid>("MediaViewport")!.Height = narrow
-            ? Math.Clamp(Bounds.Height - 380, 100, 240)
-            : vm.HasFile
-                ? Math.Clamp((Bounds.Height - 420) * .36, 130, 230)
-                : Math.Clamp((Bounds.Height - 460) * .24, 92, 136);
+        var previewLayout = this.FindControl<Grid>("PreviewLayout")!;
+        var previewControls = this.FindControl<StackPanel>("PreviewControls")!;
+        var viewport = this.FindControl<Grid>("MediaViewport")!;
+        var horizontalPreview = !narrow && Bounds.Width >= 1120;
+        previewLayout.ColumnDefinitions = new ColumnDefinitions(horizontalPreview ? "Auto,*" : "*");
+        previewLayout.RowDefinitions = new RowDefinitions(horizontalPreview ? "Auto" : "Auto,Auto");
+        Grid.SetColumn(previewControls, horizontalPreview ? 1 : 0);
+        Grid.SetRow(previewControls, horizontalPreview ? 0 : 1);
+        if (horizontalPreview) {
+            var h = vm.HasFile ? Math.Clamp(Bounds.Height * .21, 156, 200) : 112;
+            viewport.Height = h;
+            viewport.Width = Math.Round(h * 16d / 9d);
+        } else {
+            viewport.Width = double.NaN;
+            viewport.Height = narrow ? Math.Clamp(Bounds.Height - 380, 100, 240) : (vm.HasFile ? 176 : 110);
+        }
         var sideBySide = Bounds.Width >= 1080;
         budget.ColumnDefinitions = new ColumnDefinitions(sideBySide ? "42*,58*" : "*");
         budget.RowDefinitions = new RowDefinitions(sideBySide ? "Auto" : "Auto,Auto");

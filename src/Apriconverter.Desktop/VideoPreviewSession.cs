@@ -42,9 +42,9 @@ public sealed class VideoPreviewSession : IDisposable
             }
         }
         var scale = Math.Min(1, Math.Min(960d / Math.Max(1, media.Width), 540d / Math.Max(1, media.Height)));
-        Width = Math.Max(2, (int)(media.Width * scale) / 2 * 2);
+        Width = Math.Max(8, (int)(media.Width * scale) / 8 * 8);
         Height = Math.Max(2, (int)(media.Height * scale) / 2 * 2);
-        Stride = (Width * 4 + 31) & ~31;
+        Stride = Width * 4;
         allocation = Marshal.AllocHGlobal(checked(Stride * ((Height + 31) & ~31) + 64));
         buffer = new IntPtr((allocation.ToInt64() + 31) & ~31L);
         lockCallback = (_, planes) => {
@@ -57,7 +57,7 @@ public sealed class VideoPreviewSession : IDisposable
         };
         displayCallback = (_, _) => Interlocked.Increment(ref displayed);
         try {
-            runtime = new LibVLC("--no-video-title-show", "--no-osd", "--no-metadata-network-access", "--no-lua", "--avcodec-hw=none");
+            runtime = new LibVLC("--no-video-title-show", "--no-osd", "--no-metadata-network-access", "--no-lua", "--avcodec-hw=none", "--swscale-mode=0", "--vout=vmem");
             try {
                 player = new MediaPlayer(runtime);
                 try {
@@ -65,7 +65,7 @@ public sealed class VideoPreviewSession : IDisposable
                     player.SetVideoCallbacks(lockCallback, unlockCallback, displayCallback);
                     using var input = new Media(runtime, media.Path, FromType.FromPath);
                     input.AddOption(":input-repeat=0");
-                    input.AddOption(":file-caching=150");
+                    input.AddOption(":file-caching=400");
                     // Muting before audio initialization is not reliable in every output.
                     // No-audio at construction provides an intentionally silent session.
                     if (muted) input.AddOption(":no-audio");

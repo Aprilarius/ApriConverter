@@ -24,6 +24,7 @@ public partial class PreviewViewModel : ObservableObject, IAsyncDisposable
     private DateTime lastSeek;
     private double? pendingSeek;
     [ObservableProperty] private WriteableBitmap? frame;
+    [ObservableProperty] private bool hasDecodedFrame;
     [ObservableProperty] private bool isPlaying;
     [ObservableProperty] private bool isLoading;
     [ObservableProperty] private double duration;
@@ -73,7 +74,7 @@ public partial class PreviewViewModel : ObservableObject, IAsyncDisposable
         generation++; opening?.Cancel();
         timer.Stop(); IsPlaying = false; CanSeek = false; Error = "";
         pendingSeek = null;
-        SetPosition(0); Frame = null; pixels = null;
+        SetPosition(0); HasDecodedFrame = false; Frame = null; pixels = null;
         var old = session; session = null;
         if (old != null) _ = ReleaseSessionAsync(old);
     }
@@ -177,6 +178,7 @@ public partial class PreviewViewModel : ObservableObject, IAsyncDisposable
             using (var target = Frame.Lock()) {
                 for (var y = 0; y < session.Height; y++) Marshal.Copy(pixels, y * session.Stride, target.Address + y * target.RowBytes, session.Width * 4);
             }
+            if (!HasDecodedFrame) HasDecodedFrame = true;
             FrameUpdated?.Invoke(this, EventArgs.Empty);
         }
     }
