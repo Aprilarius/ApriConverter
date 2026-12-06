@@ -16,6 +16,7 @@ public sealed class SingleInstance : IDisposable
     private readonly ConcurrentQueue<string[]> requests = new();
     private readonly Task listener;
     private long requestVersion;
+    private int disposed;
     public bool IsPrimary { get; }
     public string PipeName { get; }
     public long RequestVersion => Interlocked.Read(ref requestVersion);
@@ -95,10 +96,15 @@ public sealed class SingleInstance : IDisposable
 
     public void Dispose()
     {
-        lifetime.Cancel();
-        listener.GetAwaiter().GetResult();
-        lifetime.Dispose();
-        gate.Dispose();
+        if (Interlocked.Exchange(ref disposed, 1) != 0) return;
+        try {
+            lifetime.Cancel();
+            listener.GetAwaiter().GetResult();
+        }
+        finally {
+            lifetime.Dispose();
+            gate.Dispose();
+        }
     }
 }
 

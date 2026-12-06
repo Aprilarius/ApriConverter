@@ -167,7 +167,7 @@ public sealed class PerformanceAutopilotService(ProcessingContext context)
         startInfo.ArgumentList.Add("-threads"); startInfo.ArgumentList.Add(resources.Threads.ToString(CultureInfo.InvariantCulture));
         startInfo.ArgumentList.Add("-filter_threads"); startInfo.ArgumentList.Add(resources.Threads.ToString(CultureInfo.InvariantCulture));
         startInfo.ArgumentList.Add("-map");
-        startInfo.ArgumentList.Add("0:v:0");
+        startInfo.ArgumentList.Add("0:V:0");
         startInfo.ArgumentList.Add("-an");
         startInfo.ArgumentList.Add("-sn");
         startInfo.ArgumentList.Add("-dn");
@@ -411,7 +411,7 @@ public sealed class PerformanceAutopilotService(ProcessingContext context)
             normalized,
             NumberStyles.Float,
             CultureInfo.InvariantCulture,
-            out var speed)
+            out var speed) && double.IsFinite(speed)
             ? Math.Max(0, speed)
             : 0;
     }
@@ -425,6 +425,9 @@ public sealed class PerformanceAutopilotService(ProcessingContext context)
             {
                 process.Kill(entireProcessTree: true);
             }
+        }
+        catch (ObjectDisposedException)
+        {
         }
         catch (InvalidOperationException)
         {

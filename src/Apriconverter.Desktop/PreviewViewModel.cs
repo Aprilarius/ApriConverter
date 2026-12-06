@@ -38,6 +38,7 @@ public partial class PreviewViewModel : ObservableObject, IAsyncDisposable
     public bool HasMedia => !disposed && source != null;
     public bool HasResult => resultPath != null;
     public bool HasSample => samplePath != null;
+    public bool CanCompare => HasMedia && (HasResult || HasSample);
     public bool CanPlay => HasMedia && !IsLoading;
     public bool HasActiveSession => session != null || IsLoading;
     public bool HasError => Error.Length > 0;
@@ -65,14 +66,14 @@ public partial class PreviewViewModel : ObservableObject, IAsyncDisposable
             InvalidatePlayback();
             Duration = SelectedKind == 0 ? media?.Duration ?? 0 : 0;
         }
-        foreach (var name in new[] { nameof(HasMedia), nameof(HasResult), nameof(HasSample), nameof(CanPlay), nameof(CurrentPath) }) OnPropertyChanged(name);
+        foreach (var name in new[] { nameof(HasMedia), nameof(HasResult), nameof(HasSample), nameof(CanCompare), nameof(CanPlay), nameof(CurrentPath) }) OnPropertyChanged(name);
     }
     private void InvalidatePlayback()
     {
         generation++; opening?.Cancel();
         timer.Stop(); IsPlaying = false; CanSeek = false; Error = "";
         pendingSeek = null;
-        SetPosition(0); Frame?.Dispose(); Frame = null; pixels = null;
+        SetPosition(0); Frame = null; pixels = null;
         var old = session; session = null;
         if (old != null) _ = ReleaseSessionAsync(old);
     }
@@ -86,6 +87,22 @@ public partial class PreviewViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand] private void SelectSource() => Select(0);
     [RelayCommand] private void SelectResult() { if (HasResult) Select(1); }
     [RelayCommand] private void SelectSample() { if (HasSample) Select(2); }
+    [RelayCommand] private async Task CompareToggleAsync()
+    {
+        if (!CanCompare) return;
+        var targetKind = IsSource ? (HasResult ? 1 : 2) : 0;
+        var time = Position;
+        var wasPlaying = IsPlaying;
+        await StopAsync();
+        if (disposed) return;
+        Select(targetKind);
+        var expectedPath = CurrentPath;
+        await PlayPauseAsync();
+        if (!disposed && CurrentPath == expectedPath && session != null) {
+            pendingSeek = time;
+            if (!wasPlaying) { session.Pause(true); IsPlaying = false; }
+        }
+    }
     private void Select(int kind)
     {
         if (SelectedKind == kind) return;
@@ -171,7 +188,7 @@ public partial class PreviewViewModel : ObservableObject, IAsyncDisposable
         if (!updatingPosition && session != null && CanSeek && double.IsFinite(value)) { lastSeek = DateTime.UtcNow; session.Seek(value); }
     }
     partial void OnDurationChanged(double value) => OnPropertyChanged(nameof(TimeLabel));
-    partial void OnFrameChanged(WriteableBitmap? value) => OnPropertyChanged(nameof(HasFrame));
+    partial void OnFrameChanged(WriteableBitmap? oldValue, WriteableBitmap? newValue) { if (!ReferenceEquals(oldValue, newValue)) oldValue?.Dispose(); OnPropertyChanged(nameof(HasFrame)); }
     partial void OnIsPlayingChanged(bool value) => OnPropertyChanged(nameof(PlayLabel));
     partial void OnIsLoadingChanged(bool value) { OnPropertyChanged(nameof(PlayLabel)); OnPropertyChanged(nameof(CanPlay)); }
     partial void OnErrorChanged(string value) => OnPropertyChanged(nameof(HasError));

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Text.Json;
 using Apriconverter.Core;
+using Apriconverter.Core.Processing;
 using Avalonia;
 using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -25,17 +26,23 @@ public partial class MainViewModel
     [ObservableProperty] private bool advancedExpanded;
     [ObservableProperty] private string historyMessage = "";
     public ObservableCollection<HistoryEntry> History { get; } = [];
+    public ObservableCollection<RecoverableConversion> RecoverableFiles { get; } = [];
     public bool HasHistory => History.Count > 0;
+    public bool HasRecoverableFiles => RecoverableFiles.Count > 0;
     public string HistoryCount => History.Count == 0 ? "История пока пуста" : $"Последних записей: {History.Count}";
+    public string RecoverableSummary => $"Незавершённые файлы: {RecoverableFiles.Count}";
     public bool UsesExtendedPipeline => EncodeRules.UsesExtendedPipeline(SelectedFormat, Resolution, FrameRate, Preset, Autopilot);
-    public bool IsCpuTwoPass => IsVideoOutput && IsTranscoding && SelectedMode == 1 && !UsesExtendedPipeline;
-    public bool IsCpuQuality => IsVideoOutput && IsTranscoding && SelectedMode == 0 && UsesExtendedPipeline;
-    public bool IsEncoderFixed => IsCpuTwoPass || IsCpuQuality;
-    public string FixedEncoderLabel => IsCpuTwoPass ? "CPU · два прохода" : "CPU · режим качества";
-    public string EncoderNote => IsCpuTwoPass ? "Точный размер H.264: два прохода на CPU. Выбранный GPU в этом режиме не используется." : IsCpuQuality ? "Этот режим качества обрабатывается на процессоре." : "При недоступном GPU обработка продолжится на CPU.";
+    private bool HasVerifiedGpu => Encoders.Any(e => e.Id is "h264_amf" or "h264_nvenc" or "h264_qsv");
+    private bool IsGpuEncoderSelected => SelectedEncoder?.Id is "h264_amf" or "h264_nvenc" or "h264_qsv" || (SelectedEncoder?.Id == "auto" && HasVerifiedGpu);
+    public bool IsCpuTwoPass => IsVideoOutput && IsTranscoding && SelectedMode == 1 && !UsesExtendedPipeline && !IsGpuEncoderSelected;
+    public bool IsGpuVbr => IsVideoOutput && IsTranscoding && SelectedMode == 1 && !UsesExtendedPipeline && IsGpuEncoderSelected;
+    public bool IsCpuQuality => false;
+    public bool IsEncoderFixed => PreserveHdr10;
+    public string FixedEncoderLabel => PreserveHdr10 ? "HDR10 · 10-bit · CPU" : "CPU · два прохода";
+    public string EncoderNote => PreserveHdr10 ? "HDR10 · HEVC/AV1 10-bit · только CPU; HLG и Dolby Vision не поддерживаются" : IsCpuTwoPass ? "Точный размер H.264: два прохода на CPU. Выбранный GPU в этом режиме не используется." : IsGpuVbr ? "GPU · однопроходный VBR. Размер приблизительный (точность ниже, чем у двух проходов CPU)." : "При недоступном GPU обработка продолжится на CPU.";
     private void RefreshEncoderAvailability()
     {
-        foreach (var name in new[] { nameof(CanAdjustVideo), nameof(UsesExtendedPipeline), nameof(IsCpuTwoPass), nameof(IsCpuQuality), nameof(IsEncoderFixed), nameof(FixedEncoderLabel), nameof(EncoderNote) }) OnPropertyChanged(name);
+        foreach (var name in new[] { nameof(CanAdjustVideo), nameof(UsesExtendedPipeline), nameof(IsCpuTwoPass), nameof(IsGpuVbr), nameof(IsCpuQuality), nameof(IsEncoderFixed), nameof(FixedEncoderLabel), nameof(EncoderNote) }) OnPropertyChanged(name);
     }
     partial void OnThemeChoiceChanged(string value)
     {
@@ -57,6 +64,25 @@ public partial class MainViewModel
             }
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or KeyNotFoundException) { HistoryMessage = "Не удалось прочитать историю: " + e.Message; }
         OnPropertyChanged(nameof(HasHistory)); OnPropertyChanged(nameof(HistoryCount));
+        RefreshRecoverable();
+    }
+    private void RefreshRecoverable()
+    {
+        RecoverableFiles.Clear();
+        foreach (var item in new PartialRecoveryService(processing).FindRecoverable()) RecoverableFiles.Add(item);
+        OnPropertyChanged(nameof(HasRecoverableFiles)); OnPropertyChanged(nameof(RecoverableSummary));
+    }
+    [RelayCommand] private void KeepRecoverable(RecoverableConversion? item)
+    {
+        if (item == null) return;
+        PartialRecoveryService.Resolve(item);
+        RefreshRecoverable();
+    }
+    [RelayCommand] private void DeleteRecoverable(RecoverableConversion? item)
+    {
+        if (item == null) return;
+        if (!new PartialRecoveryService(processing).TryDeleteOutput(item)) HistoryMessage = "Не удалось удалить незавершённый файл.";
+        RefreshRecoverable();
     }
     [RelayCommand] private void RevealHistory(HistoryEntry? item)
     {

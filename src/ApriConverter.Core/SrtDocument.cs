@@ -28,7 +28,7 @@ public sealed record SrtDocument(string Content, IReadOnlyList<SubtitleCue> Cues
     {
         if (Encoding.UTF8.GetByteCount(text) > MaximumBytes || text.Contains('\0')) throw new ArgumentException("Некорректный или слишком большой SRT.");
         text = text.Replace("\r\n", "\n").Replace('\r', '\n').Trim();
-        var blocks = Regex.Split(text, @"\n[ \t]*\n", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, TimeSpan.FromMilliseconds(100));
+        var blocks = Regex.Split(text, @"\n(?:[ \t]*\n)+", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, TimeSpan.FromMilliseconds(100));
         if (blocks.Length is 0 or > 50000) throw new ArgumentException("Слишком много или нет фрагментов SRT.");
         var cues = new List<SubtitleCue>(); var result = new StringBuilder();
         foreach (var block in blocks) {

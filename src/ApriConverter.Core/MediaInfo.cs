@@ -58,7 +58,7 @@ public static partial class EncodeRules
     public static bool AreValidOptions(EncodeOptions? options) => options != null
         && !string.IsNullOrWhiteSpace(options.OutputFolder) && Path.IsPathFullyQualified(options.OutputFolder)
         && !string.IsNullOrWhiteSpace(options.Encoder) && options.Quality is >= 0 and <= 51
-        && options.Format is >= 0 and <= 10 && options.TargetMegabytes is not <= 0
+        && options.Format is >= 0 and <= 12 && options.TargetMegabytes is not <= 0
         && double.IsFinite(options.Start) && options.Start >= 0
         && (options.End == null || double.IsFinite(options.End.Value) && options.End > options.Start)
         && !string.IsNullOrWhiteSpace(options.Resolution) && !string.IsNullOrWhiteSpace(options.FrameRate)
@@ -85,13 +85,14 @@ public static partial class EncodeRules
 
     public static int[] SelectedAudioIndices(MediaInfo media, EncodeOptions options) => LegacyAudioIndices(media, ResolveAudioOptions(media, options));
 
-    public static int OutputAudioTracks(MediaInfo media, EncodeOptions options) => options.AudioLanguages != null && !options.StreamCopy ? SelectedAudioIndices(media, options).Length : options.StreamCopy ? media.AudioTracks
+    public static int OutputAudioTracks(MediaInfo media, EncodeOptions options) => UnifiedMediaEngine.IsAnimatedFormat(options.Format) ? 0
+        : options.AudioLanguages != null && !options.StreamCopy ? SelectedAudioIndices(media, options).Length : options.StreamCopy ? media.AudioTracks
         : UnifiedMediaEngine.IsAudioFormat(options.Format) ? Math.Min(1, media.AudioTracks)
         : options.MuteAudio ? 0 : ParseAudioSelection(options.AudioSelection)?.Length ?? (options.AudioTrack != null ? 1 : media.AudioTracks);
 
     public static void EnsureAudioAllowed(MediaInfo media, EncodeOptions options)
     {
-        if (options.StreamCopy) return;
+        if (options.StreamCopy || UnifiedMediaEngine.IsAnimatedFormat(options.Format)) return;
         options = ResolveAudioOptions(media, options);
         var audioOutput = UnifiedMediaEngine.IsAudioFormat(options.Format);
         if (audioOutput && media.AudioTracks == 0) throw new ArgumentException("В исходнике нет аудиодорожки.");
@@ -127,6 +128,7 @@ public static partial class EncodeRules
 
     public static void EnsureOutputAudioAllowed(MediaInfo media, EncodeOptions options, MediaInfo output)
     {
+        if (UnifiedMediaEngine.IsAnimatedFormat(options.Format)) return;
         options = ResolveAudioOptions(media, options);
         EnsureOutputAudioAllowed(media, options, output.AudioTracks);
         if (options.StreamCopy) return;

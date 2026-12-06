@@ -81,7 +81,8 @@ public sealed class MediaDownloaderService(ProcessingContext context)
         string url,
         string quality,
         IProgress<DownloadProgress>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool downloadSubtitles = false)
     {
         ArgumentNullException.ThrowIfNull(quality);
         using var serviceCancellation = CancellationTokenSource.CreateLinkedTokenSource(
@@ -111,6 +112,15 @@ public sealed class MediaDownloaderService(ProcessingContext context)
         startInfo.ArgumentList.Add("--output");
         startInfo.ArgumentList.Add("%(title).160B [%(id)s].%(ext)s");
         AddFormatArguments(startInfo, quality);
+        if (downloadSubtitles && !quality.StartsWith("Audio", StringComparison.OrdinalIgnoreCase))
+        {
+            startInfo.ArgumentList.Add("--write-subs");
+            startInfo.ArgumentList.Add("--write-auto-subs");
+            startInfo.ArgumentList.Add("--sub-langs");
+            startInfo.ArgumentList.Add("ru,en");
+            startInfo.ArgumentList.Add("--convert-subs");
+            startInfo.ArgumentList.Add("srt");
+        }
         startInfo.ArgumentList.Add(url);
 
         using var process = new Process { StartInfo = startInfo };
@@ -156,7 +166,7 @@ public sealed class MediaDownloaderService(ProcessingContext context)
                 || !File.Exists(outputPath))
             {
                 outputPath = Directory.EnumerateFiles(jobFolder)
-                    .Where(path => !IsTemporaryDownloadFile(path))
+                    .Where(path => !IsTemporaryDownloadFile(path) && !IsSubtitleDownloadFile(path))
                     .OrderByDescending(File.GetLastWriteTimeUtc)
                     .FirstOrDefault();
             }
@@ -173,7 +183,9 @@ public sealed class MediaDownloaderService(ProcessingContext context)
             if (Path.GetExtension(outputPath).ToLowerInvariant() is ".mp4" or ".mov")
                 await engine.ValidateMp4Async(outputPath, downloaded.Duration, cancellationToken, Math.Max(0, downloaded.VideoStart), requireH264: false);
             cancellationToken.ThrowIfCancellationRequested();
+            var stagedSource = outputPath;
             outputPath = MoveCompletedDownload(outputPath);
+            MoveCompletedSubtitles(jobFolder, stagedSource, outputPath);
             TryDeleteJobFolder(jobFolder);
             progress?.Report(new DownloadProgress(100, "—", "0:00", "Completed"));
             return new DownloadResult(outputPath);
@@ -202,6 +214,17 @@ public sealed class MediaDownloaderService(ProcessingContext context)
             startInfo.ArgumentList.Add("mp3");
             startInfo.ArgumentList.Add("--audio-quality");
             startInfo.ArgumentList.Add("0");
+            startInfo.ArgumentList.Add("--embed-thumbnail");
+            startInfo.ArgumentList.Add("--add-metadata");
+            return;
+        }
+        if (quality.Equals("Audio · FLAC", StringComparison.OrdinalIgnoreCase))
+        {
+            startInfo.ArgumentList.Add("--extract-audio");
+            startInfo.ArgumentList.Add("--audio-format");
+            startInfo.ArgumentList.Add("flac");
+            startInfo.ArgumentList.Add("--embed-thumbnail");
+            startInfo.ArgumentList.Add("--add-metadata");
             return;
         }
 
@@ -357,6 +380,9 @@ public sealed class MediaDownloaderService(ProcessingContext context)
                 process.Kill(entireProcessTree: true);
             }
         }
+        catch (ObjectDisposedException)
+        {
+        }
         catch (InvalidOperationException)
         {
         }
@@ -373,6 +399,32 @@ public sealed class MediaDownloaderService(ProcessingContext context)
     {
         process.Start();
         activeProcesses[process.Id] = process;
+    }
+
+    private static bool IsSubtitleDownloadFile(string path) =>
+        Path.GetExtension(path).ToLowerInvariant() is ".srt" or ".vtt" or ".ass";
+
+    private void MoveCompletedSubtitles(string jobFolder, string stagedMediaPath, string finalMediaPath)
+    {
+        try
+        {
+            var stagedStem = Path.GetFileNameWithoutExtension(stagedMediaPath);
+            var finalStem = Path.GetFileNameWithoutExtension(finalMediaPath);
+            foreach (var subPath in Directory.EnumerateFiles(jobFolder).Where(IsSubtitleDownloadFile))
+            {
+                var fileName = Path.GetFileName(subPath);
+                var targetName = fileName.StartsWith(stagedStem, StringComparison.OrdinalIgnoreCase)
+                    ? finalStem + fileName[stagedStem.Length..]
+                    : fileName;
+                var destination = Path.Combine(OutputFolder, targetName);
+                for (var n = 2; File.Exists(destination); n++)
+                {
+                    destination = Path.Combine(OutputFolder, $"{Path.GetFileNameWithoutExtension(targetName)} ({n}){Path.GetExtension(targetName)}");
+                }
+                File.Move(subPath, destination, false);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     private string MoveCompletedDownload(string stagedPath)

@@ -75,7 +75,7 @@ internal static class Program
         var second = Path.Combine(output, "Второй файл & ;.mkv"); var third = Path.Combine(output, "Третий файл.mkv"); File.Copy(source, second, true); File.Copy(source, third, true);
         Pump(vm.ImportAsync([source, second, third])); Drain();
         Check(vm.Files.Count == 3 && !window.FindControl<Border>("EmptyQueue")!.IsVisible, "import_populates_one_continuous_queue");
-        Check(window.FindControl<ComboBox>("GlobalFormatBox")!.ItemCount == 11 && window.FindControl<Button>("DownloadsButton") != null && window.FindControl<Button>("SettingsButton") != null, "all_eleven_formats_downloads_and_settings_remain_reachable");
+        Check(window.FindControl<ComboBox>("GlobalFormatBox")!.ItemCount == 13 && window.FindControl<Button>("DownloadsButton") != null && window.FindControl<Button>("SettingsButton") != null, "all_eleven_formats_downloads_and_settings_remain_reachable");
         var item = vm.Files[0];
         var rowButton = window.GetVisualDescendants().OfType<Button>().First(b => b.DataContext == item && b.Classes.Contains("resultSize"));
         rowButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Drain();
@@ -188,7 +188,7 @@ internal static class Program
         GlassUiChecks.Run(Check, Pump, tools, output, source);
         ProductivityUiChecks.Run(Check, Pump, tools, output, source);
         LosslessUiChecks.Run(Check, Pump, tools, output, source);
-        Check(AppInfo.DisplayVersion == "2.8.0", "display_version_matches_release_2_8_0");
+        Check(AppInfo.DisplayVersion == "4.0.0", "display_version_matches_release_4_0_0");
         window.Close();
         File.WriteAllText(Path.Combine(output, "flow-results.json"), JsonSerializer.Serialize(new { passed = passed.Count, checks = passed,
             consumer = typeof(MainWindow).Assembly.Location, desktopSha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(typeof(MainWindow).Assembly.Location))).ToLowerInvariant(), displayVersion = AppInfo.DisplayVersion }, new JsonSerializerOptions { WriteIndented = true }));

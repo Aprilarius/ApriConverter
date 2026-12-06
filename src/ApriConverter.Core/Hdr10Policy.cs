@@ -11,15 +11,31 @@ public static class Hdr10Policy
     public static Hdr10Metadata Parse(JsonElement video)
     {
         string? master = null, cll = null;
-        if (video.TryGetProperty("side_data_list", out var list)) foreach (var data in list.EnumerateArray()) {
-            var type = data.GetProperty("side_data_type").GetString();
-            string Scaled(string key, int scale) {
-                var parts = data.GetProperty(key).GetString()!.Split('/');
-                var value = decimal.Parse(parts[0], CultureInfo.InvariantCulture) / decimal.Parse(parts[1], CultureInfo.InvariantCulture) * scale;
-                return decimal.Round(value).ToString("0", CultureInfo.InvariantCulture);
+        if (video.TryGetProperty("side_data_list", out var list) && list.ValueKind == JsonValueKind.Array) foreach (var data in list.EnumerateArray()) {
+            if (!data.TryGetProperty("side_data_type", out var typeProp)) continue;
+            var type = typeProp.GetString();
+            bool TryScaled(string key, int scale, out string formatted) {
+                formatted = "";
+                if (!data.TryGetProperty(key, out var rawProp) || rawProp.GetString() is not { } raw) return false;
+                var parts = raw.Split('/');
+                if (parts.Length != 2
+                    || !decimal.TryParse(parts[0], NumberStyles.Number, CultureInfo.InvariantCulture, out var num)
+                    || !decimal.TryParse(parts[1], NumberStyles.Number, CultureInfo.InvariantCulture, out var den)
+                    || den == 0) return false;
+                formatted = decimal.Round(num / den * scale).ToString("0", CultureInfo.InvariantCulture);
+                return true;
             }
-            if (type == "Mastering display metadata") master = $"G({Scaled("green_x", 50000)},{Scaled("green_y", 50000)})B({Scaled("blue_x", 50000)},{Scaled("blue_y", 50000)})R({Scaled("red_x", 50000)},{Scaled("red_y", 50000)})WP({Scaled("white_point_x", 50000)},{Scaled("white_point_y", 50000)})L({Scaled("max_luminance", 10000)},{Scaled("min_luminance", 10000)})";
-            if (type == "Content light level metadata") cll = data.GetProperty("max_content").GetInt32().ToString(CultureInfo.InvariantCulture) + "," + data.GetProperty("max_average").GetInt32().ToString(CultureInfo.InvariantCulture);
+            if (type == "Mastering display metadata"
+                && TryScaled("green_x", 50000, out var gx) && TryScaled("green_y", 50000, out var gy)
+                && TryScaled("blue_x", 50000, out var bx) && TryScaled("blue_y", 50000, out var by)
+                && TryScaled("red_x", 50000, out var rx) && TryScaled("red_y", 50000, out var ry)
+                && TryScaled("white_point_x", 50000, out var wx) && TryScaled("white_point_y", 50000, out var wy)
+                && TryScaled("max_luminance", 10000, out var lmax) && TryScaled("min_luminance", 10000, out var lmin))
+                master = $"G({gx},{gy})B({bx},{by})R({rx},{ry})WP({wx},{wy})L({lmax},{lmin})";
+            if (type == "Content light level metadata"
+                && data.TryGetProperty("max_content", out var maxContentProp) && maxContentProp.TryGetInt32(out var maxContent)
+                && data.TryGetProperty("max_average", out var maxAverageProp) && maxAverageProp.TryGetInt32(out var maxAverage))
+                cll = maxContent.ToString(CultureInfo.InvariantCulture) + "," + maxAverage.ToString(CultureInfo.InvariantCulture);
         }
         return new(master, cll);
     }

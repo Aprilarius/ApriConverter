@@ -13,8 +13,9 @@ public sealed class UnifiedMediaEngine(ProcessingContext context, SubtitleRender
     private bool paused;
     public void Pause() { lock (pauseLock) { paused = true; supervisor.Pause(); foreach (var service in active.Keys) service.PauseAll(); } }
     public void Resume() { lock (pauseLock) { paused = false; supervisor.Resume(); foreach (var service in active.Keys) service.ResumeAll(); } }
-    public static readonly string[] Formats = ["MP4 · H.264", "MKV · без перекодирования", "MP4 · HEVC", "MP4 · AV1", "MKV · H.264", "MOV · H.264", "AVI · H.264", "MP3 · аудио", "AAC · аудио", "WAV · аудио", "FLAC · аудио"];
+    public static readonly string[] Formats = ["MP4 · H.264", "MKV · без перекодирования", "MP4 · HEVC", "MP4 · AV1", "MKV · H.264", "MOV · H.264", "AVI · H.264", "MP3 · аудио", "AAC · аудио", "WAV · аудио", "FLAC · аудио", "GIF · анимация", "WebP · анимация"];
     public static bool IsAudioFormat(int format) => format is >= 7 and <= 10;
+    public static bool IsAnimatedFormat(int format) => format is 11 or 12;
 
     public async Task<string> EncodeAsync(MediaInfo media, EncodeOptions options, IProgress<EncodeProgress>? progress, CancellationToken token, EncodingResources? resources = null)
     {
@@ -40,14 +41,16 @@ public sealed class UnifiedMediaEngine(ProcessingContext context, SubtitleRender
             }
         }
         var audio = IsAudioFormat(options.Format);
+        var animated = IsAnimatedFormat(options.Format);
         if (media.IsAudioOnly && !audio) throw new ArgumentException("Аудио нельзя конвертировать в видео. Выберите аудиоформат.");
         if (audio && media.AudioTracks == 0) throw new ArgumentException("В исходнике нет аудиодорожки.");
         EncodeRules.EnsureHdrAllowed(media, options);
         var toneMapHdr = EncodeRules.ShouldToneMapHdr(media, options);
-        if (!audio && media.SubtitleTracks > 0 && !options.DropSubtitles) throw new ArgumentException("Перекодирование удалит субтитры. Подтвердите это или выберите MKV без перекодирования.");
+        if (!audio && !animated && media.SubtitleTracks > 0 && !options.DropSubtitles) throw new ArgumentException("Перекодирование удалит субтитры. Подтвердите это или выберите MKV без перекодирования.");
         var duration = EncodeRules.Duration(media, options);
         var fullDuration = EncodeRules.Duration(media, options with { Sample = false });
-        if (!audio && options.TargetMegabytes is int size) EncodeRules.TargetVideoBitrate(size, fullDuration, EncodeRules.OutputAudioTracks(media, options), EncodeRules.AudioBitrate(options));
+        if (animated && duration > 60) throw new ArgumentException("Для GIF/WebP выберите фрагмент длительностью до 60 секунд.");
+        if (!audio && !animated && options.TargetMegabytes is int size) EncodeRules.TargetVideoBitrate(size, fullDuration, EncodeRules.OutputAudioTracks(media, options), EncodeRules.AudioBitrate(options));
         var folder = Path.GetFullPath(options.OutputFolder);
         Directory.CreateDirectory(folder);
         // FFmpeg may overwrite only our exclusively owned staging directory.
@@ -57,18 +60,18 @@ public sealed class UnifiedMediaEngine(ProcessingContext context, SubtitleRender
         lock (pauseLock) { active.TryAdd(service, 0); if (paused) service.PauseAll(); }
         try
         {
-            var format = options.Format switch { 2 or 3 => "MP4", 4 => "MKV", 5 => "MOV", 6 => "AVI", 7 => "MP3", 8 => "AAC", 9 => "WAV", 10 => "FLAC", _ => "MP4" };
-            var settings = new ConversionSettings {
+            var format = options.Format switch { 2 or 3 => "MP4", 4 => "MKV", 5 => "MOV", 6 => "AVI", 7 => "MP3", 8 => "AAC", 9 => "WAV", 10 => "FLAC", 11 => "GIF", 12 => "WEBP", _ => "MP4" };
+            ConversionSettings BuildSettings(bool allowGpu) => new() {
                 OutputFormat = format, Codec = options.Format switch { 2 => "H.265 (HEVC)", 3 => "AV1", _ => "H.264 (AVC)" },
-                Quality = !audio && options.TargetMegabytes == null ? options.Quality : null,
-                TargetBytes = options.TargetMegabytes is int mb ? Math.Max(1, (long)(mb * 1_000_000d * duration / fullDuration)) : null,
-                AudioTracks = EncodeRules.OutputAudioTracks(media, options), AudioTrack = options.AudioTrack, MuteAudio = options.MuteAudio,
-                PrimaryAudioTrack = options.PrimaryAudioTrack, AudioSelection = options.AudioSelection, AudioBitrateKbps = options.AudioBitrateKbps, AudioChannels = options.AudioChannels, AudioMetadata = media.AudioStreams,
+                Quality = !audio && (animated || options.TargetMegabytes == null) ? options.Quality : null,
+                TargetBytes = !animated && options.TargetMegabytes is int mb ? Math.Max(1, (long)(mb * 1_000_000d * duration / fullDuration)) : null,
+                AudioTracks = animated ? 0 : EncodeRules.OutputAudioTracks(media, options), AudioTrack = animated ? null : options.AudioTrack, MuteAudio = animated || options.MuteAudio,
+                PrimaryAudioTrack = animated ? null : options.PrimaryAudioTrack, AudioSelection = animated ? null : options.AudioSelection, AudioBitrateKbps = animated ? null : options.AudioBitrateKbps, AudioChannels = animated ? null : options.AudioChannels, AudioMetadata = animated ? [] : media.AudioStreams,
                 TrimStart = options.Start, TrimDuration = duration,
                 Resolution = options.Resolution, FrameRate = options.FrameRate, EncodingPreset = options.Preset,
-                UseGpuAcceleration = !options.PreserveHdr10 && options.Encoder != "libx264" && options.TargetMegabytes != null,
-                HardwareEncoder = automaticDevice ? "Auto" : options.Encoder.Contains("amf") ? "AMD" : options.Encoder.Contains("nvenc") ? "NVIDIA" : options.Encoder.Contains("qsv") ? "Intel" : "CPU only",
-                EnableSmartRemux = false, EnableLivePreview = false, VerifyOutput = true, EnablePerformanceAutopilot = options.Autopilot,
+                UseGpuAcceleration = allowGpu && !options.PreserveHdr10 && !animated && options.Encoder != "libx264",
+                HardwareEncoder = !allowGpu ? "CPU only" : automaticDevice ? "Auto" : options.Encoder.Contains("amf") ? "AMD" : options.Encoder.Contains("nvenc") ? "NVIDIA" : options.Encoder.Contains("qsv") ? "Intel" : "CPU only",
+                EnableSmartRemux = false, EnableLivePreview = false, VerifyOutput = true, EnablePerformanceAutopilot = !animated && !options.PreserveHdr10 && options.Autopilot,
                 PreserveIncompleteOutputs = false,
                 ValidateBeforePublication = false,
                 CpuThreadCount = resources.Threads, ProcessPriority = resources.Priority, ParallelJobs = 1,
@@ -79,17 +82,35 @@ public sealed class UnifiedMediaEngine(ProcessingContext context, SubtitleRender
                 SourceColorSpace = media.ColorSpace,
                 SourceColorRange = media.ColorRange
             };
+            var settings = BuildSettings(allowGpu: true);
             var file = new MediaFileItem { SourcePath = media.Path, Name = media.Name, FileSizeBytes = media.Bytes, DurationSeconds = duration };
             var updates = new InlineProgress<ConversionProgress>(p => progress?.Report(new EncodeProgress(p.FilePercent, $"{p.Stage} · {p.Encoder} · {p.Speed}")));
             var results = await service.ConvertAsync([file], settings, stage, updates, token);
             var result = results.Single().OutputPath;
-            var audioVerified = await legacy.ProbeAsync(result, token);
-            EncodeRules.EnsureOutputAudioAllowed(media, options, audioVerified);
-            Hdr10Policy.EnsureOutput(media, options, audioVerified);
-            if (format is "MP4" or "MOV") await legacy.ValidateMp4Async(result, duration, token, Math.Max(0, media.VideoStart - options.Start), requireH264: options.Format != 2 && options.Format != 3);
-            else if (!audio) {
-                var info = await legacy.ProbeAsync(result, token);
-                if (Math.Abs(info.Duration - duration) > Math.Max(.5, duration * .02)) throw new InvalidOperationException("Длительность результата не совпадает с заданием.");
+            if (animated) {
+                if (!File.Exists(result) || new FileInfo(result).Length == 0) throw new InvalidOperationException("Не удалось создать анимацию.");
+            } else {
+                var audioVerified = await legacy.ProbeAsync(result, token);
+                EncodeRules.EnsureOutputAudioAllowed(media, options, audioVerified);
+                if (options.PreserveHdr10 && settings.UseGpuAcceleration) {
+                    try { Hdr10Policy.EnsureOutput(media, options, audioVerified); }
+                    catch (InvalidOperationException) when (!token.IsCancellationRequested) {
+                        try { File.Delete(result); } catch (IOException) { }
+                        progress?.Report(new EncodeProgress(0, "GPU не сохранил метаданные HDR10; повторяем на CPU"));
+                        results = await service.ConvertAsync([file], BuildSettings(allowGpu: false), stage, updates, token);
+                        result = results.Single().OutputPath;
+                        audioVerified = await legacy.ProbeAsync(result, token);
+                        EncodeRules.EnsureOutputAudioAllowed(media, options, audioVerified);
+                        Hdr10Policy.EnsureOutput(media, options, audioVerified);
+                    }
+                } else {
+                    Hdr10Policy.EnsureOutput(media, options, audioVerified);
+                }
+                if (format is "MP4" or "MOV") await legacy.ValidateMp4Async(result, duration, token, Math.Max(0, media.VideoStart - options.Start), requireH264: options.Format != 2 && options.Format != 3);
+                else if (!audio) {
+                    var info = await legacy.ProbeAsync(result, token);
+                    if (Math.Abs(info.Duration - duration) > Math.Max(.5, duration * .02)) throw new InvalidOperationException("Длительность результата не совпадает с заданием.");
+                }
             }
             token.ThrowIfCancellationRequested();
             for (var suffix = 0; ; suffix++) {

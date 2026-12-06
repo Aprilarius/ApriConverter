@@ -19,7 +19,7 @@ public sealed record EncoderChoice(string Id, string Label)
 public partial class MainViewModel : ObservableObject
 {
     private readonly MediaEngine engine = new(Path.Combine(AppContext.BaseDirectory, "tools"));
-    private readonly string dataFolder = Path.Combine(AppContext.BaseDirectory, "data");
+    private readonly string dataFolder = ResolveDefaultDataFolder();
     private readonly ProcessingContext processing;
     private readonly UnifiedMediaEngine unified;
     private readonly QueueStore queueStore;
@@ -107,7 +107,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand] private void PauseResume() { if (!IsProcessing) return; IsPaused = !IsPaused; if (IsPaused) unified.Pause(); else unified.Resume(); }
     [ObservableProperty] private string downloadUrl = "";
     [ObservableProperty] private string downloadQuality = "Best";
-    public string[] DownloadQualities { get; } = ["Best", "1080p", "720p", "480p", "Audio · MP3"];
+    public string[] DownloadQualities { get; } = ["Best", "1080p", "720p", "480p", "Audio · MP3", "Audio · FLAC"];
     public bool DownloaderAvailable => processing.Downloader.IsAvailable;
     public string SelectedProfileNotice => SelectedFile?.Profile is { } profile ? $"Свой профиль: {Formats[Math.Clamp(profile.Format, 0, Formats.Length - 1)]} · {(profile.TargetMegabytes is int mb ? mb + " МБ" : "качество " + profile.Quality)}" : "Применяются к файлам без своего профиля.";
     public string[] Modes { get; } = ["Качество", "Целевой размер"];
@@ -135,13 +135,14 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private int? audioBitrateKbps;
     [ObservableProperty] private int? audioChannels;
     [ObservableProperty] private double overallProgress;
+    [ObservableProperty] private string queueSummary = "";
     [ObservableProperty] private string outputFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "apriconverter");
     [ObservableProperty] private string selectedTab = "Рабочая область";
     public bool IsIdle => !IsBusy;
     public bool HasFile => SelectedFile != null;
     public bool HasThumbnail => Thumbnail != null;
-    public bool IsQualityMode => SelectedMode == 0 && IsVideoOutput;
-    public bool IsSizeMode => SelectedMode == 1 && IsVideoOutput;
+    public bool IsQualityMode => (SelectedMode == 0 || UnifiedMediaEngine.IsAnimatedFormat(SelectedFormat)) && IsVideoOutput;
+    public bool IsSizeMode => SelectedMode == 1 && IsVideoOutput && !UnifiedMediaEngine.IsAnimatedFormat(SelectedFormat);
     public bool IsTranscoding => SelectedFormat != 1;
     public bool IsVideoOutput => !UnifiedMediaEngine.IsAudioFormat(SelectedFormat);
     public string FileTitle => SelectedFile?.Name ?? "Ваше видео. Новый формат.";
@@ -155,9 +156,13 @@ public partial class MainViewModel : ObservableObject
         : AudioLanguages != null ? "Языки: " + AudioLanguages
         : MuteAudio ? "Видео без звука" : AudioSelection != null ? "Аудиодорожки №" + string.Join(", ", (EncodeRules.ParseAudioSelection(AudioSelection) ?? []).Select(track => (long)track + 1)) + $" · {AudioBitrateKbps ?? 192} кбит/с на дорожку"
         : AudioTrack is int track ? $"Аудиодорожка №{(long)track + 1} · {AudioBitrateKbps ?? 192} кбит/с"
-        : SelectedMode == 1 && SelectedFormat == 0 ? "Два прохода на CPU · AAC 192 кбит/с на дорожку" : "CPU/GPU · все аудиодорожки → AAC";
+        : SelectedMode == 1 && SelectedFormat == 0 ? (IsGpuEncoderSelected ? "GPU · однопроходный VBR · AAC 192 кбит/с на дорожку" : "Два прохода на CPU · AAC 192 кбит/с на дорожку") : "CPU/GPU · все аудиодорожки → AAC";
     private EncodeOptions DefaultAudioOptions => new(OutputFolder, Format: SelectedFormat, StreamCopy: SelectedFormat == 1, AudioTrack: AudioTrack, MuteAudio: MuteAudio, AudioSelection: AudioSelection, AudioBitrateKbps: AudioBitrateKbps, AudioChannels: AudioChannels, AudioLanguages: AudioLanguages, AudioPrimaryLanguage: AudioPrimaryLanguage, PrimaryAudioTrack: PrimaryAudioTrack);
-    public string TargetHint => !EncodeRules.UsesExtendedPipeline(SelectedFormat, Resolution, FrameRate, Preset, Autopilot) ? "Два прохода на CPU. Допуск размера — до +5%." : "Однопроходное управление битрейтом. Цель приблизительная; итоговый размер появится после экспорта.";
+    public string TargetHint => !EncodeRules.UsesExtendedPipeline(SelectedFormat, Resolution, FrameRate, Preset, Autopilot)
+        ? (IsGpuEncoderSelected
+            ? "GPU · однопроходный VBR. Размер приблизительный; точность ниже, чем у двух проходов CPU."
+            : "Два прохода на CPU. Допуск размера — до +5%.")
+        : "Однопроходное управление битрейтом. Цель приблизительная; итоговый размер появится после экспорта.";
     public string QueueCount => $"{Files.Count} в подборке";
     public string QualityLabel => $"{Quality:0} · {(Quality < 21 ? "выше качество" : Quality > 26 ? "компактнее" : "баланс")}";
     public string MainAction => SelectedMode == 1 && SelectedFormat == 0 ? "Сжать подборку" : "Запустить подборку";
@@ -254,6 +259,7 @@ public partial class MainViewModel : ObservableObject
         InitializePerformance();
         InitializePresets();
         InitializeQueueActions();
+        InitializeExtensions();
     }
 
     public async Task InitializeAsync(string[] args)
@@ -277,8 +283,16 @@ public partial class MainViewModel : ObservableObject
             if (!Encoders.Any(e => e.Id == "auto")) Encoders.Add(new("auto", "Авто · проверенный GPU или CPU"));
             var preferred = preferredEncoderId ?? restoredEncoderId;
             if (preferred != null) SelectedEncoder = Encoders.FirstOrDefault(encoder => encoder.Id == preferred) ?? Encoders[0];
+            else if (available.Count > 1) SelectedEncoder = Encoders.FirstOrDefault(encoder => encoder.Id == "auto") ?? Encoders[0];
+            RefreshEncoderAvailability();
             HardwareStatus = available.Count > 1 ? "CPU и GPU H.264 проверены коротким экспортом" : "CPU готов · GPU H.264 не прошёл проверку";
             if (preferred != null && !Encoders.Any(e => e.Id == preferred)) HardwareStatus += " · Сохранённый кодировщик недоступен, выбран CPU";
+            IsCheckingHardware = false;
+            var caps = await engine.DetectCodecCapabilitiesAsync(available, lifetime.Token);
+            if (!released) {
+                var supported = caps.Where(kv => kv.Value).Select(kv => kv.Key).ToArray();
+                GpuCodecSummary = supported.Length > 0 ? $"Кодеки GPU: {string.Join(", ", supported)}" : "";
+            }
         }
         catch (OperationCanceledException) when (released) { }
         catch (Exception error) { if (!released) { Status = Friendly(error); HardwareStatus = "Проверка движка не завершена"; } }
@@ -288,6 +302,7 @@ public partial class MainViewModel : ObservableObject
     public async Task ImportAsync(IEnumerable<string> paths)
     {
         if (released || IsBusy) return;
+        CancelPostQueueAction();
         IsBusy = true;
         conversion = new CancellationTokenSource();
         var token = conversion.Token;
@@ -297,10 +312,16 @@ public partial class MainViewModel : ObservableObject
             foreach (var path in paths)
             {
                 token.ThrowIfCancellationRequested();
-                if (Files.Any(f => string.Equals(f.Media.Path, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))) continue;
-                try { var media = await engine.ProbeAsync(path, token); var item = new QueueItem(media); Files.Add(item); SelectedFile = item; if (media.IsAudioOnly) SelectedFormat = 7; }
+                try {
+                    var fullPath = Path.GetFullPath(path);
+                    if (Files.Any(f => string.Equals(f.Media.Path, fullPath, StringComparison.OrdinalIgnoreCase))) continue;
+                    var media = await engine.ProbeAsync(fullPath, token); var item = new QueueItem(media); Files.Add(item); SelectedFile = item; if (media.IsAudioOnly) SelectedFormat = 7;
+                }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-                catch (Exception error) { failures.Add(Path.GetFileName(path) + ": " + Friendly(error)); }
+                catch (Exception error) {
+                    var label = string.IsNullOrWhiteSpace(path) ? "(пустой путь)" : Path.GetFileName(path);
+                    failures.Add((string.IsNullOrEmpty(label) ? path : label) + ": " + Friendly(error));
+                }
             }
             OnPropertyChanged(nameof(QueueCount));
             Status = failures.Count > 0 ? string.Join("\n", failures) : $"Добавлено файлов: {Files.Count}. Выберите результат и запустите подборку.";
@@ -326,14 +347,16 @@ public partial class MainViewModel : ObservableObject
         thumbnailRequest?.Cancel();
         using var request = new CancellationTokenSource();
         thumbnailRequest = request;
-        Thumbnail?.Dispose(); Thumbnail = null;
+        Thumbnail = null;
         string? file = null; var entered = false;
         try {
             if (item == null) return;
             await thumbnailGate.WaitAsync(request.Token); entered = true;
             file = await engine.ThumbnailAsync(item.Media, Path.Combine(dataFolder, "thumbnails"), request.Token);
             if (file != null && !request.IsCancellationRequested && SelectedFile == item) {
-                using var stream = File.OpenRead(file); Thumbnail?.Dispose(); Thumbnail = new Bitmap(stream);
+                using var stream = File.OpenRead(file);
+                var decoded = new Bitmap(stream);
+                Thumbnail = decoded;
             }
         }
         catch (OperationCanceledException) { }
@@ -344,9 +367,9 @@ public partial class MainViewModel : ObservableObject
             if (ReferenceEquals(thumbnailRequest, request)) thumbnailRequest = null;
         }
     }
-    public void ReleaseResources() { if (released) return; DisposeInspector(); released = true; lifetime.Cancel(); conversion?.Cancel(); unified.Resume(); snapshotTimer.Stop(); FlushAppearance(); SaveQueue(); thumbnailRequest?.Cancel(); Thumbnail?.Dispose(); Thumbnail = null; foreach (var item in Files) { item.QueueThumbnail = null; } _ = Preview.DisposeAsync().AsTask(); processing.Downloader.CancelAll(); }
+    public void ReleaseResources() { if (released) return; DisposeInspector(); released = true; ReleaseExtensions(); lifetime.Cancel(); conversion?.Cancel(); unified.Resume(); snapshotTimer.Stop(); FlushAppearance(); SaveQueue(); thumbnailRequest?.Cancel(); Thumbnail = null; foreach (var item in Files) { item.QueueThumbnail = null; } _ = Preview.DisposeAsync().AsTask(); processing.Downloader.CancelAll(); }
     partial void OnIsBusyChanged(bool value) { if (value) { WorkspaceSection = 0; IsPreviewOpen = false; Preview.PauseForProcessing(); } OnPropertyChanged(nameof(IsIdle)); OnPropertyChanged(nameof(CanDownload)); OnPropertyChanged(nameof(CanLosslessCut)); RefreshSizes(); }
-    partial void OnThumbnailChanged(Bitmap? value) => OnPropertyChanged(nameof(HasThumbnail));
+    partial void OnThumbnailChanged(Bitmap? oldValue, Bitmap? newValue) { if (!ReferenceEquals(oldValue, newValue)) oldValue?.Dispose(); OnPropertyChanged(nameof(HasThumbnail)); }
     partial void OnSelectedModeChanged(int value) { RefreshCleanInspector(); RefreshWorkspace(); OnPropertyChanged(nameof(IsQualityMode)); OnPropertyChanged(nameof(IsSizeMode)); OnPropertyChanged(nameof(ResultDetails)); OnPropertyChanged(nameof(MainAction)); RefreshSizes(); }
     partial void OnSelectedFormatChanged(int value) { RefreshCleanInspector(); RefreshWorkspace(); OnPropertyChanged(nameof(IsVideoOutput)); OnPropertyChanged(nameof(IsTranscoding)); OnPropertyChanged(nameof(IsQualityMode)); OnPropertyChanged(nameof(IsSizeMode)); OnPropertyChanged(nameof(ResultTitle)); OnPropertyChanged(nameof(ResultDetails)); OnPropertyChanged(nameof(MainAction)); OnPropertyChanged(nameof(TargetHint)); RefreshEncoderAvailability(); RefreshSizes(); }
     partial void OnResolutionChanged(string value) { OnPropertyChanged(nameof(TargetHint)); RefreshEncoderAvailability(); }
@@ -357,7 +380,7 @@ public partial class MainViewModel : ObservableObject
     partial void OnTrimStartChanged(string value) => RefreshSizes();
     partial void OnTrimEndChanged(string value) => RefreshSizes();
     partial void OnQualityChanged(double value) { OnPropertyChanged(nameof(QualityLabel)); RefreshSizes(); }
-    partial void OnSelectedEncoderChanged(EncoderChoice? value) => RefreshSizes();
+    partial void OnSelectedEncoderChanged(EncoderChoice? value) { RefreshEncoderAvailability(); OnPropertyChanged(nameof(ResultDetails)); OnPropertyChanged(nameof(TargetHint)); OnPropertyChanged(nameof(CompressionHint)); OnPropertyChanged(nameof(WorkspaceEncoderLabel)); RefreshSizes(); }
     partial void OnOutputFolderChanged(string value) => RefreshSizes();
     partial void OnAllowDropSubtitlesChanged(bool value) => RefreshSizes();
     partial void OnToneMapHdrChanged(bool value) => RefreshSizes();
@@ -419,9 +442,15 @@ public partial class MainViewModel : ObservableObject
     private async Task RunAsync(QueueItem[] items, EncodeOptions options, bool useFileProfiles = true)
     {
         if (items.Length == 0) { Status = "Все файлы готовы. Добавьте новые либо уберите готовый файл и добавьте его снова."; return; }
+        CancelPostQueueAction();
         IsBusy = true; IsProcessing = true; conversion = new CancellationTokenSource(); OverallProgress = 0;
         var token = conversion.Token;
         var errors = 0;
+        var completed = 0;
+        long totalInputBytes = 0;
+        long totalOutputBytes = 0;
+        var batchWatch = Stopwatch.StartNew();
+        QueueSummary = "";
         var plan = CreateResourcePlan(items.Length, options.Sample);
         ExecutionSummary = $"Одновременно до {plan.ParallelJobs} · потоков кодека на файл {plan.PerJob.Threads} · {plan.PerJob.Priority}";
         OnPropertyChanged(nameof(ExecutionSummary)); ActiveJobs = 0;
@@ -443,15 +472,27 @@ public partial class MainViewModel : ObservableObject
                     own = EncodeRules.ResolveAudioOptions(item.Media, own);
                     var result = await unified.EncodeAsync(item.Media, ResolveRuntimeEncoder(own), progress, token, plan.PerJob);
                     if (options.Sample) { item.SamplePath = result; Status = "Проба готова. Выберите «Проба» под видео для просмотра."; }
-                    else { item.LastError = null; item.ResultPath = result; item.ResultBytes = new FileInfo(result).Length; item.ResultOptions = own; item.Status = "Готово"; RefreshSizes(); Status = "Готово: " + result; }
+                    else {
+                        item.LastError = null; item.ResultPath = result; item.ResultBytes = new FileInfo(result).Length; item.ResultOptions = own; item.Status = "Готово";
+                        Interlocked.Increment(ref completed);
+                        Interlocked.Add(ref totalInputBytes, item.Media.Bytes);
+                        Interlocked.Add(ref totalOutputBytes, item.ResultBytes ?? 0L);
+                        RefreshSizes(); Status = "Готово: " + result;
+                    }
                     if (SelectedFile == item) { LosslessPreviewLabel = ""; Preview.SetFiles(item.Media, item.ResultPath, item.SamplePath); }
                 }
                 catch (OperationCanceledException) { item.Status = "Отменено"; throw; }
-                catch (Exception error) { errors++; if (!options.Sample) item.LastError = Friendly(error); item.Status = "Ошибка"; Status = item.Name + ": " + Friendly(error); }
+                catch (Exception error) { Interlocked.Increment(ref errors); if (!options.Sample) item.LastError = Friendly(error); item.Status = "Ошибка"; Status = item.Name + ": " + Friendly(error); }
                 finally { if (options.Sample) { item.Status = previousStatus; item.Progress = previousProgress; } ActiveJobs--; slots.Release(); SaveQueue(); }
             }));
-            await SaveHistoryAsync();
-            if (errors > 0) Status = $"Подборка завершена. Ошибок: {errors}. Остальные файлы обработаны.";
+            if (!options.Sample) {
+                var elapsed = MediaInfo.FormatDuration(batchWatch.Elapsed.TotalSeconds);
+                QueueSummary = errors > 0
+                    ? $"Подборка завершена: {completed} из {items.Length} · Ошибок: {errors} · {elapsed}"
+                    : $"Подборка завершена: {completed} из {items.Length} · {MediaInfo.FormatBytes(totalInputBytes)} → {MediaInfo.FormatBytes(totalOutputBytes)} · {elapsed}";
+                if (errors > 0 || items.Length > 1) Status = QueueSummary;
+                if (errors == 0 && completed > 0 && !token.IsCancellationRequested) _ = TriggerPostQueueActionAsync();
+            }
         }
         catch (OperationCanceledException) { Status = "Обработка отменена. Исходники сохранены, незавершённый результат убран."; }
         finally { unified.Resume(); IsPaused = false; await SaveHistoryAsync(); SaveQueue(); conversion.Dispose(); conversion = null; IsProcessing = false; IsBusy = false; }
@@ -508,18 +549,37 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand] private async Task DownloadAsync()
     {
         if (IsBusy) return;
-        if (!MediaDownloaderService.IsSupportedUrl(DownloadUrl)) { Status = "Введите ссылку HTTP или HTTPS."; return; }
+        CancelPostQueueAction();
+        var urls = DownloadUrl.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (urls.Length == 0 || urls.Any(u => !MediaDownloaderService.IsSupportedUrl(u))) { Status = "Введите ссылку HTTP или HTTPS."; return; }
         IsBusy = true; conversion = new();
-        string? path = null;
+        var downloaded = new List<string>();
+        var downloadErrors = new List<string>();
         try {
-            var progress = new Progress<DownloadProgress>(p => { OverallProgress = p.Percent; Status = $"{p.Stage} · {p.Speed} · {p.Eta}"; });
-            var result = await processing.Downloader.DownloadAsync(DownloadUrl, DownloadQuality, progress, conversion.Token); path = result.OutputPath;
-        } catch (OperationCanceledException) { Status = "Загрузка отменена."; } catch (Exception e) { Status = Friendly(e); }
+            for (var i = 0; i < urls.Length; i++) {
+                conversion.Token.ThrowIfCancellationRequested();
+                var index = i + 1;
+                var url = urls[i];
+                var progress = new Progress<DownloadProgress>(p => {
+                    OverallProgress = (i * 100d + p.Percent) / urls.Length;
+                    Status = urls.Length > 1 ? $"Загрузка {index} из {urls.Length}: {p.Stage} · {p.Speed} · {p.Eta}" : $"{p.Stage} · {p.Speed} · {p.Eta}";
+                });
+                try {
+                    var result = await processing.Downloader.DownloadAsync(url, DownloadQuality, progress, conversion.Token, DownloadSubtitles);
+                    downloaded.Add(result.OutputPath);
+                } catch (OperationCanceledException) when (conversion.Token.IsCancellationRequested) { throw; }
+                catch (Exception e) { downloadErrors.Add(Friendly(e)); }
+            }
+        } catch (OperationCanceledException) { Status = "Загрузка отменена."; }
         finally { conversion.Dispose(); conversion = null; IsBusy = false; }
-        if (path != null) {
-            await ImportAsync([path]);
-            if (Files.Any(f => string.Equals(f.Media.Path, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase)))
-                Status = "Загружено и добавлено в подборку: " + path;
+        if (downloaded.Count > 0) {
+            await ImportAsync(downloaded);
+            var summary = downloaded.Count == 1 && downloadErrors.Count == 0 && Files.Any(f => string.Equals(f.Media.Path, Path.GetFullPath(downloaded[0]), StringComparison.OrdinalIgnoreCase))
+                ? "Загружено и добавлено в подборку: " + downloaded[0]
+                : $"Загружено файлов: {downloaded.Count} из {urls.Length}";
+            Status = downloadErrors.Count > 0 ? summary + " · " + downloadErrors[0] : summary;
+        } else if (downloadErrors.Count > 0) {
+            Status = downloadErrors[0];
         }
     }
     [RelayCommand] private void Cancel() { unified.Resume(); IsPaused = false; conversion?.Cancel(); }
@@ -553,8 +613,8 @@ public partial class MainViewModel : ObservableObject
             if (!File.Exists(path)) { Status = "История появится после первого задания."; return; }
             using var history = JsonDocument.Parse(File.ReadAllText(path));
             Status = string.Join("\n", history.RootElement.EnumerateArray().Select(row =>
-                $"{Path.GetFileName(row.GetProperty("source").GetString())} — {row.GetProperty("status").GetString()}" +
-                (row.GetProperty("output").GetString() is { } result ? " · " + result : "") +
+                $"{Path.GetFileName(row.GetProperty("source").GetString())} — {(row.TryGetProperty("status", out var status) ? status.GetString() : "")}" +
+                (row.TryGetProperty("output", out var output) && output.GetString() is { } result ? " · " + result : "") +
                 (row.TryGetProperty("error", out var error) && error.GetString() is { } detail ? " · " + detail : "")));
         }
         catch (Exception error) { Status = Friendly(error); }

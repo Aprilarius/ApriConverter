@@ -22,7 +22,14 @@ internal sealed class OwnedJobStage : IDisposable
         if (!path.StartsWith(Root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Некорректный путь временного файла.");
         if (!files.Contains(path)) files.Add(path);
         var parent = Path.GetDirectoryName(path)!;
-        if (parent != Root && !directories.Contains(parent)) { Directory.CreateDirectory(parent); directories.Add(parent); }
+        if (!string.Equals(parent, Root, StringComparison.OrdinalIgnoreCase)) {
+            Directory.CreateDirectory(parent);
+            var pending = new Stack<string>();
+            for (var dir = parent; !string.IsNullOrEmpty(dir) && !string.Equals(dir, Root, StringComparison.OrdinalIgnoreCase); dir = Path.GetDirectoryName(dir)) {
+                if (!directories.Contains(dir, StringComparer.OrdinalIgnoreCase)) pending.Push(dir);
+            }
+            while (pending.Count > 0) directories.Add(pending.Pop());
+        }
         return path;
     }
     public static string Publish(string temporary, string folder, string sourceStem, string suffix, string extension, CancellationToken token)

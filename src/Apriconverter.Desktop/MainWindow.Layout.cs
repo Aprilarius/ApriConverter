@@ -83,8 +83,10 @@ public partial class MainWindow
     private async void PlayInline(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainViewModel { SelectedFile: { } item } vm) return;
-        vm.OpenPreview(item);
-        if (!vm.HasPendingInspectorAction) await vm.Preview.PlayPauseCommand.ExecuteAsync(null);
+        try {
+            vm.OpenPreview(item);
+            if (!vm.HasPendingInspectorAction) await vm.Preview.PlayPauseCommand.ExecuteAsync(null);
+        } catch (Exception error) { vm.Status = error.Message; }
     }
     private void ToggleTrim(object? sender, RoutedEventArgs e)
     {

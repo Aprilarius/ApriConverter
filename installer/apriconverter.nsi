@@ -8,13 +8,13 @@ Unicode true
 !include "WinVer.nsh"
 
 !ifndef AppVersion
-  !define AppVersion "2.8.0"
+  !define AppVersion "4.0.0"
 !endif
 !ifndef AppDisplayVersion
-  !define AppDisplayVersion "2.8.0"
+  !define AppDisplayVersion "4.0.0"
 !endif
 !ifndef AppFileVersion
-  !define AppFileVersion "2.8.0.0"
+  !define AppFileVersion "4.0.0.0"
 !endif
 !ifndef GeneratedDir
   !error "Build with Build-Setup.ps1 to generate the exact payload manifest."
@@ -23,10 +23,12 @@ Unicode true
   !define ProductKey "Software\ApriConverter\InstallerTest"
   !define UninstallKey "Software\Microsoft\Windows\CurrentVersion\Uninstall\ApriConverterNSISTest"
   !define MutexName "Local\ApriConverter.NSIS.Test"
+  !define ContextVerb "ApriConverterTest"
 !else
   !define ProductKey "Software\ApriConverter\Preview2"
   !define UninstallKey "Software\Microsoft\Windows\CurrentVersion\Uninstall\ApriConverterPreview2"
   !define MutexName "Local\ApriConverter.NSIS.Preview2"
+  !define ContextVerb "ApriConverter"
 !endif
 
 Name "ApriConverter"
@@ -63,10 +65,98 @@ VIAddVersionKey /LANG=1049 "LegalCopyright" "ApriConverter"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_UNPAGE_FINISH
 !insertmacro MUI_LANGUAGE "Russian"
+!insertmacro MUI_LANGUAGE "English"
+!insertmacro MUI_LANGUAGE "Italian"
+!insertmacro MUI_LANGUAGE "German"
+
+LangString SecAppName ${LANG_RUSSIAN} "ApriConverter (обязательно)"
+LangString SecAppName ${LANG_ENGLISH} "ApriConverter (required)"
+LangString SecAppName ${LANG_ITALIAN} "ApriConverter (obbligatorio)"
+LangString SecAppName ${LANG_GERMAN} "ApriConverter (erforderlich)"
+
+LangString SecStartName ${LANG_RUSSIAN} "Ярлык в меню «Пуск»"
+LangString SecStartName ${LANG_ENGLISH} "Start Menu shortcut"
+LangString SecStartName ${LANG_ITALIAN} "Collegamento nel menu Start"
+LangString SecStartName ${LANG_GERMAN} "Startmenü-Verknüpfung"
+
+LangString SecDesktopName ${LANG_RUSSIAN} "Ярлык на рабочем столе"
+LangString SecDesktopName ${LANG_ENGLISH} "Desktop shortcut"
+LangString SecDesktopName ${LANG_ITALIAN} "Collegamento sul desktop"
+LangString SecDesktopName ${LANG_GERMAN} "Desktop-Verknüpfung"
+
+LangString SecContextName ${LANG_RUSSIAN} "Контекстное меню Проводника"
+LangString SecContextName ${LANG_ENGLISH} "Explorer context menu"
+LangString SecContextName ${LANG_ITALIAN} "Menu contestuale di Esplora file"
+LangString SecContextName ${LANG_GERMAN} "Explorer-Kontextmenü"
+
+LangString ContextMenuLabel ${LANG_RUSSIAN} "Конвертировать в ApriConverter"
+LangString ContextMenuLabel ${LANG_ENGLISH} "Convert with ApriConverter"
+LangString ContextMenuLabel ${LANG_ITALIAN} "Converti con ApriConverter"
+LangString ContextMenuLabel ${LANG_GERMAN} "Mit ApriConverter konvertieren"
+
+LangString DescSecApp ${LANG_RUSSIAN} "Приложение, FFmpeg, видеоплеер и компоненты загрузки."
+LangString DescSecApp ${LANG_ENGLISH} "Application, FFmpeg, video player and download components."
+LangString DescSecApp ${LANG_ITALIAN} "Applicazione, FFmpeg, lettore video e componenti di download."
+LangString DescSecApp ${LANG_GERMAN} "Anwendung, FFmpeg, Videoplayer und Download-Komponenten."
+
+LangString DescSecStart ${LANG_RUSSIAN} "Добавить ApriConverter в меню «Пуск» текущего пользователя."
+LangString DescSecStart ${LANG_ENGLISH} "Add ApriConverter to the current user's Start Menu."
+LangString DescSecStart ${LANG_ITALIAN} "Aggiungi ApriConverter al menu Start dell'utente corrente."
+LangString DescSecStart ${LANG_GERMAN} "ApriConverter zum Startmenü des aktuellen Benutzers hinzufügen."
+
+LangString DescSecDesktop ${LANG_RUSSIAN} "Добавить ярлык на рабочий стол текущего пользователя."
+LangString DescSecDesktop ${LANG_ENGLISH} "Add a shortcut to the current user's Desktop."
+LangString DescSecDesktop ${LANG_ITALIAN} "Aggiungi un collegamento sul desktop dell'utente corrente."
+LangString DescSecDesktop ${LANG_GERMAN} "Verknüpfung auf dem Desktop des aktuellen Benutzers hinzufügen."
+
+LangString DescSecContext ${LANG_RUSSIAN} "Добавить пункт «Конвертировать в ApriConverter» в меню правой кнопки для видео и аудио."
+LangString DescSecContext ${LANG_ENGLISH} "Add 'Convert with ApriConverter' to the right-click menu for video and audio files."
+LangString DescSecContext ${LANG_ITALIAN} "Aggiungi 'Converti con ApriConverter' al menu contestuale per video e audio."
+LangString DescSecContext ${LANG_GERMAN} "Fügt 'Mit ApriConverter konvertieren' zum Kontextmenü für Video- und Audiodateien hinzu."
+
+LangString MsgCloseApp ${LANG_RUSSIAN} "Закройте ApriConverter и повторите операцию."
+LangString MsgCloseApp ${LANG_ENGLISH} "Close ApriConverter and try again."
+LangString MsgCloseApp ${LANG_ITALIAN} "Chiudi ApriConverter e riprova."
+LangString MsgCloseApp ${LANG_GERMAN} "Schließen Sie ApriConverter und versuchen Sie es erneut."
+
+LangString MsgSetupRunning ${LANG_RUSSIAN} "Установка или удаление ApriConverter уже выполняется."
+LangString MsgSetupRunning ${LANG_ENGLISH} "ApriConverter setup or uninstallation is already running."
+LangString MsgSetupRunning ${LANG_ITALIAN} "L'installazione o la disinstallazione di ApriConverter è già in corso."
+LangString MsgSetupRunning ${LANG_GERMAN} "Die Installation oder Deinstallation von ApriConverter läuft bereits."
+
+LangString MsgNeedX64 ${LANG_RUSSIAN} "Требуется 64-битная Windows 10 или Windows 11."
+LangString MsgNeedX64 ${LANG_ENGLISH} "64-bit Windows 10 or Windows 11 is required."
+LangString MsgNeedX64 ${LANG_ITALIAN} "È richiesto Windows 10 o Windows 11 a 64 bit."
+LangString MsgNeedX64 ${LANG_GERMAN} "64-Bit Windows 10 oder Windows 11 ist erforderlich."
+
+LangString MsgNeedWin10 ${LANG_RUSSIAN} "Требуется Windows 10 или новее."
+LangString MsgNeedWin10 ${LANG_ENGLISH} "Windows 10 or newer is required."
+LangString MsgNeedWin10 ${LANG_ITALIAN} "È richiesto Windows 10 o versioni successive."
+LangString MsgNeedWin10 ${LANG_GERMAN} "Windows 10 oder neuer ist erforderlich."
+
+LangString MsgUninstallFirst ${LANG_RUSSIAN} "Сначала удалите существующую установку, чтобы выбрать другую папку."
+LangString MsgUninstallFirst ${LANG_ENGLISH} "Uninstall the existing installation first to choose a different folder."
+LangString MsgUninstallFirst ${LANG_ITALIAN} "Disinstalla prima l'installazione esistente per scegliere un'altra cartella."
+LangString MsgUninstallFirst ${LANG_GERMAN} "Deinstallieren Sie zuerst die bestehende Installation, um einen anderen Ordner zu wählen."
+
+LangString MsgEmptyFolder ${LANG_RUSSIAN} "Выберите пустую папку или папку существующей установки этой версии ApriConverter."
+LangString MsgEmptyFolder ${LANG_ENGLISH} "Choose an empty folder or an existing installation folder of this ApriConverter version."
+LangString MsgEmptyFolder ${LANG_ITALIAN} "Scegli una cartella vuota o la cartella di un'installazione esistente di questa versione di ApriConverter."
+LangString MsgEmptyFolder ${LANG_GERMAN} "Wählen Sie einen leeren Ordner oder den Ordner einer bestehenden Installation dieser ApriConverter-Version."
+
+LangString MsgForeignUninst ${LANG_RUSSIAN} "Этот деинсталлятор не принадлежит зарегистрированной установке."
+LangString MsgForeignUninst ${LANG_ENGLISH} "This uninstaller does not belong to the registered installation."
+LangString MsgForeignUninst ${LANG_ITALIAN} "Questo programma di disinstallazione non appartiene all'installazione registrata."
+LangString MsgForeignUninst ${LANG_GERMAN} "Dieses Deinstallationsprogramm gehört nicht zur registrierten Installation."
+
+LangString MsgMissingInstall ${LANG_RUSSIAN} "Не найдены сведения об этой установке ApriConverter."
+LangString MsgMissingInstall ${LANG_ENGLISH} "No installation metadata was found for this ApriConverter copy."
+LangString MsgMissingInstall ${LANG_ITALIAN} "Nessuna informazione trovata per questa installazione di ApriConverter."
+LangString MsgMissingInstall ${LANG_GERMAN} "Für diese ApriConverter-Installation wurden keine Daten gefunden."
 
 Var SetupMutex
 
-Section "ApriConverter (обязательно)" SecApp
+Section "$(SecAppName)" SecApp
   SectionIn RO
   SetShellVarContext current
   SetRegView 64
@@ -89,28 +179,39 @@ Section "ApriConverter (обязательно)" SecApp
   WriteRegDWORD HKCU "${UninstallKey}" "NoRepair" 1
 SectionEnd
 
-Section "Ярлык в меню «Пуск»" SecStart
+Section "$(SecStartName)" SecStart
   CreateDirectory "$SMPROGRAMS\ApriConverter 2 Preview"
   CreateShortcut "$SMPROGRAMS\ApriConverter 2 Preview\ApriConverter.lnk" "$INSTDIR\apriconverter.exe"
   WriteINIStr "$INSTDIR\apri-install.ini" "Shortcuts" "StartMenu" "1"
 SectionEnd
 
-Section /o "Ярлык на рабочем столе" SecDesktop
+Section /o "$(SecDesktopName)" SecDesktop
   CreateShortcut "$DESKTOP\ApriConverter 2 Preview.lnk" "$INSTDIR\apriconverter.exe"
   WriteINIStr "$INSTDIR\apri-install.ini" "Shortcuts" "Desktop" "1"
 SectionEnd
 
+Section /o "$(SecContextName)" SecContext
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\video\shell\${ContextVerb}" "" "$(ContextMenuLabel)"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\video\shell\${ContextVerb}" "Icon" '"$INSTDIR\apriconverter.exe",0'
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\video\shell\${ContextVerb}\command" "" '"$INSTDIR\apriconverter.exe" "%1"'
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\audio\shell\${ContextVerb}" "" "$(ContextMenuLabel)"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\audio\shell\${ContextVerb}" "Icon" '"$INSTDIR\apriconverter.exe",0'
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\audio\shell\${ContextVerb}\command" "" '"$INSTDIR\apriconverter.exe" "%1"'
+  WriteINIStr "$INSTDIR\apri-install.ini" "Shell" "ContextMenu" "1"
+SectionEnd
+
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecApp} "Приложение, FFmpeg, видеоплеер и компоненты загрузки."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecStart} "Добавить ApriConverter в меню «Пуск» текущего пользователя."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "Добавить ярлык на рабочий стол текущего пользователя."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecApp} "$(DescSecApp)"
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecStart} "$(DescSecStart)"
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "$(DescSecDesktop)"
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecContext} "$(DescSecContext)"
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 !macro CheckRunning
   System::Call 'kernel32::OpenMutexW(i 0x100000, i 0, w "Local\apriconverter.preview.running") p.r0'
   ${If} $0 != 0
     System::Call 'kernel32::CloseHandle(p r0)'
-    MessageBox MB_OK|MB_ICONINFORMATION "Закройте ApriConverter и повторите операцию." /SD IDOK
+    MessageBox MB_OK|MB_ICONINFORMATION "$(MsgCloseApp)" /SD IDOK
     SetErrorLevel 2
     Abort
   ${EndIf}
@@ -118,22 +219,23 @@ SectionEnd
   Pop $1
   StrCpy $SetupMutex $0
   ${If} $1 = 183
-    MessageBox MB_OK|MB_ICONINFORMATION "Установка или удаление ApriConverter уже выполняется." /SD IDOK
+    MessageBox MB_OK|MB_ICONINFORMATION "$(MsgSetupRunning)" /SD IDOK
     SetErrorLevel 2
     Abort
   ${EndIf}
 !macroend
 
 Function .onInit
+  !insertmacro MUI_LANGDLL_DISPLAY
   SetShellVarContext current
   SetRegView 64
   ${IfNot} ${RunningX64}
-    MessageBox MB_OK|MB_ICONSTOP "Требуется 64-битная Windows 10 или Windows 11." /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "$(MsgNeedX64)" /SD IDOK
     SetErrorLevel 2
     Abort
   ${EndIf}
   ${IfNot} ${AtLeastWin10}
-    MessageBox MB_OK|MB_ICONSTOP "Требуется Windows 10 или новее." /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "$(MsgNeedWin10)" /SD IDOK
     SetErrorLevel 2
     Abort
   ${EndIf}
@@ -153,7 +255,7 @@ Function CheckDirectory
   ${If} $4 != ""
   ${AndIf} $4 != $INSTDIR
     IfFileExists "$4\Uninstall.exe" 0 directory_registration_ok
-    MessageBox MB_OK|MB_ICONEXCLAMATION "Сначала удалите существующую установку, чтобы выбрать другую папку." /SD IDOK
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$(MsgUninstallFirst)" /SD IDOK
     SetErrorLevel 2
     Abort
   ${EndIf}
@@ -183,7 +285,7 @@ Function CheckDirectory
     ${If} $3 != "."
     ${AndIf} $3 != ".."
       FindClose $2
-      MessageBox MB_OK|MB_ICONEXCLAMATION "Выберите пустую папку или папку существующей установки этой версии ApriConverter." /SD IDOK
+      MessageBox MB_OK|MB_ICONEXCLAMATION "$(MsgEmptyFolder)" /SD IDOK
       SetErrorLevel 2
       Abort
     ${EndIf}
@@ -203,14 +305,14 @@ Function un.onInit
     GetFullPathName $1 "$1"
     GetFullPathName $2 "$INSTDIR"
     ${If} $1 != $2
-      MessageBox MB_OK|MB_ICONSTOP "Этот деинсталлятор не принадлежит зарегистрированной установке." /SD IDOK
+      MessageBox MB_OK|MB_ICONSTOP "$(MsgForeignUninst)" /SD IDOK
       SetErrorLevel 2
       Abort
     ${EndIf}
   ${EndIf}
   ReadINIStr $0 "$INSTDIR\apri-install.ini" "Setup" "ProductKey"
   ${If} $0 != "${ProductKey}"
-    MessageBox MB_OK|MB_ICONSTOP "Не найдены сведения об этой установке ApriConverter." /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "$(MsgMissingInstall)" /SD IDOK
     SetErrorLevel 2
     Abort
   ${EndIf}
@@ -228,6 +330,11 @@ Section "Uninstall"
   ${If} $0 == "1"
     Delete "$SMPROGRAMS\ApriConverter 2 Preview\ApriConverter.lnk"
     RMDir "$SMPROGRAMS\ApriConverter 2 Preview"
+  ${EndIf}
+  ReadINIStr $0 "$INSTDIR\apri-install.ini" "Shell" "ContextMenu"
+  ${If} $0 == "1"
+    DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\video\shell\${ContextVerb}"
+    DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\audio\shell\${ContextVerb}"
   ${EndIf}
   !include "${GeneratedDir}\uninstall-files.nsh"
   Delete "$INSTDIR\apri-install.ini"

@@ -115,18 +115,18 @@ public partial class FileOptionsEditor : ObservableObject, IDisposable
     [ObservableProperty] private string error = "";
     public bool IsVideo => !UnifiedMediaEngine.IsAudioFormat(Format);
     public bool IsTranscoding => Format != 1;
-    public bool IsSizeMode => IsVideo && IsTranscoding && Mode == 1;
-    public bool IsQualityMode => IsVideo && IsTranscoding && Mode == 0;
+    public bool IsSizeMode => IsVideo && IsTranscoding && !UnifiedMediaEngine.IsAnimatedFormat(Format) && Mode == 1;
+    public bool IsQualityMode => IsVideo && IsTranscoding && (UnifiedMediaEngine.IsAnimatedFormat(Format) || Mode == 0);
     public bool CanAdjustVideo => IsVideo && IsTranscoding;
     private bool Advanced => EncodeRules.UsesExtendedPipeline(Format, Resolution, FrameRate, Preset, Autopilot);
-    public bool IsEncoderFixed => PreserveHdr10 || IsSizeMode && !Advanced || IsQualityMode && Advanced;
+    public bool IsEncoderFixed => PreserveHdr10;
     public string EncoderNote => PreserveHdr10 ? "HDR10 · HEVC/AV1 10-bit · только CPU; HLG и Dolby Vision не поддерживаются"
-        : IsSizeMode && !Advanced
+        : IsSizeMode && !Advanced && (Encoder?.Id == "libx264" || Encoder == null)
         ? "CPU · два прохода для точного размера (до +5%)"
-        : IsSizeMode && Advanced
-            ? "Однопроходный битрейт · цель приблизительная"
-            : IsQualityMode && Advanced
-                ? "CPU · режим постоянного качества"
+        : IsSizeMode && !Advanced
+            ? "GPU · однопроходный VBR. Размер приблизительный (точность ниже, чем у двух проходов CPU)."
+            : IsSizeMode && Advanced
+                ? "Однопроходный битрейт · цель приблизительная"
                 : "При недоступном GPU используется CPU fallback";
     public bool CanSample => HasItem && IsTranscoding && IsIdle;
     public bool HasError => Error.Length != 0;
@@ -265,6 +265,7 @@ public partial class FileOptionsEditor : ObservableObject, IDisposable
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException) { Error = e.Message; }
     }
+    partial void OnEncoderChanged(EncoderChoice? value) => OnPropertyChanged(nameof(EncoderNote));
     partial void OnErrorChanged(string value) => OnPropertyChanged(nameof(HasError));
     private void OwnerChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) { if (e.PropertyName == nameof(MainViewModel.IsBusy)) { OnPropertyChanged(nameof(IsIdle)); OnPropertyChanged(nameof(CanSample)); } }
     public void Dispose()

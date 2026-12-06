@@ -76,4 +76,31 @@ public sealed class PresetStore(string path)
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }
+
+    public static void ExportTo(string destinationPath, IReadOnlyList<EncodingPreset> presets)
+    {
+        if (string.IsNullOrWhiteSpace(destinationPath) || !Path.IsPathFullyQualified(destinationPath)
+            || !Path.GetExtension(destinationPath).Equals(".json", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Выберите путь .json для экспорта пресетов.");
+        var catalog = new PresetCatalog(1, presets);
+        Validate(catalog);
+        var fullPath = Path.GetFullPath(destinationPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        var temporary = fullPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try {
+            File.WriteAllText(temporary, JsonSerializer.Serialize(catalog, new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temporary, fullPath, true);
+        } finally { if (File.Exists(temporary)) File.Delete(temporary); }
+    }
+
+    public static IReadOnlyList<EncodingPreset> ImportFrom(string sourcePath)
+    {
+        if (string.IsNullOrWhiteSpace(sourcePath) || !Path.IsPathFullyQualified(sourcePath) || !File.Exists(sourcePath))
+            throw new FileNotFoundException("Файл пресетов не найден.", sourcePath);
+        using var stream = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        if (stream.Length > 1_048_576) throw new JsonException("Библиотека пресетов превышает 1 МиБ.");
+        var catalog = JsonSerializer.Deserialize<PresetCatalog>(stream) ?? throw new JsonException("Пустая библиотека пресетов.");
+        Validate(catalog);
+        return catalog.Presets;
+    }
 }

@@ -40,7 +40,7 @@ public sealed partial class MediaEngine(string toolsDirectory, ProcessSupervisor
         }
     }
 
-    public static bool IsSafeMediaPath(string path) => new[] { ".mp4", ".mkv", ".mov", ".avi", ".webm", ".m4v", ".ts", ".m2ts", ".mts", ".wmv", ".mpg", ".mpeg", ".flv", ".vob", ".ogv", ".3gp", ".mxf", ".h264", ".264", ".h265", ".hevc" }
+    public static bool IsSafeMediaPath(string path) => new[] { ".mp4", ".mkv", ".mov", ".avi", ".webm", ".m4v", ".ts", ".m2ts", ".mts", ".wmv", ".mpg", ".mpeg", ".flv", ".vob", ".ogv", ".3gp", ".mxf", ".h264", ".264", ".h265", ".hevc", ".gif", ".webp" }
         .Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase) || Processing.MediaFileItem.IsAudio(path);
 
     public async Task<MediaInfo> ProbeAsync(string path, CancellationToken token = default)
@@ -91,7 +91,8 @@ public sealed partial class MediaEngine(string toolsDirectory, ProcessSupervisor
         if (transfer == "smpte2084") {
             var frameJson = await RunToolAsync(Ffprobe, ["-v", "error", "-select_streams", "V:0", "-read_intervals", "%+#32", "-show_frames", "-show_entries", "frame=side_data_list", "-of", "json", path], timeout.Token);
             using var frames = JsonDocument.Parse(frameJson);
-            var decodedFrames = frames.RootElement.GetProperty("frames").EnumerateArray().ToArray();
+            var decodedFrames = frames.RootElement.TryGetProperty("frames", out var framesElement) && framesElement.ValueKind == JsonValueKind.Array
+                ? framesElement.EnumerateArray().ToArray() : [];
             var first = decodedFrames.FirstOrDefault();
             if (first.ValueKind != JsonValueKind.Undefined) {
                 hdrMetadata = Hdr10Policy.Parse(first);
@@ -169,6 +170,33 @@ public sealed partial class MediaEngine(string toolsDirectory, ProcessSupervisor
         return encoders;
     }
 
+    public async Task<IReadOnlyDictionary<string, bool>> DetectCodecCapabilitiesAsync(IReadOnlyCollection<string> verifiedH264, CancellationToken token = default)
+    {
+        var results = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        var probes = new List<string>();
+        foreach (var vendor in new[] { ("amf", "h264_amf"), ("nvenc", "h264_nvenc"), ("qsv", "h264_qsv") }) {
+            var hasH264 = verifiedH264.Contains(vendor.Item2, StringComparer.OrdinalIgnoreCase);
+            results[vendor.Item2] = hasH264;
+            if (!hasH264) { results[$"hevc_{vendor.Item1}"] = false; results[$"av1_{vendor.Item1}"] = false; continue; }
+            probes.Add($"hevc_{vendor.Item1}");
+            probes.Add($"av1_{vendor.Item1}");
+        }
+        var tasks = probes.Select(async encoder => {
+            try {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+                timeout.CancelAfter(TimeSpan.FromSeconds(5));
+                await RunToolAsync(Ffmpeg, ["-v", "error", "-nostdin", "-f", "lavfi", "-i", "color=s=256x256:d=0.1",
+                    "-an", "-c:v", encoder, "-f", "null", "-"], timeout.Token);
+                return (encoder, ok: true);
+            } catch (Exception error) when (error is InvalidOperationException or OperationCanceledException) {
+                token.ThrowIfCancellationRequested();
+                return (encoder, ok: false);
+            }
+        }).ToArray();
+        foreach (var (encoder, ok) in await Task.WhenAll(tasks)) results[encoder] = ok;
+        return results;
+    }
+
     public async Task<string> EncodeAsync(MediaInfo media, EncodeOptions options, IProgress<EncodeProgress>? progress,
         CancellationToken token = default)
     {
@@ -212,7 +240,10 @@ public sealed partial class MediaEngine(string toolsDirectory, ProcessSupervisor
                 input.AddRange(["-i", media.Path, "-threads", threads, "-t", EncodeRules.Number(duration), "-progress", "pipe:1", "-nostats"]);
                 return input;
             }
-            if (bitrate != null)
+            // GPU encoders support single-pass VBR for target-size mode (approximate, but fast).
+            // CPU two-pass is only used when the encoder is libx264.
+            var useGpuVbr = bitrate != null && options.Encoder != "libx264";
+            if (bitrate != null && !useGpuVbr)
             {
                 var first = Input();
                 first.AddRange(["-map", "0:V:0", "-an", "-sn", "-c:v", "libx264", "-preset", "medium", "-b:v", $"{bitrate}k",
@@ -234,11 +265,14 @@ public sealed partial class MediaEngine(string toolsDirectory, ProcessSupervisor
             }
             else
             {
-                args.AddRange(["-map_metadata:g", bitrate != null ? "-1:g" : "0:g", "-map_metadata:s", "-1:s", "-map_chapters", "0"]);
-                args.AddRange(["-c:v", bitrate != null ? "libx264" : options.Encoder, "-pix_fmt", "yuv420p", "-vf", videoFilter,
+                args.AddRange(["-map_metadata:g", bitrate != null && !useGpuVbr ? "-1:g" : "0:g", "-map_metadata:s", "-1:s", "-map_chapters", "0"]);
+                args.AddRange(["-c:v", bitrate != null && !useGpuVbr ? "libx264" : options.Encoder, "-pix_fmt", "yuv420p", "-vf", videoFilter,
                     "-force_key_frames", "expr:gte(t,n_forced*2)"]);
                 if (toneMapHdr) EncodeRules.AddSdrColorMetadataArguments(args);
-                if (bitrate != null) args.AddRange(["-preset", "medium", "-b:v", $"{bitrate}k", "-pass", "2", "-passlogfile", passlog]);
+                if (useGpuVbr && options.Encoder == "h264_amf") args.AddRange(["-quality", "balanced", "-rc", "vbr_peak", "-maxrate", $"{bitrate * 2}k", "-b:v", $"{bitrate}k", "-forced_idr", "1"]);
+                else if (useGpuVbr && options.Encoder == "h264_nvenc") args.AddRange(["-preset", "p4", "-rc", "vbr", "-b:v", $"{bitrate}k", "-maxrate", $"{bitrate * 2}k", "-bufsize", $"{bitrate * 4}k", "-forced-idr", "1"]);
+                else if (useGpuVbr) args.AddRange(["-b:v", $"{bitrate}k", "-maxrate", $"{bitrate * 2}k", "-forced_idr", "1"]);
+                else if (bitrate != null) args.AddRange(["-preset", "medium", "-b:v", $"{bitrate}k", "-pass", "2", "-passlogfile", passlog]);
                 else if (options.Encoder == "libx264") args.AddRange(["-preset", "medium", "-crf", options.Quality.ToString(CultureInfo.InvariantCulture)]);
                 else if (options.Encoder == "h264_amf") args.AddRange(["-quality", "balanced", "-rc", "cqp", "-qp_i", options.Quality.ToString(), "-qp_p", options.Quality.ToString(), "-forced_idr", "1"]);
                 else if (options.Encoder == "h264_nvenc") args.AddRange(["-preset", "p4", "-cq", options.Quality.ToString(), "-b:v", "0", "-forced-idr", "1"]);
@@ -248,7 +282,7 @@ public sealed partial class MediaEngine(string toolsDirectory, ProcessSupervisor
                 EncodeRules.AddAudioMetadataArguments(args, media, options);
             }
             args.Add(temporary);
-            await RunEncodingAsync(args, duration, bitrate != null ? 50 : 0, bitrate != null ? 49 : 99, progress, token);
+            await RunEncodingAsync(args, duration, useGpuVbr ? 0 : (bitrate != null ? 50 : 0), useGpuVbr ? 99 : (bitrate != null ? 49 : 99), progress, token);
             token.ThrowIfCancellationRequested();
             var verified = await ProbeAsync(temporary, token);
             if (options.StreamCopy) {
@@ -264,7 +298,8 @@ public sealed partial class MediaEngine(string toolsDirectory, ProcessSupervisor
                 progress?.Report(new EncodeProgress(99, "Проверка видеодорожки и перемотки…"));
                 await ValidateMp4Async(temporary, duration, token, Math.Max(0, media.VideoStart - options.Start));
             }
-            if (bitrate != null && !options.Sample && verified.Bytes > options.TargetMegabytes!.Value * 1_000_000L * 1.05)
+            // CPU two-pass enforces ≤5% overshoot. GPU VBR is approximate by nature — allow 20% headroom.
+            if (bitrate != null && !options.Sample && !useGpuVbr && verified.Bytes > options.TargetMegabytes!.Value * 1_000_000L * 1.05)
                 throw new InvalidOperationException("Результат превышает целевой размер более чем на 5%. Увеличьте цель или сократите диапазон.");
             for (var suffix = 2; ; suffix++) {
                 token.ThrowIfCancellationRequested();

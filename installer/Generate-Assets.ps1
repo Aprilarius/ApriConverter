@@ -27,13 +27,25 @@ function PaintLogo([Drawing.Graphics]$g,[int]$size) {
 }
 
 # Multi-resolution ICO used by Setup, Explorer, Start menu, and the executable.
+$masterPng = Join-Path $OutputDirectory 'apriconverter-icon.png'
+$masterBitmap = if (Test-Path -LiteralPath $masterPng) { [Drawing.Bitmap]::new($masterPng) } else { $null }
 $iconPath=Join-Path $OutputDirectory 'apriconverter.ico'
 $icon=[IO.BinaryWriter]::new([IO.File]::Create($iconPath))
 try {
     $sizes=@(16,24,32,48,64,128,256); $images=@()
     foreach($size in $sizes) {
         $bitmap=[Drawing.Bitmap]::new($size,$size)
-        $g=[Drawing.Graphics]::FromImage($bitmap); PaintLogo $g $size
+        $g=[Drawing.Graphics]::FromImage($bitmap)
+        if ($masterBitmap) {
+            $g.SmoothingMode = 'AntiAlias'
+            $g.InterpolationMode = 'HighQualityBicubic'
+            $g.PixelOffsetMode = 'HighQuality'
+            $g.CompositingQuality = 'HighQuality'
+            $g.Clear([Drawing.Color]::Transparent)
+            $g.DrawImage($masterBitmap, 0, 0, $size, $size)
+        } else {
+            PaintLogo $g $size
+        }
         $memory=[IO.MemoryStream]::new(); $bitmap.Save($memory,[Drawing.Imaging.ImageFormat]::Png)
         $images+= ,$memory.ToArray(); $memory.Dispose(); $g.Dispose(); $bitmap.Dispose()
     }
@@ -47,7 +59,10 @@ try {
         $offset+=$images[$i].Length
     }
     foreach($bytes in $images) { $icon.Write([byte[]]$bytes) }
-} finally { $icon.Dispose() }
+} finally {
+    $icon.Dispose()
+    if ($masterBitmap) { $masterBitmap.Dispose() }
+}
 
 Write-Output "Created multi-size application icon in $OutputDirectory"
 

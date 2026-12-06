@@ -33,8 +33,8 @@ public partial class MainViewModel
                 if (options.PreserveHdr10 && !UnifiedMediaEngine.IsAudioFormat(options.Format)) return "HDR10 · 10-bit · CPU";
                 if (UnifiedMediaEngine.IsAudioFormat(options.Format)) return "Аудио · CPU";
                 var extended = EncodeRules.UsesExtendedPipeline(options);
-                if (!extended && options.TargetMegabytes != null) return "CPU · два прохода";
-                if (extended && options.TargetMegabytes == null) return "CPU · режим качества";
+                var resolved = ResolveRuntimeEncoder(options);
+                if (!extended && options.TargetMegabytes != null && resolved.Encoder == "libx264") return "CPU · два прохода";
                 return "Выбор: " + (Encoders.FirstOrDefault(e => e.Id == options.Encoder)?.Label ?? options.Encoder);
             } catch (ArgumentException) { return "Проверьте параметры"; }
         }

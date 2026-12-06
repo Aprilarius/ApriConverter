@@ -28,7 +28,7 @@ public partial class SubtitleBurnEditor : ObservableObject, IDisposable
     [ObservableProperty] private string samplePath="";
     public bool CanEdit=>!disposed&&!IsWorking&&owner.IsIdle;
     public bool CanAnalyze=>CanEdit&&!string.IsNullOrWhiteSpace(ExternalSrt)&&owner.ActiveEditor?.IsDirty!=true;
-    public bool CanSave=>CanAnalyze&&plan!=null&&applied==owner.GetFileOptions(item);
+    public bool CanSave => CanAnalyze && plan != null && TryGetFileOptions(out var current) && applied == current;
     public bool HasResult=>CanEdit&&File.Exists(ResultPath);
     partial void OnResultPathChanged(string value)=>Refresh();
     [RelayCommand] private void PreviewResult(){if(HasResult&&owner.PreviewSubtitleBurn(item,ResultPath,false))CloseRequested?.Invoke(this,EventArgs.Empty);}
@@ -39,17 +39,22 @@ public partial class SubtitleBurnEditor : ObservableObject, IDisposable
     private void Refresh(){foreach(var n in new[]{nameof(CanEdit),nameof(CanAnalyze),nameof(CanSave),nameof(CanPreview),nameof(HasResult),nameof(Summary)})OnPropertyChanged(n);}
     private void Invalidate(){revision++;plan=null;applied=null;SamplePath="";Refresh();}
     partial void OnExternalSrtChanged(string value)=>Invalidate();partial void OnExcludeEmbeddedChanged(bool value)=>Invalidate();partial void OnIsWorkingChanged(bool value)=>Refresh();partial void OnSamplePathChanged(string value)=>Refresh();
+    private bool TryGetFileOptions(out EncodeOptions? options)
+    {
+        try { options = owner.GetFileOptions(item); return true; }
+        catch (ArgumentException) { options = null; return false; }
+    }
     private EncodeOptions Options(bool sample){var options=owner.GetFileOptions(item);return options with{Sample=sample,DropSubtitles=options.DropSubtitles||ExcludeEmbedded};}
     [RelayCommand] private async Task AnalyzeAsync()
     {
-        if(!CanAnalyze)return;plan=null;applied=null;var current=revision;var original=owner.GetFileOptions(item);var options=Options(false);IsWorking=true;
-        try{var result=await owner.RunLosslessOperationAsync(token=>service.AnalyzeAsync(item.Media.Path,ExternalSrt,options,token));if(disposed||current!=revision||original!=owner.GetFileOptions(item))throw new InvalidOperationException("Параметры изменились во время проверки. Проверьте состав ещё раз.");plan=result;applied=original;Message="Проверьте пробу перед сохранением. Видео будет перекодировано, исходник и обычный профиль сохранятся.";}
+        if(!CanAnalyze)return;plan=null;applied=null;var current=revision;IsWorking=true;
+        try{var original=owner.GetFileOptions(item);var options=Options(false);var result=await owner.RunLosslessOperationAsync(token=>service.AnalyzeAsync(item.Media.Path,ExternalSrt,options,token));if(disposed||current!=revision||original!=owner.GetFileOptions(item))throw new InvalidOperationException("Параметры изменились во время проверки. Проверьте состав ещё раз.");plan=result;applied=original;Message="Проверьте пробу перед сохранением. Видео будет перекодировано, исходник и обычный профиль сохранятся.";}
         catch(OperationCanceledException){Message="Проверка отменена.";}catch(Exception e)when(Expected(e)){Message=e.Message;}finally{IsWorking=false;Refresh();}
     }
     [RelayCommand] private async Task SampleAsync()
     {
-        if(!CanAnalyze)return;var options=Options(true);var srt=ExternalSrt;IsWorking=true;
-        try{SamplePath=await owner.RunLosslessOperationAsync(async token=>{var preview=await service.AnalyzeAsync(item.Media.Path,srt,options,token);return await service.ExportAsync(preview,owner.OutputFolder,new InlineProgress<EncodeProgress>(p=>Message=p.Detail),token);});Message="Проба наложения готова. Откройте её и проверьте текст, положение и время.";}
+        if(!CanAnalyze)return;var srt=ExternalSrt;IsWorking=true;
+        try{var options=Options(true);SamplePath=await owner.RunLosslessOperationAsync(async token=>{var preview=await service.AnalyzeAsync(item.Media.Path,srt,options,token);return await service.ExportAsync(preview,owner.OutputFolder,new InlineProgress<EncodeProgress>(p=>Message=p.Detail),token);});Message="Проба наложения готова. Откройте её и проверьте текст, положение и время.";}
         catch(OperationCanceledException){Message="Операция отменена. Незавершённый файл не опубликован.";}catch(Exception e)when(Expected(e)){Message=e.Message;}finally{IsWorking=false;Refresh();}
     }
     [RelayCommand] private async Task SaveAsync()

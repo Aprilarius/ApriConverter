@@ -9,7 +9,7 @@ namespace Apriconverter.Desktop;
 public partial class MainViewModel
 {
     private PresetStore? presetStore;
-    public IReadOnlyList<BuiltInPreset> PurposePresets => BuiltInPresets.All;
+    public IReadOnlyList<BuiltInPreset> PurposePresets => BuiltInPresets.Extended;
     [ObservableProperty] private BuiltInPreset? selectedPurposePreset = BuiltInPresets.All[0];
     [ObservableProperty] private string purposeTarget = "";
     public bool PurposeNeedsTarget => SelectedPurposePreset?.NeedsTarget == true;
@@ -92,5 +92,31 @@ public partial class MainViewModel
         PresetMessage = "Пресет загружен в черновик текущей области. Проверьте и нажмите «Применить»."
             + (encoderAvailable ? "" : " Сохранённый кодировщик недоступен: выбран CPU.");
         WorkspaceSection = 1;
+    }
+    public void ExportPresetsTo(string path)
+    {
+        if (released || IsBusy) return;
+        try {
+            PresetStore.ExportTo(path, SavedPresets.ToArray());
+            PresetMessage = $"Пресеты экспортированы: {SavedPresets.Count}";
+        } catch (Exception e) when (IsPresetError(e)) { PresetMessage = e.Message; }
+    }
+    public void ImportPresetsFrom(string path)
+    {
+        if (released || IsBusy) return;
+        try {
+            var imported = PresetStore.ImportFrom(path);
+            var existingNames = new HashSet<string>(SavedPresets.Select(p => p.Name), StringComparer.OrdinalIgnoreCase);
+            var merged = SavedPresets.ToList();
+            var added = 0;
+            foreach (var preset in imported) {
+                if (merged.Count >= PresetStore.MaximumCount) break;
+                if (!existingNames.Add(preset.Name)) continue;
+                merged.Add(preset with { Id = Guid.NewGuid() });
+                added++;
+            }
+            if (added == 0) { PresetMessage = "Новых пресетов для импорта не найдено."; return; }
+            if (SavePresets(merged, merged[^1].Id)) PresetMessage = $"Импортировано пресетов: {added}";
+        } catch (Exception e) when (IsPresetError(e)) { PresetMessage = e.Message; }
     }
 }

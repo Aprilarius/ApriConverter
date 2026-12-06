@@ -39,15 +39,22 @@ public partial class App : Application
             }
             var activation = Program.Instance is { } instance ? new LaunchRequestHandler(instance, window, vm) : null;
             var activationTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-            activationTimer.Tick += async (_, _) => { if (activation != null) await activation.ProcessPendingAsync(); };
+            activationTimer.Tick += async (_, _) => {
+                if (activation == null) return;
+                try { await activation.ProcessPendingAsync(); }
+                catch (Exception error) when (error is not ObjectDisposedException and not InvalidOperationException) { vm.Status = error.Message; }
+                catch (Exception) { }
+            };
             if (activation != null) activationTimer.Start();
             window.Closed += (_, _) => activationTimer.Stop();
             var initializationStarted = false;
             desktop.MainWindow.Opened += async (_, _) => {
                 if (initializationStarted) return;
                 initializationStarted = true;
-                await vm.InitializeAsync(desktop.Args ?? []);
-                if (activation != null) activation.Initialized = true;
+                try {
+                    await vm.InitializeAsync(desktop.Args ?? []);
+                    if (activation != null) activation.Initialized = true;
+                } catch (Exception error) { vm.Status = error.Message; }
             };
         }
         base.OnFrameworkInitializationCompleted();

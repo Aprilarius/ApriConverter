@@ -76,8 +76,16 @@ public sealed class HardwareAccelerationService
 
             foreach (var subKeyName in root.GetSubKeyNames())
             {
-                using var adapterKey = root.OpenSubKey(subKeyName);
-                var name = adapterKey?.GetValue("DriverDesc") as string;
+                string? name;
+                try
+                {
+                    using var adapterKey = root.OpenSubKey(subKeyName);
+                    name = adapterKey?.GetValue("DriverDesc") as string;
+                }
+                catch (Exception error) when (error is System.Security.SecurityException or UnauthorizedAccessException)
+                {
+                    continue;
+                }
                 if (string.IsNullOrWhiteSpace(name))
                 {
                     continue;

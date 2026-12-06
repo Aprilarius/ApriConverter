@@ -32,7 +32,7 @@ internal static class PurposePresetUiChecks
             foreach (var theme in new[] { "Тёмная", "Светлая" }) {
                 vm.ThemeChoice = theme; window.Width = 620; window.Height = 480;
                 window.GetVisualDescendants().OfType<ScrollViewer>().First().Offset = default; Dispatcher.UIThread.RunJobs();
-                check(window.FindControl<ComboBox>("PurposePresetBox")!.ItemCount == 3 && window.FindControl<TextBox>("PurposeTargetInput")!.IsVisible, "purpose_compact_controls_" + theme);
+                check(window.FindControl<ComboBox>("PurposePresetBox")!.ItemCount == 8 && window.FindControl<TextBox>("PurposeTargetInput")!.IsVisible, "purpose_compact_controls_" + theme);
                 using var frame = window.CaptureRenderedFrame()!; frame.Save(Path.Combine(folder, theme == "Тёмная" ? "purpose-dark.png" : "purpose-light.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
             }
         } finally { window.Close(); vm.ReleaseResources(); }

@@ -19,10 +19,44 @@ public sealed class ProcessSupervisor
             else if (paused) Suspend(process);
         }
     }
-    public void Pause() { lock (sync) { if (paused) return; paused = true; foreach (var p in processes.Values) Suspend(p); } }
-    public void Resume() { lock (sync) { if (!paused) return; paused = false; foreach (var p in processes.Values) Resume(p); } }
-    private static void Suspend(Process p) { try { if (OperatingSystem.IsWindows() && !p.HasExited) _ = NtSuspendProcess(p.Handle); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { } }
-    private static void Resume(Process p) { try { if (OperatingSystem.IsWindows() && !p.HasExited) _ = NtResumeProcess(p.Handle); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { } }
+    public void Pause()
+    {
+        lock (sync) {
+            if (paused) return;
+            paused = true;
+            List<int>? stale = null;
+            foreach (var (id, p) in processes) { if (!Suspend(p)) (stale ??= []).Add(id); }
+            if (stale != null) foreach (var id in stale) processes.Remove(id);
+        }
+    }
+    public void Resume()
+    {
+        lock (sync) {
+            if (!paused) return;
+            paused = false;
+            List<int>? stale = null;
+            foreach (var (id, p) in processes) { if (!Resume(p)) (stale ??= []).Add(id); }
+            if (stale != null) foreach (var id in stale) processes.Remove(id);
+        }
+    }
+    private static bool Suspend(Process p)
+    {
+        try {
+            if (p.HasExited) return false;
+            if (OperatingSystem.IsWindows()) _ = NtSuspendProcess(p.Handle);
+            return true;
+        } catch (Exception e) when (e is ObjectDisposedException or InvalidOperationException) { return false; }
+        catch (System.ComponentModel.Win32Exception) { return true; }
+    }
+    private static bool Resume(Process p)
+    {
+        try {
+            if (p.HasExited) return false;
+            if (OperatingSystem.IsWindows()) _ = NtResumeProcess(p.Handle);
+            return true;
+        } catch (Exception e) when (e is ObjectDisposedException or InvalidOperationException) { return false; }
+        catch (System.ComponentModel.Win32Exception) { return true; }
+    }
     [DllImport("ntdll.dll")] private static extern int NtSuspendProcess(nint handle);
     [DllImport("ntdll.dll")] private static extern int NtResumeProcess(nint handle);
 }

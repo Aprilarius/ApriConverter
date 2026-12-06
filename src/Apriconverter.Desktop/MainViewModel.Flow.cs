@@ -18,7 +18,9 @@ public partial class MainViewModel
         get
         {
             var hint = !EncodeRules.UsesExtendedPipeline(SelectedFormat, Resolution, FrameRate, Preset, Autopilot)
-                ? "Сжатие MP4 · H.264 выполняется в 2 прохода на CPU (допуск размера до +5%)."
+                ? (IsGpuVbr
+                    ? "GPU · однопроходный VBR. Размер приблизительный; точность ниже, чем у двух проходов CPU."
+                    : "Сжатие MP4 · H.264 выполняется в 2 прохода на CPU (допуск размера до +5%).")
                 : "Цель приблизительная (однопроходный битрейт); итоговый размер появится после экспорта.";
             return Files.Any(f => f.Profile != null) ? hint + " Собственные профили файлов сохраняются." : hint;
         }
@@ -47,7 +49,7 @@ public partial class MainViewModel
                 var defaults = Options(false);
                 return Files.Count(item => {
                     var own = EffectiveOptions(item, defaults);
-                    return !own.StreamCopy && !UnifiedMediaEngine.IsAudioFormat(own.Format) && item.Media.SubtitleTracks > 0 && !own.DropSubtitles;
+                    return !own.StreamCopy && !UnifiedMediaEngine.IsAudioFormat(own.Format) && !UnifiedMediaEngine.IsAnimatedFormat(own.Format) && item.Media.SubtitleTracks > 0 && !own.DropSubtitles;
                 });
             }
             catch (ArgumentException) { return 0; }
@@ -65,13 +67,13 @@ public partial class MainViewModel
                     var own = EffectiveOptions(item, defaults);
                     EncodeRules.EnsureAudioAllowed(item.Media, own);
                     var duration = EncodeRules.Duration(item.Media, own);
-                    if (!own.StreamCopy && !UnifiedMediaEngine.IsAudioFormat(own.Format))
+                    if (!own.StreamCopy && !UnifiedMediaEngine.IsAudioFormat(own.Format) && !UnifiedMediaEngine.IsAnimatedFormat(own.Format))
                     {
                         if (own.TargetMegabytes is int mb) EncodeRules.TargetVideoBitrate(mb, duration, EncodeRules.OutputAudioTracks(item.Media, own), EncodeRules.AudioBitrate(own));
                         EncodeRules.EnsureHdrAllowed(item.Media, own);
                     }
                 }
-                var subtitleCount = items.Count(item => { var own = EffectiveOptions(item, defaults); return !own.StreamCopy && !UnifiedMediaEngine.IsAudioFormat(own.Format) && item.Media.SubtitleTracks > 0 && !own.DropSubtitles; });
+                var subtitleCount = items.Count(item => { var own = EffectiveOptions(item, defaults); return !own.StreamCopy && !UnifiedMediaEngine.IsAudioFormat(own.Format) && !UnifiedMediaEngine.IsAnimatedFormat(own.Format) && item.Media.SubtitleTracks > 0 && !own.DropSubtitles; });
                 if (subtitleCount > 0)
                 {
                     return subtitleCount == 1
