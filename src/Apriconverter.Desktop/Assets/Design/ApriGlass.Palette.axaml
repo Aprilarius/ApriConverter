@@ -1,45 +1,44 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"><ResourceDictionary.ThemeDictionaries>
 <ResourceDictionary x:Key="Dark">
-<SolidColorBrush x:Key="AG.CanvasBrush" Color="#101418"/>
-<SolidColorBrush x:Key="AG.PanelBrush" Color="#1D242B"/>
-<SolidColorBrush x:Key="AG.RaisedBrush" Color="#29313A"/>
-<SolidColorBrush x:Key="AG.FieldBrush" Color="#171D23"/>
-<SolidColorBrush x:Key="AG.TextBrush" Color="#F3F6FB"/>
-<SolidColorBrush x:Key="AG.SecondaryBrush" Color="#B8C2CF"/>
-<SolidColorBrush x:Key="AG.MutedBrush" Color="#9AA9BA"/>
-<SolidColorBrush x:Key="AG.LineBrush" Color="#465363"/>
+<SolidColorBrush x:Key="AG.CanvasBrush" Color="#0C0F14"/>
+<SolidColorBrush x:Key="AG.PanelBrush" Color="#161B22"/>
+<SolidColorBrush x:Key="AG.RaisedBrush" Color="#202731"/>
+<SolidColorBrush x:Key="AG.FieldBrush" Color="#10141A"/>
+<SolidColorBrush x:Key="AG.TextBrush" Color="#F2F5FA"/>
+<SolidColorBrush x:Key="AG.SecondaryBrush" Color="#9BA7B8"/>
+<SolidColorBrush x:Key="AG.MutedBrush" Color="#7D8A9C"/>
+<SolidColorBrush x:Key="AG.LineBrush" Color="#2B3442"/>
 <SolidColorBrush x:Key="AG.AccentBrush" Color="#5B9DFF"/>
 <SolidColorBrush x:Key="AG.OnAccentBrush" Color="#FFFFFF"/>
-<SolidColorBrush x:Key="AG.SelectedBrush" Color="#223B5E"/>
+<SolidColorBrush x:Key="AG.SelectedBrush" Color="#1C314F"/>
 <SolidColorBrush x:Key="AG.SuccessBrush" Color="#7CD8A3"/>
 <SolidColorBrush x:Key="AG.WarningBrush" Color="#FFD08A"/>
-<SolidColorBrush x:Key="AG.DangerBrush" Color="#FF9DAE"/>
-<SolidColorBrush x:Key="AG.EdgeBrush" Color="#38FFFFFF"/>
-<LinearGradientBrush x:Key="AG.PrimaryGradient" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#2C6BCA"/><GradientStop Offset="1" Color="#154FA8"/></LinearGradientBrush>
-<LinearGradientBrush x:Key="AG.PrimaryHoverGradient" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#3273D4"/><GradientStop Offset="1" Color="#1B58B6"/></LinearGradientBrush>
-<LinearGradientBrush x:Key="AG.PrimaryPressedGradient" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#205AB3"/><GradientStop Offset="1" Color="#12458E"/></LinearGradientBrush>
-<LinearGradientBrush x:Key="AG.PanelGradient" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#F02B3239"/><GradientStop Offset="1" Color="#F0191F25"/></LinearGradientBrush>
+<SolidColorBrush x:Key="AG.DangerBrush" Color="#FF8FA3"/>
+<LinearGradientBrush x:Key="AG.EdgeBrush" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#26FFFFFF"/><GradientStop Offset="1" Color="#0CFFFFFF"/></LinearGradientBrush>
+<LinearGradientBrush x:Key="AG.PrimaryGradient" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#3474D6"/><GradientStop Offset="1" Color="#215AB4"/></LinearGradientBrush>
+<LinearGradientBrush x:Key="AG.PrimaryHoverGradient" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#3F80E2"/><GradientStop Offset="1" Color="#2964C2"/></LinearGradientBrush>
+<LinearGradientBrush x:Key="AG.PrimaryPressedGradient" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#2661BD"/><GradientStop Offset="1" Color="#1B4D9D"/></LinearGradientBrush>
+<LinearGradientBrush x:Key="AG.PanelGradient" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#F51C222B"/><GradientStop Offset="1" Color="#F5141920"/></LinearGradientBrush>
 </ResourceDictionary>
 <ResourceDictionary x:Key="Light">
-<SolidColorBrush x:Key="AG.CanvasBrush" Color="#EDF1F5"/>
-<SolidColorBrush x:Key="AG.PanelBrush" Color="#F8FAFC"/>
+<SolidColorBrush x:Key="AG.CanvasBrush" Color="#EEF2F6"/>
+<SolidColorBrush x:Key="AG.PanelBrush" Color="#FAFCFE"/>
 <SolidColorBrush x:Key="AG.RaisedBrush" Color="#FFFFFF"/>
-<SolidColorBrush x:Key="AG.FieldBrush" Color="#E5EBF2"/>
-<SolidColorBrush x:Key="AG.TextBrush" Color="#14202E"/>
-<SolidColorBrush x:Key="AG.SecondaryBrush" Color="#3E5268"/>
-<SolidColorBrush x:Key="AG.MutedBrush" Color="#566A80"/>
-<SolidColorBrush x:Key="AG.LineBrush" Color="#BBC7D4"/>
+<SolidColorBrush x:Key="AG.FieldBrush" Color="#E6ECF3"/>
+<SolidColorBrush x:Key="AG.TextBrush" Color="#131E2B"/>
+<SolidColorBrush x:Key="AG.SecondaryBrush" Color="#47596E"/>
+<SolidColorBrush x:Key="AG.MutedBrush" Color="#5F7288"/>
+<SolidColorBrush x:Key="AG.LineBrush" Color="#C7D2DF"/>
 <SolidColorBrush x:Key="AG.AccentBrush" Color="#1B58BA"/>
 <SolidColorBrush x:Key="AG.OnAccentBrush" Color="#FFFFFF"/>
 <SolidColorBrush x:Key="AG.SelectedBrush" Color="#DDEAFF"/>
 <SolidColorBrush x:Key="AG.SuccessBrush" Color="#17683E"/>
 <SolidColorBrush x:Key="AG.WarningBrush" Color="#805100"/>
 <SolidColorBrush x:Key="AG.DangerBrush" Color="#A52442"/>
-<SolidColorBrush x:Key="AG.EdgeBrush" Color="#E6FFFFFF"/>
-<LinearGradientBrush x:Key="AG.PrimaryGradient" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#2865C2"/><GradientStop Offset="1" Color="#154FA8"/></LinearGradientBrush>
-<LinearGradientBrush x:Key="AG.PrimaryHoverGradient" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#2C6BCA"/><GradientStop Offset="1" Color="#1B58B6"/></LinearGradientBrush>
-<LinearGradientBrush x:Key="AG.PrimaryPressedGradient" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#205AB3"/><GradientStop Offset="1" Color="#12458E"/></LinearGradientBrush>
-<LinearGradientBrush x:Key="AG.PanelGradient" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#FAFFFFFF"/><GradientStop Offset="1" Color="#F0EFF3F7"/></LinearGradientBrush>
+<LinearGradientBrush x:Key="AG.EdgeBrush" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#FFFFFFFF"/><GradientStop Offset="1" Color="#24131E2B"/></LinearGradientBrush>
+<LinearGradientBrush x:Key="AG.PrimaryGradient" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#2865C2"/><GradientStop Offset="1" Color="#1751AB"/></LinearGradientBrush>
+<LinearGradientBrush x:Key="AG.PrimaryHoverGradient" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#3271D0"/><GradientStop Offset="1" Color="#1E5BB8"/></LinearGradientBrush>
+<LinearGradientBrush x:Key="AG.PrimaryPressedGradient" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#2058B0"/><GradientStop Offset="1" Color="#124594"/></LinearGradientBrush>
+<LinearGradientBrush x:Key="AG.PanelGradient" StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#FCFFFFFF"/><GradientStop Offset="1" Color="#F4F2F5F9"/></LinearGradientBrush>
 </ResourceDictionary>
 </ResourceDictionary.ThemeDictionaries></ResourceDictionary>
-

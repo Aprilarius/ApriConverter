@@ -285,6 +285,7 @@ public partial class MainViewModel : ObservableObject
             if (preferred != null) SelectedEncoder = Encoders.FirstOrDefault(encoder => encoder.Id == preferred) ?? Encoders[0];
             else if (available.Count > 1) SelectedEncoder = Encoders.FirstOrDefault(encoder => encoder.Id == "auto") ?? Encoders[0];
             RefreshEncoderAvailability();
+            RefreshCleanInspector();
             HardwareStatus = available.Count > 1 ? "CPU и GPU H.264 проверены коротким экспортом" : "CPU готов · GPU H.264 не прошёл проверку";
             if (preferred != null && !Encoders.Any(e => e.Id == preferred)) HardwareStatus += " · Сохранённый кодировщик недоступен, выбран CPU";
             IsCheckingHardware = false;

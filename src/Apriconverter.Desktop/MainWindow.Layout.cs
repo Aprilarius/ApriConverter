@@ -14,7 +14,7 @@ public partial class MainWindow
     private void ApproveInspectorClose(object? sender, EventArgs e) { inspectorCloseApproved = true; Close(); }
     private void WorkspaceChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(MainViewModel.WorkspaceSection)) UpdateAdaptiveLayout();
+        if (e.PropertyName is nameof(MainViewModel.WorkspaceSection) or nameof(MainViewModel.HasFile)) UpdateAdaptiveLayout();
         if (e.PropertyName == nameof(MainViewModel.SelectedFile)) Avalonia.Threading.Dispatcher.UIThread.Post(ScrollToSelected);
         if (e.PropertyName == nameof(MainViewModel.HasPendingInspectorAction) && DataContext is MainViewModel { HasPendingInspectorAction: true })
             Avalonia.Threading.Dispatcher.UIThread.Post(() => this.FindControl<Button>("StayInDraftButton")?.Focus());
@@ -34,15 +34,15 @@ public partial class MainWindow
         var inspector = this.FindControl<Grid>("InspectorPane")!;
         var budget = this.FindControl<Grid>("BudgetAndOptions")!;
         var options = this.FindControl<Border>("OptionsCard")!;
-        var queueWidth = Bounds.Width >= 1280 ? Math.Clamp(Bounds.Width * .35, 360, 520) : 320;
+        var queueWidth = Bounds.Width >= 1280 ? Math.Clamp(Bounds.Width * .33, 360, 460) : 320;
         body.ColumnDefinitions = new ColumnDefinitions(narrow ? "*" : queueWidth.ToString(CultureInfo.InvariantCulture) + ",*");
-        body.ColumnSpacing = narrow ? 0 : 16;
-        body.Margin = narrow ? new Thickness(16, 8, 16, 4) : new Thickness(16, 16, 16, 8);
+        body.ColumnSpacing = narrow ? 0 : 14;
+        body.Margin = narrow ? new Thickness(14, 8, 14, 4) : new Thickness(16, 14, 16, 8);
         queue.Classes.Set("narrow", narrow);
         // Keep the first queue row readable when warnings occupy the compact footer.
         var compactQueue = narrow && vm.CompactWindow;
-        queue.Padding = new Thickness(compactQueue ? 8 : 12);
-        this.FindControl<Grid>("QueueLayout")!.RowSpacing = compactQueue ? 4 : 8;
+        queue.Padding = new Thickness(compactQueue ? 8 : 14);
+        this.FindControl<Grid>("QueueLayout")!.RowSpacing = compactQueue ? 4 : 10;
         this.FindControl<ListBox>("QueueList")!.Classes.Set("compactRows", !narrow && Bounds.Width < 1280);
         Grid.SetColumn(details, narrow ? 0 : 1);
         queue.IsVisible = !narrow || vm.WorkspaceSection == 0;
@@ -51,13 +51,17 @@ public partial class MainWindow
         inspector.IsVisible = !narrow || vm.WorkspaceSection == 1;
         details.RowDefinitions = new RowDefinitions(narrow ? "*" : "Auto,12,*");
         Grid.SetRow(inspector, narrow ? 0 : 2);
-        this.FindControl<Grid>("MediaViewport")!.Height = narrow ? Math.Clamp(Bounds.Height - 380, 100, 260) : Math.Clamp((Bounds.Height - 400) * .38, 120, 260);
-        var sideBySide = Bounds.Width >= 1280;
+        this.FindControl<Grid>("MediaViewport")!.Height = narrow
+            ? Math.Clamp(Bounds.Height - 380, 100, 240)
+            : vm.HasFile
+                ? Math.Clamp((Bounds.Height - 420) * .36, 130, 230)
+                : Math.Clamp((Bounds.Height - 460) * .24, 92, 136);
+        var sideBySide = Bounds.Width >= 1080;
         budget.ColumnDefinitions = new ColumnDefinitions(sideBySide ? "42*,58*" : "*");
         budget.RowDefinitions = new RowDefinitions(sideBySide ? "Auto" : "Auto,Auto");
         Grid.SetColumn(options, sideBySide ? 1 : 0); Grid.SetRow(options, sideBySide ? 0 : 1);
         var footer = this.FindControl<Grid>("FooterLayout")!;
-        footer.ColumnDefinitions = new ColumnDefinitions(narrow ? "*,120,Auto" : "*,250,120,Auto");
+        footer.ColumnDefinitions = new ColumnDefinitions(narrow ? "*,120,Auto" : "*,290,126,Auto");
         footer.RowDefinitions = new RowDefinitions(narrow ? "Auto,Auto" : "Auto");
         var output = this.FindControl<StackPanel>("OutputPanel")!;
         Grid.SetColumnSpan(output, narrow ? 3 : 1);
@@ -67,7 +71,7 @@ public partial class MainWindow
         Grid.SetColumn(parallel, narrow ? 1 : 2); Grid.SetRow(parallel, narrow ? 1 : 0);
         var run = this.FindControl<StackPanel>("RunActions")!;
         Grid.SetColumn(run, narrow ? 2 : 3); Grid.SetRow(run, narrow ? 1 : 0);
-        this.FindControl<Border>("FlowFooter")!.Padding = narrow ? new Thickness(16, 8) : new Thickness(16, 12);
+        this.FindControl<Border>("FlowFooter")!.Padding = narrow ? new Thickness(14, 8) : new Thickness(16, 10);
         if (queue.IsVisible) Avalonia.Threading.Dispatcher.UIThread.Post(ScrollToSelected);
         UpdatePreviewHeight();
     }
