@@ -1,0 +1,1516 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ApriConverter 4.5.0 — Локальный видео и аудио конвертер для Windows</title>
+  <meta name="description" content="Локальный конвертер видео и аудио для Windows x64 с GPU-ускорением (NVENC, AMF, Quick Sync), удалением аудиодорожек в 4K Dolby Vision MKV без перекодирования, A/B-предпросмотром и Watch-папкой.">
+  <link rel="icon" type="image/png" href="assets/apriconverter-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-void: #07090D;
+      --bg-stage: #0D1119;
+      --bg-panel: rgba(16, 22, 34, 0.72);
+      --bg-panel-solid: #111724;
+      --line-subtle: rgba(148, 173, 214, 0.14);
+      --line-strong: rgba(148, 173, 214, 0.28);
+      --ink-primary: #EEF2FA;
+      --ink-secondary: #A4B0C6;
+      --ink-muted: #6C7890;
+      --signal-cobalt: #3B82F6;
+      --signal-cyan: #22D3EE;
+      --signal-amber: #F59E0B;
+      --signal-emerald: #10B981;
+      --font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-body: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg-void);
+      color: var(--ink-primary);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    body {
+      margin: 0;
+      background: var(--bg-void);
+      color: var(--ink-primary);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* Live canvas backdrop */
+    #signal-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.78;
+    }
+
+    /* Ambient optical glow */
+    .ambient-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      background:
+        radial-gradient(60% 45% at 72% 14%, rgba(59, 130, 246, 0.14), transparent 70%),
+        radial-gradient(45% 40% at 15% 78%, rgba(34, 211, 238, 0.08), transparent 70%),
+        radial-gradient(100% 100% at 50% 50%, transparent 55%, rgba(4, 6, 10, 0.72) 100%);
+    }
+
+    /* Top NLE Scroll Filmstrip */
+    .scroll-rail {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: rgba(255, 255, 255, 0.06);
+      z-index: 100;
+    }
+    .scroll-rail-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--signal-cobalt), var(--signal-cyan), var(--signal-amber));
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.7);
+      transition: width 0.08s linear;
+    }
+
+    /* Navigation Bar */
+    .topbar {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(1180px, calc(100% - 32px));
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 16px;
+      border-radius: 16px;
+      background: rgba(11, 15, 24, 0.72);
+      border: 1px solid var(--line-subtle);
+      backdrop-filter: blur(20px) saturate(140%);
+      -webkit-backdrop-filter: blur(20px) saturate(140%);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42);
+      transition: border-color 0.25s ease, background 0.25s ease;
+    }
+    .topbar.scrolled {
+      background: rgba(10, 14, 22, 0.88);
+      border-color: var(--line-strong);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--ink-primary);
+    }
+    .brand img {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      box-shadow: 0 4px 14px rgba(59, 130, 246, 0.35);
+    }
+    .brand-name {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+    }
+    .brand-version {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--signal-cyan);
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(34, 211, 238, 0.1);
+      border: 1px solid rgba(34, 211, 238, 0.28);
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+    .nav-links a {
+      color: var(--ink-secondary);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: color 0.2s ease;
+    }
+    .nav-links a:hover { color: var(--ink-primary); }
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .timecode {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--ink-muted);
+      padding: 4px 9px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--line-subtle);
+      letter-spacing: 0.04em;
+    }
+    .lang-toggle {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--line-subtle);
+    }
+    .lang-btn {
+      border: 0;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .lang-btn.active {
+      background: var(--signal-cobalt);
+      color: #fff;
+    }
+
+    main {
+      position: relative;
+      z-index: 2;
+    }
+    .container {
+      width: min(1180px, calc(100% - 40px));
+      margin: 0 auto;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 13px 22px;
+      border-radius: 12px;
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: 0.95rem;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.25s var(--ease-spring), box-shadow 0.25s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary {
+      background: linear-gradient(135deg, #3B82F6 0%, #2563EB 100%);
+      color: #fff;
+      box-shadow: 0 10px 28px rgba(59, 130, 246, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 16px 36px rgba(59, 130, 246, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.045);
+      color: var(--ink-primary);
+      border-color: var(--line-strong);
+    }
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.085);
+      border-color: rgba(148, 173, 214, 0.48);
+      transform: translateY(-2px);
+    }
+
+    /* Hero Section */
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      padding: 132px 0 88px;
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1.15fr;
+      gap: 52px;
+      align-items: center;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 14px 6px 8px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.11);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      font-size: 0.84rem;
+      color: #BFDBFE;
+      margin-bottom: 24px;
+    }
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--signal-cyan);
+      box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.7);
+      animation: pulse 2.2s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.65); }
+      70% { box-shadow: 0 0 0 9px rgba(34, 211, 238, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0); }
+    }
+    .hero h1 {
+      font-family: var(--font-display);
+      font-size: clamp(2.65rem, 5.2vw, 4.35rem);
+      font-weight: 700;
+      line-height: 1.04;
+      letter-spacing: -0.035em;
+      margin: 0 0 22px;
+      color: var(--ink-primary);
+    }
+    .hero-lead {
+      font-size: 1.1rem;
+      color: var(--ink-secondary);
+      max-width: 54ch;
+      margin: 0 0 32px;
+    }
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      font-size: 0.85rem;
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+    }
+    .hero-meta span {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .hero-meta i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--signal-emerald);
+      display: inline-block;
+    }
+
+    /* Hero 3D Interactive Stage */
+    .stage-wrap {
+      perspective: 1400px;
+    }
+    .stage-frame {
+      position: relative;
+      border-radius: 20px;
+      padding: 12px;
+      background: linear-gradient(160deg, rgba(28, 38, 58, 0.78), rgba(11, 15, 24, 0.92));
+      border: 1px solid var(--line-strong);
+      box-shadow:
+        0 34px 80px rgba(0, 0, 0, 0.65),
+        0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+      transform-style: preserve-3d;
+      transition: transform 0.2s ease-out;
+    }
+    .stage-chrome {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 8px 12px;
+      gap: 10px;
+    }
+    .chrome-dots {
+      display: flex;
+      gap: 6px;
+    }
+    .chrome-dots span {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.16);
+    }
+    .stage-tabs {
+      display: inline-flex;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--line-subtle);
+    }
+    .stage-tab {
+      border: 0;
+      background: transparent;
+      color: var(--ink-muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .stage-tab.active {
+      background: rgba(59, 130, 246, 0.22);
+      color: #DBEAFE;
+      border: 1px solid rgba(59, 130, 246, 0.4);
+    }
+    .stage-viewport {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #06080C;
+      aspect-ratio: 16 / 10;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .stage-viewport img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      opacity: 0;
+      transform: scale(1.03);
+      transition: opacity 0.55s var(--ease-out-expo), transform 0.7s var(--ease-out-expo);
+    }
+    .stage-viewport img.active {
+      opacity: 1;
+      transform: scale(1);
+    }
+    .stage-hud {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(8, 12, 20, 0.84);
+      border: 1px solid rgba(148, 173, 214, 0.22);
+      backdrop-filter: blur(12px);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--ink-secondary);
+    }
+    .stage-hud strong { color: var(--signal-cyan); font-weight: 600; }
+
+    /* Kinetic Scroll-Reveal System */
+    .reveal-mask {
+      overflow: hidden;
+      display: block;
+    }
+    .reveal-line {
+      display: block;
+      transform: translateY(108%);
+      opacity: 0;
+      transition: transform 0.9s var(--ease-out-expo), opacity 0.75s ease;
+      transition-delay: var(--d, 0ms);
+    }
+    .is-visible .reveal-line,
+    .reveal-line.is-visible {
+      transform: translateY(0);
+      opacity: 1;
+    }
+    .reveal-up {
+      opacity: 0;
+      transform: translateY(38px);
+      filter: blur(6px);
+      transition: opacity 0.8s var(--ease-out-expo), transform 0.85s var(--ease-out-expo), filter 0.7s ease;
+      transition-delay: var(--d, 0ms);
+    }
+    .reveal-up.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0);
+    }
+
+    /* Sections */
+    section {
+      padding: 112px 0;
+      position: relative;
+    }
+    .section-head {
+      max-width: 720px;
+      margin-bottom: 56px;
+    }
+    .section-head h2 {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 3.8vw, 3.1rem);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      margin: 0 0 16px;
+    }
+    .section-head p {
+      font-size: 1.06rem;
+      color: var(--ink-secondary);
+      margin: 0;
+    }
+
+    /* Interactive Pipeline Explorer */
+    .pipeline-shell {
+      border-radius: 22px;
+      padding: 28px;
+      background: var(--bg-panel);
+      border: 1px solid var(--line-subtle);
+      backdrop-filter: blur(18px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .pipeline-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+    .pipe-tab {
+      border: 1px solid var(--line-subtle);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--ink-secondary);
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.25s var(--ease-spring);
+    }
+    .pipe-tab:hover {
+      border-color: var(--line-strong);
+      color: var(--ink-primary);
+    }
+    .pipe-tab.active {
+      background: rgba(59, 130, 246, 0.16);
+      border-color: rgba(59, 130, 246, 0.6);
+      color: #EFF6FF;
+      box-shadow: 0 0 24px rgba(59, 130, 246, 0.22);
+    }
+    .pipeline-flow {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      position: relative;
+      margin-bottom: 24px;
+    }
+    .pipe-node {
+      position: relative;
+      padding: 20px;
+      border-radius: 16px;
+      background: rgba(9, 13, 21, 0.85);
+      border: 1px solid var(--line-subtle);
+      transition: border-color 0.35s ease, transform 0.35s var(--ease-spring);
+    }
+    .pipe-node.lit {
+      border-color: rgba(34, 211, 238, 0.45);
+      transform: translateY(-2px);
+    }
+    .pipe-step {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--signal-cyan);
+      margin-bottom: 8px;
+    }
+    .pipe-node h3 {
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      margin: 0 0 8px;
+      font-weight: 600;
+    }
+    .pipe-node p {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+    .pipe-cli {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 18px;
+      border-radius: 12px;
+      background: #06090F;
+      border: 1px solid rgba(59, 130, 246, 0.24);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: #93C5FD;
+      overflow-x: auto;
+    }
+    .pipe-badge {
+      flex-shrink: 0;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      background: rgba(16, 185, 129, 0.14);
+      color: #6EE7B7;
+      border: 1px solid rgba(16, 185, 129, 0.32);
+    }
+
+    /* Interactive A/B Lossless Scrubber */
+    .compare-grid {
+      display: grid;
+      grid-template-columns: 0.9fr 1.1fr;
+      gap: 44px;
+      align-items: center;
+    }
+    .compare-box {
+      position: relative;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid var(--line-strong);
+      background: #0A0F18;
+      padding: 28px;
+      min-height: 360px;
+      user-select: none;
+      touch-action: none;
+      cursor: ew-resize;
+    }
+    .compare-layer {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .compare-overlay {
+      position: absolute;
+      inset: 0;
+      padding: 28px;
+      background: linear-gradient(135deg, #0D1628 0%, #09111E 100%);
+      clip-path: inset(0 50% 0 0);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .compare-divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background: var(--signal-cyan);
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.9);
+      pointer-events: none;
+    }
+    .compare-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--bg-void);
+      border: 2px solid var(--signal-cyan);
+      color: var(--signal-cyan);
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+      pointer-events: none;
+    }
+    .track-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid var(--line-subtle);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+    }
+    .track-row.keep {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.08);
+    }
+    .track-row.drop {
+      opacity: 0.42;
+      text-decoration: line-through;
+    }
+    .compare-title {
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin: 0;
+    }
+    .compare-size {
+      font-family: var(--font-mono);
+      font-size: 1.5rem;
+      font-weight: 600;
+      color: var(--signal-amber);
+    }
+    .compare-size.after { color: var(--signal-emerald); }
+
+    /* Asymmetric Studio Bento Grid */
+    .bento {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 18px;
+    }
+    .bento-card {
+      position: relative;
+      padding: 28px;
+      border-radius: 20px;
+      background: var(--bg-panel);
+      border: 1px solid var(--line-subtle);
+      backdrop-filter: blur(14px);
+      overflow: hidden;
+      transition: border-color 0.3s ease, transform 0.35s var(--ease-spring);
+    }
+    .bento-card:hover {
+      border-color: var(--line-strong);
+      transform: translateY(-3px);
+    }
+    .span-7 { grid-column: span 7; }
+    .span-5 { grid-column: span 5; }
+    .span-4 { grid-column: span 4; }
+    .span-6 { grid-column: span 6; }
+    .span-8 { grid-column: span 8; }
+    .bento-tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--signal-cyan);
+      margin-bottom: 12px;
+    }
+    .bento-card h3 {
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      font-weight: 600;
+      margin: 0 0 10px;
+      letter-spacing: -0.02em;
+    }
+    .bento-card p {
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: 0.95rem;
+    }
+    .codec-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 18px;
+    }
+    .codec-pill {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--line-subtle);
+      color: var(--ink-primary);
+    }
+    .stat-big {
+      font-family: var(--font-display);
+      font-size: 3.1rem;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.04em;
+      color: var(--signal-emerald);
+      margin: 14px 0 8px;
+    }
+
+    /* Release Highlights Timeline */
+    .release-list {
+      display: grid;
+      gap: 16px;
+    }
+    .release-item {
+      display: grid;
+      grid-template-columns: 180px 1fr;
+      gap: 24px;
+      padding: 24px 28px;
+      border-radius: 18px;
+      background: rgba(13, 18, 29, 0.75);
+      border: 1px solid var(--line-subtle);
+      align-items: start;
+    }
+    .release-scope {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: var(--signal-amber);
+      padding-top: 3px;
+    }
+    .release-item h3 {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      margin: 0 0 6px;
+    }
+    .release-item p {
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: 0.94rem;
+    }
+
+    /* Download Deck */
+    .download-deck {
+      position: relative;
+      border-radius: 26px;
+      padding: 52px;
+      background:
+        radial-gradient(80% 100% at 85% 10%, rgba(59, 130, 246, 0.22), transparent 60%),
+        linear-gradient(155deg, #101726 0%, #0A0E17 100%);
+      border: 1px solid var(--line-strong);
+      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.55);
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 40px;
+      align-items: center;
+    }
+    .download-deck h2 {
+      font-family: var(--font-display);
+      font-size: clamp(1.9rem, 3.4vw, 2.8rem);
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      margin: 0 0 14px;
+    }
+    .download-deck p {
+      color: var(--ink-secondary);
+      margin: 0 0 28px;
+      max-width: 52ch;
+    }
+    .sha-box {
+      padding: 18px 20px;
+      border-radius: 14px;
+      background: rgba(6, 9, 15, 0.85);
+      border: 1px solid var(--line-subtle);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--ink-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .sha-hash {
+      word-break: break-all;
+      color: #93C5FD;
+      font-size: 0.75rem;
+    }
+    .copy-btn {
+      align-self: flex-start;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--line-strong);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--ink-primary);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .copy-btn:hover { background: rgba(59, 130, 246, 0.2); border-color: var(--signal-cobalt); }
+
+    footer {
+      padding: 44px 0 64px;
+      border-top: 1px solid var(--line-subtle);
+      color: var(--ink-muted);
+      font-size: 0.88rem;
+    }
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+    .footer-links a {
+      color: var(--ink-secondary);
+      text-decoration: none;
+    }
+    .footer-links a:hover { color: var(--ink-primary); }
+
+    /* Responsive */
+    @media (max-width: 980px) {
+      .hero-grid, .compare-grid, .download-deck { grid-template-columns: 1fr; }
+      .pipeline-flow { grid-template-columns: repeat(2, 1fr); }
+      .span-7, .span-5, .span-4, .span-6, .span-8 { grid-column: span 12; }
+      .release-item { grid-template-columns: 1fr; gap: 8px; }
+      .nav-links, .timecode { display: none; }
+      .download-deck { padding: 32px 24px; }
+    }
+    @media (max-width: 600px) {
+      .pipeline-flow { grid-template-columns: 1fr; }
+      section { padding: 76px 0; }
+      .hero { padding: 108px 0 60px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+      .reveal-line, .reveal-up {
+        opacity: 1 !important;
+        transform: none !important;
+        filter: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="signal-canvas" aria-hidden="true"></canvas>
+  <div class="ambient-vignette" aria-hidden="true"></div>
+  <div class="scroll-rail" aria-hidden="true"><div class="scroll-rail-fill" id="scrollFill"></div></div>
+
+  <header class="topbar" id="topbar">
+    <a class="brand" href="#top">
+      <img src="assets/apriconverter-icon.png" alt="ApriConverter">
+      <span class="brand-name">ApriConverter</span>
+      <span class="brand-version">4.5.0</span>
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#pipeline" data-i18n="nav_pipeline">Конвейер</a>
+      <a href="#lossless" data-i18n="nav_lossless">Без потерь</a>
+      <a href="#features" data-i18n="nav_features">Возможности</a>
+      <a href="#whatsnew" data-i18n="nav_whatsnew">Что нового</a>
+      <a href="#download" data-i18n="nav_download">Скачать</a>
+    </nav>
+    <div class="nav-right">
+      <span class="timecode" id="timecode">00:00:00:00</span>
+      <div class="lang-toggle" role="group" aria-label="Language">
+        <button class="lang-btn active" data-lang="ru" type="button">RU</button>
+        <button class="lang-btn" data-lang="en" type="button">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="hero-badge reveal-up is-visible">
+            <span class="pulse-dot"></span>
+            <span data-i18n="hero_badge">Релиз 4.5.0 · Windows 10/11 x64 · Без облака</span>
+          </div>
+          <h1>
+            <span class="reveal-mask"><span class="reveal-line is-visible" style="--d:40ms" data-i18n="hero_h1_1">Видео и звук</span></span>
+            <span class="reveal-mask"><span class="reveal-line is-visible" style="--d:140ms" data-i18n="hero_h1_2">на скорости GPU</span></span>
+            <span class="reveal-mask"><span class="reveal-line is-visible" style="--d:240ms" data-i18n="hero_h1_3">без риска для исходников</span></span>
+          </h1>
+          <p class="hero-lead reveal-up is-visible" style="--d:280ms" data-i18n="hero_lead">
+            Локальный конвертер на Avalonia и .NET 10. Кодирование на NVIDIA NVENC, AMD AMF и Intel Quick Sync, удаление лишних аудиодорожек в 4K Dolby Vision MKV без перекодирования и побитовая проверка SHA-256.
+          </p>
+          <div class="hero-actions reveal-up is-visible" style="--d:340ms">
+            <a class="btn btn-primary" href="https://github.com/Aprilarius/ApriConverter/releases/download/v4.5.0/ApriConverter-setup-4.5.0-nsis-win-x64.exe" data-i18n="hero_cta_dl">
+              Скачать установщик 4.5.0
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/Aprilarius/ApriConverter" target="_blank" rel="noopener" data-i18n="hero_cta_gh">
+              Открыть на GitHub
+            </a>
+          </div>
+          <div class="hero-meta reveal-up is-visible" style="--d:420ms">
+            <span><i></i> Windows x64 · 230.6 MB</span>
+            <span><i></i> <span data-i18n="hero_meta_tests">883 автотеста пройдено</span></span>
+            <span><i></i> MIT License</span>
+          </div>
+        </div>
+
+        <div class="stage-wrap reveal-up is-visible" style="--d:220ms">
+          <div class="stage-frame" id="tiltFrame">
+            <div class="stage-chrome">
+              <div class="chrome-dots"><span></span><span></span><span></span></div>
+              <div class="stage-tabs" role="tablist">
+                <button class="stage-tab active" data-shot="preview" type="button" data-i18n="shot_preview">A/B Предпросмотр</button>
+                <button class="stage-tab" data-shot="workspace" type="button" data-i18n="shot_workspace">Рабочий стол</button>
+              </div>
+            </div>
+            <div class="stage-viewport">
+              <img src="assets/app-preview.png" alt="ApriConverter video preview" class="active" data-shot-img="preview">
+              <img src="assets/app-workspace.png" alt="ApriConverter workspace" data-shot-img="workspace">
+              <div class="stage-hud">
+                <span id="hudLeft"><strong>NVENC / AMF / QSV</strong> · 16:9 Live Preview</span>
+                <span id="hudRight">00:00 / 4K MKV</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE PIPELINE EXPLORER -->
+    <section id="pipeline">
+      <div class="container">
+        <div class="section-head">
+          <h2>
+            <span class="reveal-mask"><span class="reveal-line" data-i18n="pipe_h2_1">Один интерфейс —</span></span>
+            <span class="reveal-mask"><span class="reveal-line" style="--d:100ms" data-i18n="pipe_h2_2">четыре проверенных маршрута</span></span>
+          </h2>
+          <p class="reveal-up" style="--d:160ms" data-i18n="pipe_lead">
+            Переключите сценарий ниже, чтобы увидеть, как ApriConverter обрабатывает файл от чтения метаданных до безопасной публикации результата.
+          </p>
+        </div>
+
+        <div class="pipeline-shell reveal-up" style="--d:220ms">
+          <div class="pipeline-tabs" id="pipeTabs">
+            <button class="pipe-tab active" data-mode="dovi" type="button" data-i18n="mode_dovi">4K Dolby Vision MKV · звук</button>
+            <button class="pipe-tab" data-mode="gpu" type="button" data-i18n="mode_gpu">Целевой размер · GPU</button>
+            <button class="pipe-tab" data-mode="webp" type="button" data-i18n="mode_webp">Анимация WebP / GIF</button>
+            <button class="pipe-tab" data-mode="hdr10" type="button" data-i18n="mode_hdr10">HDR10 10-bit · CPU</button>
+          </div>
+          <div class="pipeline-flow" id="pipeFlow">
+            <div class="pipe-node lit"><div class="pipe-step">01 · PROBE</div><h3 id="p1t"></h3><p id="p1d"></p></div>
+            <div class="pipe-node"><div class="pipe-step">02 · ENGINE</div><h3 id="p2t"></h3><p id="p2d"></p></div>
+            <div class="pipe-node"><div class="pipe-step">03 · VERIFY</div><h3 id="p3t"></h3><p id="p3d"></p></div>
+            <div class="pipe-node"><div class="pipe-step">04 · PUBLISH</div><h3 id="p4t"></h3><p id="p4d"></p></div>
+          </div>
+          <div class="pipe-cli">
+            <code id="pipeCmd"></code>
+            <span class="pipe-badge" id="pipeBadge"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE LOSSLESS A/B SCRUBBER -->
+    <section id="lossless">
+      <div class="container compare-grid">
+        <div>
+          <div class="section-head" style="margin-bottom:28px;">
+            <h2>
+              <span class="reveal-mask"><span class="reveal-line" data-i18n="ab_h2_1">Удаляйте лишний звук</span></span>
+              <span class="reveal-mask"><span class="reveal-line" style="--d:100ms" data-i18n="ab_h2_2">без перекодирования видео</span></span>
+            </h2>
+            <p class="reveal-up" style="--d:160ms" data-i18n="ab_lead">
+              Потяните ползунок справа. 4K-фильм с Dolby Vision, HDR10+, главами и обложками копируется побитово — убираются только ненужные озвучки. Каждый сохранённый пакет сверяется по SHA-256.
+            </p>
+          </div>
+          <div class="codec-pills reveal-up" style="--d:220ms">
+            <span class="codec-pill">Dolby Vision RPU</span>
+            <span class="codec-pill">HDR10+ Dynamic</span>
+            <span class="codec-pill">SHA-256 Packet Proof</span>
+            <span class="codec-pill" data-i18n="ab_pill_auto">Автозагрузка дорожек</span>
+          </div>
+        </div>
+
+        <div class="compare-box reveal-up" id="compareBox" style="--d:180ms">
+          <!-- AFTER (underlying right layer) -->
+          <div class="compare-layer">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;">
+              <h3 class="compare-title" data-i18n="ab_after_title">Результат · _audio.mkv</h3>
+              <span class="compare-size after">41.8 GB</span>
+            </div>
+            <div class="track-row keep"><span>Video · HEVC 2160p Dolby Vision</span><span>-c copy · SHA-256 OK</span></div>
+            <div class="track-row keep"><span>Audio #1 · RUS · DTS-HD MA 5.1</span><span>default</span></div>
+            <div class="track-row keep"><span>Audio #2 · ENG · TrueHD Atmos</span><span>kept</span></div>
+            <div class="track-row drop"><span>Audio #3..#12 · 10 unused dubs</span><span>removed · -12.4 GB</span></div>
+            <div class="track-row keep"><span>Subtitles &amp; Chapters &amp; Cover</span><span>100% intact</span></div>
+          </div>
+
+          <!-- BEFORE (clipped left layer) -->
+          <div class="compare-overlay" id="compareOverlay">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;">
+              <h3 class="compare-title" data-i18n="ab_before_title">Исходник · 2160p.mkv</h3>
+              <span class="compare-size">54.2 GB</span>
+            </div>
+            <div class="track-row"><span>Video · HEVC 2160p Dolby Vision</span><span>original stream</span></div>
+            <div class="track-row"><span>Audio #1 · RUS · DTS-HD MA 5.1</span><span>4.2 GB</span></div>
+            <div class="track-row"><span>Audio #2 · ENG · TrueHD Atmos</span><span>5.1 GB</span></div>
+            <div class="track-row"><span>Audio #3..#12 · DEU / FRA / ITA / SPA…</span><span>12.4 GB</span></div>
+            <div class="track-row"><span>Subtitles &amp; Chapters &amp; Cover</span><span>original</span></div>
+          </div>
+
+          <div class="compare-divider" id="compareDivider"></div>
+          <div class="compare-knob" id="compareKnob">⇄</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ASYMMETRIC BENTO FEATURES -->
+    <section id="features">
+      <div class="container">
+        <div class="section-head">
+          <h2>
+            <span class="reveal-mask"><span class="reveal-line" data-i18n="feat_h2_1">Инструментарий для ежедневной</span></span>
+            <span class="reveal-mask"><span class="reveal-line" style="--d:100ms" data-i18n="feat_h2_2">работы с медиафайлами</span></span>
+          </h2>
+          <p class="reveal-up" style="--d:160ms" data-i18n="feat_lead">
+            Никаких подписок, телеметрии и скрытой перезаписи оригиналов. Всё выполняется локально на вашем ПК.
+          </p>
+        </div>
+
+        <div class="bento">
+          <article class="bento-card span-7 reveal-up" style="--d:60ms">
+            <span class="bento-tag">GPU-FIRST ENGINE</span>
+            <h3 data-i18n="f1_t">Аппаратное ускорение на любой видеокарте</h3>
+            <p data-i18n="f1_d">Автоматическое определение NVIDIA NVENC, AMD AMF и Intel Quick Sync при запуске. Работает и в режиме качества, и при сжатии под целевой размер (Discord 10/25 МБ, WhatsApp, YouTube 4K), с безопасным откатом на CPU.</p>
+            <div class="codec-pills">
+              <span class="codec-pill">H.264 / AVC</span>
+              <span class="codec-pill">H.265 / HEVC</span>
+              <span class="codec-pill">AV1 (QVBR / CQ)</span>
+              <span class="codec-pill">GIF &amp; WebP</span>
+              <span class="codec-pill">FLAC / WAV / MP3 / AAC</span>
+            </div>
+          </article>
+
+          <article class="bento-card span-5 reveal-up" style="--d:140ms">
+            <span class="bento-tag">QUALITY FLOOR</span>
+            <h3 data-i18n="f2_t">Проверено тестами</h3>
+            <div class="stat-big" data-count="883">0</div>
+            <p data-i18n="f2_d">автоматических проверок в 10 наборах: кодирование, HDR10, обрезка, субтитры, предпросмотр, локализация и регрессии.</p>
+          </article>
+
+          <article class="bento-card span-4 reveal-up" style="--d:80ms">
+            <span class="bento-tag">WATCH FOLDER</span>
+            <h3 data-i18n="f3_t">Папка автообработки</h3>
+            <p data-i18n="f3_d">Укажите папку наблюдения — ApriConverter дождётся окончания копирования даже тяжёлых 4K-файлов и сам запустит конвертацию по профилю.</p>
+          </article>
+
+          <article class="bento-card span-4 reveal-up" style="--d:150ms">
+            <span class="bento-tag">BATCH DOWNLOADER</span>
+            <h3 data-i18n="f4_t">Загрузка по списку URL</h3>
+            <p data-i18n="f4_d">Пакетная загрузка через встроенный yt-dlp с автоматическим faststart для MP4, режимами Audio MP3/FLAC с обложкой и сохранением субтитров.</p>
+          </article>
+
+          <article class="bento-card span-4 reveal-up" style="--d:220ms">
+            <span class="bento-tag">SUBTITLES &amp; CUT</span>
+            <h3 data-i18n="f5_t">Субтитры и точная обрезка</h3>
+            <p data-i18n="f5_d">Извлечение, подключение и вшивание SRT, обрезка без перекодирования по ключевым кадрам и сохранение Dolby Vision в MKV.</p>
+          </article>
+
+          <article class="bento-card span-6 reveal-up" style="--d:100ms">
+            <span class="bento-tag">POST-QUEUE &amp; RECOVERY</span>
+            <h3 data-i18n="f6_t">Действия после очереди и восстановление</h3>
+            <p data-i18n="f6_d">Итоговая сводка очереди, автоматический сон или выключение ПК с отменяемым 15-секундным таймером, и восстановление незавершённых файлов из «Истории».</p>
+          </article>
+
+          <article class="bento-card span-6 reveal-up" style="--d:170ms">
+            <span class="bento-tag">LOCALIZED DESKTOP</span>
+            <h3 data-i18n="f7_t">5 языков, темы и меню Проводника</h3>
+            <p data-i18n="f7_d">Русский, английский, азербайджанский, итальянский и немецкий языки, тёмная и светлая темы, настройка прозрачности окна и интеграция в контекстное меню Windows.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- WHAT'S NEW IN 4.5.0 -->
+    <section id="whatsnew">
+      <div class="container">
+        <div class="section-head">
+          <h2>
+            <span class="reveal-mask"><span class="reveal-line" data-i18n="new_h2_1">Что нового в версии 4.5.0</span></span>
+          </h2>
+          <p class="reveal-up" style="--d:120ms" data-i18n="new_lead">
+            Крупный релиз после сквозного аудита ядра и интерфейса: 24 исправленных сценария, поддержка 4K Dolby Vision MKV и обновлённый предпросмотр.
+          </p>
+        </div>
+
+        <div class="release-list">
+          <div class="release-item reveal-up" style="--d:60ms">
+            <div class="release-scope">DOLBY VISION / HDR10+</div>
+            <div>
+              <h3 data-i18n="n1_t">Удаление звука и работа с субтитрами в 4K Dolby Vision MKV</h3>
+              <p data-i18n="n1_d">Сняты блокировки для Dolby Vision и динамического HDR10+ при копировании в MKV. Дорожки загружаются автоматически при открытии диалогов, а пустые форсированные субтитры больше не срывают верификацию.</p>
+            </div>
+          </div>
+          <div class="release-item reveal-up" style="--d:130ms">
+            <div class="release-scope">PREVIEW &amp; A/B</div>
+            <div>
+              <h3 data-i18n="n2_t">Компактный 16:9 предпросмотр без чёрного экрана</h3>
+              <p data-i18n="n2_d">Исправлен видеовывод LibVLC (выравнивание stride, отложенный показ до первого декодированного кадра), исправлены пауза при A/B-сравнении, перемотка и закрытие предпросмотра в узком окне.</p>
+            </div>
+          </div>
+          <div class="release-item reveal-up" style="--d:200ms">
+            <div class="release-scope">GPU &amp; FORMATS</div>
+            <div>
+              <h3 data-i18n="n3_t">Точный AV1 AMF, анимированный WebP и корректный ресайз</h3>
+              <p data-i18n="n3_d">Для av1_amf включён режим QVBR (0–51 вместо 0–255 qindex), исправлена верификация WebP, добавлен faststart для загруженных MP4, а аппаратный ресайз больше не искажает вертикальные видео.</p>
+            </div>
+          </div>
+          <div class="release-item reveal-up" style="--d:270ms">
+            <div class="release-scope">WINDOWS INSTALL</div>
+            <div>
+              <h3 data-i18n="n4_t">Надёжная работа из Program Files и Watch-папка для 4K</h3>
+              <p data-i18n="n4_d">Установленная версия хранит настройки, язык и IPC-сокеты в %LocalAppData%\ApriConverter, а Watch-папка корректно дожидается копирования многогигабайтных файлов.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DOWNLOAD DECK -->
+    <section id="download">
+      <div class="container">
+        <div class="download-deck reveal-up">
+          <div>
+            <h2 data-i18n="dl_h2">Скачать ApriConverter 4.5.0</h2>
+            <p data-i18n="dl_lead">
+              Самодостаточный установщик для Windows 10/11 x64 — .NET, FFmpeg, LibVLC и yt-dlp уже внутри. Не требует ручной настройки окружения.
+            </p>
+            <div class="hero-actions" style="margin-bottom:0;">
+              <a class="btn btn-primary" href="https://github.com/Aprilarius/ApriConverter/releases/download/v4.5.0/ApriConverter-setup-4.5.0-nsis-win-x64.exe" data-i18n="dl_btn_nsis">
+                Установщик NSIS · 230.6 MB
+              </a>
+              <a class="btn btn-secondary" href="https://github.com/Aprilarius/ApriConverter/releases/tag/v4.5.0" target="_blank" rel="noopener" data-i18n="dl_btn_rel">
+                Страница релиза и исходники
+              </a>
+            </div>
+          </div>
+          <div class="sha-box">
+            <div>SHA-256 · ApriConverter-setup-4.5.0-nsis-win-x64.exe</div>
+            <div class="sha-hash" id="shaHash">3D76CC0A522A815D05F72B3A0840C140A5354D76E1C154341E6FB384D2C14532</div>
+            <button class="copy-btn" id="copySha" type="button" data-i18n="dl_copy">Копировать SHA-256</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>ApriConverter 4.5.0 · MIT License · Copyright © Aprilarius</div>
+      <div class="footer-links">
+        <a href="https://github.com/Aprilarius/ApriConverter" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/Aprilarius/ApriConverter/blob/master/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+        <a href="https://github.com/Aprilarius/ApriConverter/blob/master/docs/BUILD.md" target="_blank" rel="noopener">Build</a>
+        <a href="https://github.com/Aprilarius/ApriConverter/blob/master/THIRD-PARTY.md" target="_blank" rel="noopener">Third-Party</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      const i18n = {
+        ru: {
+          nav_pipeline: 'Конвейер', nav_lossless: 'Без потерь', nav_features: 'Возможности', nav_whatsnew: 'Что нового', nav_download: 'Скачать',
+          hero_badge: 'Релиз 4.5.0 · Windows 10/11 x64 · Без облака',
+          hero_h1_1: 'Видео и звук', hero_h1_2: 'на скорости GPU', hero_h1_3: 'без риска для исходников',
+          hero_lead: 'Локальный конвертер на Avalonia и .NET 10. Кодирование на NVIDIA NVENC, AMD AMF и Intel Quick Sync, удаление лишних аудиодорожек в 4K Dolby Vision MKV без перекодирования и побитовая проверка SHA-256.',
+          hero_cta_dl: 'Скачать установщик 4.5.0', hero_cta_gh: 'Открыть на GitHub', hero_meta_tests: '883 автотеста пройдено',
+          shot_preview: 'A/B Предпросмотр', shot_workspace: 'Рабочий стол',
+          pipe_h2_1: 'Один интерфейс —', pipe_h2_2: 'четыре проверенных маршрута',
+          pipe_lead: 'Переключите сценарий ниже, чтобы увидеть, как ApriConverter обрабатывает файл от чтения метаданных до безопасной публикации результата.',
+          mode_dovi: '4K Dolby Vision MKV · звук', mode_gpu: 'Целевой размер · GPU', mode_webp: 'Анимация WebP / GIF', mode_hdr10: 'HDR10 10-bit · CPU',
+          ab_h2_1: 'Удаляйте лишний звук', ab_h2_2: 'без перекодирования видео',
+          ab_lead: 'Потяните ползунок справа. 4K-фильм с Dolby Vision, HDR10+, главами и обложками копируется побитово — убираются только ненужные озвучки. Каждый сохранённый пакет сверяется по SHA-256.',
+          ab_pill_auto: 'Автозагрузка дорожек', ab_after_title: 'Результат · _audio.mkv', ab_before_title: 'Исходник · 2160p.mkv',
+          feat_h2_1: 'Инструментарий для ежедневной', feat_h2_2: 'работы с медиафайлами',
+          feat_lead: 'Никаких подписок, телеметрии и скрытой перезаписи оригиналов. Всё выполняется локально на вашем ПК.',
+          f1_t: 'Аппаратное ускорение на любой видеокарте',
+          f1_d: 'Автоматическое определение NVIDIA NVENC, AMD AMF и Intel Quick Sync при запуске. Работает и в режиме качества, и при сжатии под целевой размер (Discord 10/25 МБ, WhatsApp, YouTube 4K), с безопасным откатом на CPU.',
+          f2_t: 'Проверено тестами', f2_d: 'автоматических проверок в 10 наборах: кодирование, HDR10, обрезка, субтитры, предпросмотр, локализация и регрессии.',
+          f3_t: 'Папка автообработки', f3_d: 'Укажите папку наблюдения — ApriConverter дождётся окончания копирования даже тяжёлых 4K-файлов и сам запустит конвертацию по профилю.',
+          f4_t: 'Загрузка по списку URL', f4_d: 'Пакетная загрузка через встроенный yt-dlp с автоматическим faststart для MP4, режимами Audio MP3/FLAC с обложкой и сохранением субтитров.',
+          f5_t: 'Субтитры и точная обрезка', f5_d: 'Извлечение, подключение и вшивание SRT, обрезка без перекодирования по ключевым кадрам и сохранение Dolby Vision в MKV.',
+          f6_t: 'Действия после очереди и восстановление', f6_d: 'Итоговая сводка очереди, автоматический сон или выключение ПК с отменяемым 15-секундным таймером, и восстановление незавершённых файлов из «Истории».',
+          f7_t: '5 языков, темы и меню Проводника', f7_d: 'Русский, английский, азербайджанский, итальянский и немецкий языки, тёмная и светлая темы, настройка прозрачности окна и интеграция в контекстное меню Windows.',
+          new_h2_1: 'Что нового в версии 4.5.0',
+          new_lead: 'Крупный релиз после сквозного аудита ядра и интерфейса: 24 исправленных сценария, поддержка 4K Dolby Vision MKV и обновлённый предпросмотр.',
+          n1_t: 'Удаление звука и работа с субтитрами в 4K Dolby Vision MKV',
+          n1_d: 'Сняты блокировки для Dolby Vision и динамического HDR10+ при копировании в MKV. Дорожки загружаются автоматически при открытии диалогов, а пустые форсированные субтитры больше не срывают верификацию.',
+          n2_t: 'Компактный 16:9 предпросмотр без чёрного экрана',
+          n2_d: 'Исправлен видеовывод LibVLC (выравнивание stride, отложенный показ до первого декодированного кадра), исправлены пауза при A/B-сравнении, перемотка и закрытие предпросмотра в узком окне.',
+          n3_t: 'Точный AV1 AMF, анимированный WebP и корректный ресайз',
+          n3_d: 'Для av1_amf включён режим QVBR (0–51 вместо 0–255 qindex), исправлена верификация WebP, добавлен faststart для загруженных MP4, а аппаратный ресайз больше не искажает вертикальные видео.',
+          n4_t: 'Надёжная работа из Program Files и Watch-папка для 4K',
+          n4_d: 'Установленная версия хранит настройки, язык и IPC-сокеты в %LocalAppData%\\ApriConverter, а Watch-папка корректно дожидается копирования многогигабайтных файлов.',
+          dl_h2: 'Скачать ApriConverter 4.5.0',
+          dl_lead: 'Самодостаточный установщик для Windows 10/11 x64 — .NET, FFmpeg, LibVLC и yt-dlp уже внутри. Не требует ручной настройки окружения.',
+          dl_btn_nsis: 'Установщик NSIS · 230.6 MB', dl_btn_rel: 'Страница релиза и исходники', dl_copy: 'Копировать SHA-256', dl_copied: 'Скопировано!'
+        },
+        en: {
+          nav_pipeline: 'Pipeline', nav_lossless: 'Lossless', nav_features: 'Features', nav_whatsnew: 'What’s new', nav_download: 'Download',
+          hero_badge: 'Release 4.5.0 · Windows 10/11 x64 · 100% Local',
+          hero_h1_1: 'Video and audio', hero_h1_2: 'at GPU speed', hero_h1_3: 'with untouched originals',
+          hero_lead: 'Local media converter for Windows built on Avalonia and .NET 10. Hardware acceleration via NVIDIA NVENC, AMD AMF and Intel Quick Sync, lossless 4K Dolby Vision MKV audio pruning, and packet-level SHA-256 verification.',
+          hero_cta_dl: 'Download Installer 4.5.0', hero_cta_gh: 'View on GitHub', hero_meta_tests: '883 automated checks passed',
+          shot_preview: 'A/B Preview', shot_workspace: 'Workspace',
+          pipe_h2_1: 'One workspace —', pipe_h2_2: 'four verified media routes',
+          pipe_lead: 'Switch scenarios below to see how ApriConverter processes a file from stream probing to safe atomic publication.',
+          mode_dovi: '4K Dolby Vision MKV · audio', mode_gpu: 'Target Size · GPU', mode_webp: 'Animated WebP / GIF', mode_hdr10: 'HDR10 10-bit · CPU',
+          ab_h2_1: 'Strip unwanted audio', ab_h2_2: 'without re-encoding video',
+          ab_lead: 'Drag the divider on the right. Your 4K movie with Dolby Vision, HDR10+, chapters and covers is copied bit-for-bit while only unused audio tracks are dropped. Every retained packet is verified with SHA-256.',
+          ab_pill_auto: 'Auto-load tracks', ab_after_title: 'Output · _audio.mkv', ab_before_title: 'Source · 2160p.mkv',
+          feat_h2_1: 'Precision tools for daily', feat_h2_2: 'media workflows',
+          feat_lead: 'No subscriptions, no telemetry, and never overwrites your source files. Everything runs locally on your machine.',
+          f1_t: 'Hardware acceleration on any GPU',
+          f1_d: 'Automatic startup detection for NVIDIA NVENC, AMD AMF and Intel Quick Sync. Works in both Constant Quality and Target Size modes (Discord 10/25 MB, WhatsApp, YouTube 4K) with automatic CPU fallback.',
+          f2_t: 'Verified by tests', f2_d: 'automated checks across 10 suites: encoding, HDR10, lossless cut, subtitles, live preview, localization and regressions.',
+          f3_t: 'Watch Folder automation', f3_d: 'Point to an inbox folder — ApriConverter waits until even multi-gigabyte 4K copies finish writing, then converts automatically.',
+          f4_t: 'Multi-URL batch downloader', f4_d: 'Built-in yt-dlp batch downloading with MP4 faststart, Audio MP3/FLAC modes with cover art and metadata, plus optional subtitles.',
+          f5_t: 'Subtitles and lossless trim', f5_d: 'Extract, attach or burn external SRT subtitles, cut at keyframes without re-encoding, and preserve Dolby Vision in MKV.',
+          f6_t: 'Post-queue actions & recovery', f6_d: 'Queue completion summary, open folder, sleep or shutdown with a cancelable 15-second countdown, and partial output recovery in History.',
+          f7_t: '5 languages, themes & Explorer menu', f7_d: 'Russian, English, Azerbaijani, Italian and German UI, dark/light themes, adjustable window opacity, and optional Explorer context menu.',
+          new_h2_1: 'What’s new in 4.5.0',
+          new_lead: 'Major release following an end-to-end Core and Desktop audit: 24 real-world fixes, 4K Dolby Vision MKV support, and overhauled live preview.',
+          n1_t: 'Lossless audio pruning & subtitles for 4K Dolby Vision MKV',
+          n1_d: 'Unlocked Dolby Vision and dynamic HDR10+ MKV stream-copy routes. Dialogs auto-load tracks on open, and empty forced subtitle streams no longer break verification.',
+          n2_t: 'Compact 16:9 live preview without black frames',
+          n2_d: 'Fixed LibVLC video memory output (8px-aligned stride, deferred display until first decoded frame), paused A/B compare, seek clamping, and narrow-mode closing.',
+          n3_t: 'Accurate AV1 AMF, animated WebP & aspect-safe GPU resize',
+          n3_d: 'Switched av1_amf quality mode to QVBR (0–51 scale), fixed WebP duration verification, added faststart for merged MP4 downloads, and fixed portrait video scaling.',
+          n4_t: 'Rock-solid Program Files install & 4K Watch Folder',
+          n4_d: 'Installed builds store language, settings and SingleInstance locks in %LocalAppData%\\ApriConverter, and Watch Folder waits reliably for large 4K copies.',
+          dl_h2: 'Download ApriConverter 4.5.0',
+          dl_lead: 'Self-contained Windows 10/11 x64 installer — .NET, FFmpeg, LibVLC and yt-dlp are bundled. Zero manual setup required.',
+          dl_btn_nsis: 'NSIS Installer · 230.6 MB', dl_btn_rel: 'Release notes & source', dl_copy: 'Copy SHA-256', dl_copied: 'Copied!'
+        }
+      };
+
+      const pipelines = {
+        dovi: {
+          ru: [
+            ['Чтение потоков', 'Автозагрузка всех аудио, субтитров, глав, обложек и метаданных Dolby Vision / HDR10+.'],
+            ['Побитовое копирование', 'FFmpeg -c copy переносит видео и выбранные озвучки без потерь и без нагрузки на CPU/GPU.'],
+            ['SHA-256 верификация', 'Сверка хеша и таймингов каждого пакета, флагов Dolby Vision/HDR10+ и перемотки на 0% / 90%.'],
+            ['Атомарный экспорт', 'Сборка во временной папке .apri-job и публикация в _audio.mkv. Исходник не трогается.']
+          ],
+          en: [
+            ['Stream Probe', 'Auto-loads all audio tracks, subtitles, chapters, covers, and Dolby Vision / HDR10+ metadata.'],
+            ['Bit-Exact Copy', 'FFmpeg -c copy transfers video and chosen tracks with zero generational loss and minimal CPU.'],
+            ['SHA-256 Proof', 'Verifies every packet hash and timestamp, Dolby Vision/HDR10+ flags, and 0% / 90% seeking.'],
+            ['Atomic Publish', 'Staged in .apri-job and published as _audio.mkv. Source file is never modified.']
+          ],
+          cmd: 'ffmpeg -i movie_2160p_dv.mkv -map 0:0 -map 0:1 -c copy -map_metadata 0 -map_chapters 0 out_audio.mkv',
+          badge: '0% VIDEO LOSS · SHA-256'
+        },
+        gpu: {
+          ru: [
+            ['Расчёт бюджета', 'Точный расчёт видеобитрейта под целевой размер (например, Discord 10/25 МБ) и аудиодорожку.'],
+            ['Аппаратный кодер', 'NVENC, AMF или Quick Sync кодирует H.264 / HEVC / AV1 с автоподбором режима и откатом на CPU.'],
+            ['Контроль MP4', 'Проверка moov-перед-mdat (faststart), длительности и читаемости видеопотока до публикации.'],
+            ['Готовый результат', 'Сводка по экономии места, A/B-сравнение с исходником и автодействие после очереди.']
+          ],
+          en: [
+            ['Bitrate Budget', 'Calculates video bitrate for exact target size (e.g. Discord 10/25 MB) minus audio overhead.'],
+            ['GPU Encoder', 'NVENC, AMF or Quick Sync encodes H.264 / HEVC / AV1 with automatic CPU fallback.'],
+            ['MP4 Validation', 'Verifies moov-before-mdat faststart layout, duration, and stream integrity before publish.'],
+            ['Clean Output', 'Shows size savings summary, A/B preview comparison, and optional post-queue action.']
+          ],
+          cmd: 'ffmpeg -i input.mp4 -c:v hevc_nvenc -rc vbr -b:v 4200k -tag:v hvc1 -movflags +faststart out.mp4',
+          badge: 'NVENC · AMF · QSV'
+        },
+        webp: {
+          ru: [
+            ['Диапазон и масштаб', 'Обрезка до 60 сек, ограничение FPS и адаптивный масштаб без искажения пропорций.'],
+            ['Палитра / WebP', 'Двухпроходный palettegen/paletteuse для GIF или libwebp с настройкой качества сжатия.'],
+            ['Проверка файла', 'Контроль ненулевого размера и корректности записи без ложных ошибок длительности webp_pipe.'],
+            ['Публикация', 'Лёгкая анимация для мессенджеров и веба в отдельной папке вывода.']
+          ],
+          en: [
+            ['Trim & Scale', 'Clips up to 60s with capped FPS and aspect-safe scaling without upscaling small sources.'],
+            ['Palette / WebP', '2-pass palettegen/paletteuse for crisp GIFs or quality-tuned libwebp animation.'],
+            ['Output Check', 'Validates non-empty staged output cleanly without false webp_pipe duration failures.'],
+            ['Instant Share', 'Lightweight animation ready for Discord, Telegram, docs, and web.']
+          ],
+          cmd: 'ffmpeg -i clip.mp4 -vf "fps=15,scale=min(iw\\,720):-2" -c:v libwebp -lossless 0 -q:v 75 out.webp',
+          badge: 'GIF · ANIMATED WEBP'
+        },
+        hdr10: {
+          ru: [
+            ['Анализ HDR10', 'Проверка PQ (smpte2084), BT.2020, 10-bit 4:2:0, Mastering Display и MaxCLL/MaxFALL.'],
+            ['10-bit CPU x265/SVT', 'Явный 10-битный маршрут CPU с передачей всех статических HDR10-метаданных без искажения цвета.'],
+            ['Верификация цвета', 'Повторный ffprobe сверяет цветовое пространство, transfer и HDR10-поля на выходе.'],
+            ['Безопасный экспорт', 'Чистый 10-bit MP4 (hvc1) с faststart, полностью совместимый с ТВ и плеерами.']
+          ],
+          en: [
+            ['HDR10 Analysis', 'Validates PQ (smpte2084), BT.2020, 10-bit 4:2:0, Mastering Display, and MaxCLL/MaxFALL.'],
+            ['10-bit CPU Route', 'Verified 10-bit HEVC/AV1 CPU pipeline preserving full static HDR10 color metadata.'],
+            ['Color Verification', 'Re-probes output to verify color primaries, transfer characteristics, and HDR10 records.'],
+            ['TV-Ready MP4', 'Publishes standards-compliant 10-bit MP4 (hvc1) with faststart enabled.']
+          ],
+          cmd: 'ffmpeg -i hdr.mkv -pix_fmt yuv420p10le -c:v libx265 -x265-params hdr10=1 -tag:v hvc1 out.mp4',
+          badge: '10-BIT BT.2020 PQ'
+        }
+      };
+
+      let currentLang = 'ru';
+      let currentMode = 'dovi';
+
+      function applyLang(lang) {
+        currentLang = lang;
+        document.documentElement.lang = lang;
+        document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+          const key = el.dataset.i18n;
+          if (i18n[lang][key]) el.textContent = i18n[lang][key];
+        });
+        renderPipeline(currentMode);
+      }
+
+      function renderPipeline(mode) {
+        currentMode = mode;
+        const data = pipelines[mode];
+        const steps = data[currentLang];
+        document.querySelectorAll('.pipe-tab').forEach(t => t.classList.toggle('active', t.dataset.mode === mode));
+        steps.forEach((s, i) => {
+          document.getElementById(`p${i + 1}t`).textContent = s[0];
+          document.getElementById(`p${i + 1}d`).textContent = s[1];
+        });
+        document.getElementById('pipeCmd').textContent = data.cmd;
+        document.getElementById('pipeBadge').textContent = data.badge;
+        const nodes = document.querySelectorAll('.pipe-node');
+        nodes.forEach((n, i) => {
+          n.classList.remove('lit');
+          setTimeout(() => n.classList.add('lit'), i * 110);
+        });
+      }
+
+      document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => applyLang(b.dataset.lang)));
+      document.querySelectorAll('.pipe-tab').forEach(t => t.addEventListener('click', () => renderPipeline(t.dataset.mode)));
+      renderPipeline('dovi');
+
+      // Hero screenshot switcher
+      document.querySelectorAll('.stage-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          const shot = tab.dataset.shot;
+          document.querySelectorAll('.stage-tab').forEach(t => t.classList.toggle('active', t === tab));
+          document.querySelectorAll('[data-shot-img]').forEach(img => img.classList.toggle('active', img.dataset.shotImg === shot));
+          document.getElementById('hudLeft').innerHTML = shot === 'preview'
+            ? '<strong>NVENC / AMF / QSV</strong> · 16:9 Live Preview'
+            : '<strong>ApriGlass UI</strong> · Queue &amp; Inspector';
+          document.getElementById('hudRight').textContent = shot === 'preview' ? '00:00 / 4K MKV' : 'v4.5.0 · 5 Languages';
+        });
+      });
+
+      // Subtle 3D tilt on hero frame
+      const tilt = document.getElementById('tiltFrame');
+      if (tilt && window.matchMedia('(pointer: fine)').matches) {
+        tilt.addEventListener('mousemove', e => {
+          const r = tilt.getBoundingClientRect();
+          const x = (e.clientX - r.left) / r.width - 0.5;
+          const y = (e.clientY - r.top) / r.height - 0.5;
+          tilt.style.transform = `rotateY(${x * 7}deg) rotateX(${-y * 5}deg)`;
+        });
+        tilt.addEventListener('mouseleave', () => { tilt.style.transform = 'rotateY(0deg) rotateX(0deg)'; });
+      }
+
+      // Interactive A/B scrubber
+      const compareBox = document.getElementById('compareBox');
+      const overlay = document.getElementById('compareOverlay');
+      const divider = document.getElementById('compareDivider');
+      const knob = document.getElementById('compareKnob');
+      let dragging = false;
+      function setSplit(clientX) {
+        const r = compareBox.getBoundingClientRect();
+        const pct = Math.max(6, Math.min(94, ((clientX - r.left) / r.width) * 100));
+        overlay.style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
+        divider.style.left = pct + '%';
+        knob.style.left = pct + '%';
+      }
+      compareBox.addEventListener('pointerdown', e => { dragging = true; compareBox.setPointerCapture(e.pointerId); setSplit(e.clientX); });
+      compareBox.addEventListener('pointermove', e => { if (dragging) setSplit(e.clientX); });
+      compareBox.addEventListener('pointerup', () => { dragging = false; });
+
+      // Copy SHA-256
+      const copyBtn = document.getElementById('copySha');
+      copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(document.getElementById('shaHash').textContent.trim());
+          copyBtn.textContent = i18n[currentLang].dl_copied;
+          setTimeout(() => { copyBtn.textContent = i18n[currentLang].dl_copy; }, 2000);
+        } catch {}
+      });
+
+      // Scroll-reveal observer + counter animation
+      const observer = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (!entry.isIntersecting) return;
+          entry.target.classList.add('is-visible');
+          const counter = entry.target.querySelector?.('[data-count]');
+          if (counter && !counter.dataset.done) {
+            counter.dataset.done = '1';
+            const target = parseInt(counter.dataset.count, 10);
+            const start = performance.now();
+            const tick = now => {
+              const p = Math.min(1, (now - start) / 1100);
+              const eased = 1 - Math.pow(1 - p, 3);
+              counter.textContent = Math.round(target * eased);
+              if (p < 1) requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+          }
+          observer.unobserve(entry.target);
+        });
+      }, { threshold: 0.14, rootMargin: '0px 0px -40px 0px' });
+
+      document.querySelectorAll('.reveal-line, .reveal-up').forEach(el => {
+        if (!el.classList.contains('is-visible')) observer.observe(el);
+      });
+
+      // Scroll progress filmstrip + NLE timecode ticker
+      const fill = document.getElementById('scrollFill');
+      const tc = document.getElementById('timecode');
+      const topbar = document.getElementById('topbar');
+      let scrollRatio = 0;
+      window.addEventListener('scroll', () => {
+        const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        scrollRatio = Math.max(0, Math.min(1, window.scrollY / max));
+        fill.style.width = (scrollRatio * 100).toFixed(2) + '%';
+        topbar.classList.toggle('scrolled', window.scrollY > 24);
+        const totalFrames = Math.round(scrollRatio * 290 * 24);
+        const ff = String(totalFrames % 24).padStart(2, '0');
+        const ss = String(Math.floor(totalFrames / 24) % 60).padStart(2, '0');
+        const mm = String(Math.floor(totalFrames / (24 * 60))).padStart(2, '0');
+        tc.textContent = `00:${mm}:${ss}:${ff}`;
+      }, { passive: true });
+
+      // Subtle animated optical signal canvas
+      const canvas = document.getElementById('signal-canvas');
+      const ctx = canvas.getContext('2d');
+      let w = 0, h = 0, mx = 0.5, my = 0.35;
+      function resize() { w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight; }
+      resize();
+      window.addEventListener('resize', resize);
+      window.addEventListener('mousemove', e => { mx = e.clientX / w; my = e.clientY / h; }, { passive: true });
+
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!reduced) {
+        let t = 0;
+        function draw() {
+          t += 0.009;
+          ctx.clearRect(0, 0, w, h);
+          const waves = [
+            { color: 'rgba(59, 130, 246, 0.16)', amp: 34, freq: 0.0022, yBase: 0.32, speed: 1.0 },
+            { color: 'rgba(34, 211, 238, 0.11)', amp: 24, freq: 0.0031, yBase: 0.56, speed: -0.7 },
+            { color: 'rgba(245, 158, 11, 0.07)', amp: 18, freq: 0.0018, yBase: 0.78, speed: 0.5 }
+          ];
+          waves.forEach((wv, idx) => {
+            ctx.beginPath();
+            const base = h * (wv.yBase - scrollRatio * 0.12) + (my - 0.5) * 28;
+            for (let x = 0; x <= w; x += 18) {
+              const y = base + Math.sin(x * wv.freq + t * wv.speed + idx * 1.4) * wv.amp
+                + Math.cos(x * wv.freq * 0.5 - t * 0.6 + mx * 2) * (wv.amp * 0.45);
+              if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.strokeStyle = wv.color;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          });
+          requestAnimationFrame(draw);
+        }
+        requestAnimationFrame(draw);
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -238,6 +238,8 @@ public sealed class MediaDownloaderService(ProcessingContext context)
         });
         startInfo.ArgumentList.Add("--merge-output-format");
         startInfo.ArgumentList.Add("mp4");
+        startInfo.ArgumentList.Add("--postprocessor-args");
+        startInfo.ArgumentList.Add("Merger+ffmpeg_o:-movflags +faststart");
     }
 
     private void AddCommonArguments(ProcessStartInfo startInfo)

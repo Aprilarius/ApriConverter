@@ -17,7 +17,7 @@ public sealed partial class AudioPruneService
         using var sourceLock = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         var stamp = File.GetLastWriteTimeUtc(path).Ticks;
         var source = await engine.ProbeAsync(path, token); var description = await Describe(path, token);
-        if (source.HasDolbyVision || source.HasDynamicHdr) throw new InvalidOperationException("Выбор звука при Dolby Vision/динамическом HDR пока не проверен. Используйте MKV remux со всеми дорожками.");
+        if (container == LosslessContainer.Mp4 && (source.HasDolbyVision || source.HasDynamicHdr)) throw new InvalidOperationException("Для Dolby Vision и динамического HDR выберите контейнер MKV.");
         if (Path.GetExtension(path).ToLowerInvariant() is not (".mkv" or ".mp4")) throw new ArgumentException("Первый этап поддерживает исходные MKV и MP4.");
         if (description.Streams.Count(stream => stream.Type == "video" && !stream.Cover) != 1 || source.VideoCodec is not ("h264" or "hevc" or "av1")) throw new InvalidOperationException("Нужно одно основное видео H.264, HEVC или AV1.");
         var audio = description.Streams.Where(stream => stream.Type == "audio").ToArray();

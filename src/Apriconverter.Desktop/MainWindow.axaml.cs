@@ -113,7 +113,9 @@ public partial class MainWindow : Window
         if (DataContext is not MainViewModel { CanBatchAudio: true } vm) return;
         try {
             using var editor = vm.CreateBatchAudioEditor();
-            await new BatchAudioWindow { DataContext = editor }.ShowDialog(this);
+            var dialog = new BatchAudioWindow { DataContext = editor };
+            dialog.Opened += (_, _) => { if (editor.Rows.All(r => r.Metadata == null) && editor.CanEdit) _ = editor.LoadCommand.ExecuteAsync(null); };
+            await dialog.ShowDialog(this);
         } catch (Exception error) { vm.Status = error.Message; }
     }
     private async void ShowSubtitleBurn(QueueItem item)
@@ -129,7 +131,9 @@ public partial class MainWindow : Window
         if (DataContext is not MainViewModel vm || !vm.CanLosslessCut) return;
         try {
             using var editor = vm.CreateSubtitleEditor(item);
-            await new SubtitleWindow { DataContext = editor }.ShowDialog(this);
+            var dialog = new SubtitleWindow { DataContext = editor };
+            dialog.Opened += (_, _) => { if (editor.Tracks.Count == 0 && editor.CanEdit) _ = editor.LoadCommand.ExecuteAsync(null); };
+            await dialog.ShowDialog(this);
         } catch (Exception error) { vm.Status = error.Message; }
     }
     private async void ShowAudioPrune(QueueItem item)
@@ -137,7 +141,9 @@ public partial class MainWindow : Window
         if (DataContext is not MainViewModel vm || !vm.CanLosslessCut) return;
         try {
             using var editor = vm.CreateAudioPruneEditor(item);
-            await new AudioPruneWindow { DataContext = editor }.ShowDialog(this);
+            var dialog = new AudioPruneWindow { DataContext = editor };
+            dialog.Opened += (_, _) => { if (editor.Tracks.Count == 0 && editor.CanEdit) _ = editor.LoadCommand.ExecuteAsync(null); };
+            await dialog.ShowDialog(this);
         } catch (Exception error) { vm.Status = error.Message; }
     }
     private async void ShowLosslessCut(QueueItem item)

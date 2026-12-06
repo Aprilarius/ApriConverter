@@ -20,7 +20,7 @@ public partial class PreviewViewModel : ObservableObject, IAsyncDisposable
     private CancellationTokenSource? opening;
     private byte[]? pixels;
     private long generation;
-    private bool disposed, updatingPosition, silentSession;
+    private bool disposed, updatingPosition, silentSession, pauseAfterFirstFrame;
     private DateTime lastSeek;
     private double? pendingSeek;
     [ObservableProperty] private WriteableBitmap? frame;
@@ -73,7 +73,7 @@ public partial class PreviewViewModel : ObservableObject, IAsyncDisposable
     {
         generation++; opening?.Cancel();
         timer.Stop(); IsPlaying = false; CanSeek = false; Error = "";
-        pendingSeek = null;
+        pendingSeek = null; pauseAfterFirstFrame = false;
         SetPosition(0); HasDecodedFrame = false; Frame = null; pixels = null;
         var old = session; session = null;
         if (old != null) _ = ReleaseSessionAsync(old);
@@ -101,7 +101,7 @@ public partial class PreviewViewModel : ObservableObject, IAsyncDisposable
         await PlayPauseAsync();
         if (!disposed && CurrentPath == expectedPath && session != null) {
             pendingSeek = time;
-            if (!wasPlaying) { session.Pause(true); IsPlaying = false; }
+            pauseAfterFirstFrame = !wasPlaying;
         }
     }
     private void Select(int kind)
@@ -162,7 +162,7 @@ public partial class PreviewViewModel : ObservableObject, IAsyncDisposable
             await StopAsync();
             if (disposed || CurrentPath != expectedPath) return;
             await PlayPauseAsync();
-            if (session != null) { pendingSeek = time; if (!wasPlaying) { session.Pause(true); IsPlaying = false; } }
+            if (session != null) { pendingSeek = time; pauseAfterFirstFrame = !wasPlaying; }
         }
     }
     private void Tick(object? sender, EventArgs args)
@@ -171,15 +171,16 @@ public partial class PreviewViewModel : ObservableObject, IAsyncDisposable
         if (session.State == LibVLCSharp.Shared.VLCState.Error) { Error = "Не удалось прочитать видео. Попробуйте другой файл."; InvalidateOnError(); return; }
         if (session.Length > 0) Duration = session.Length / 1000d;
         CanSeek = session.IsSeekable;
-        if (pendingSeek is double seek && CanSeek) { session.Seek(seek); SetPosition(seek); lastSeek = DateTime.UtcNow; pendingSeek = null; }
+        if (pendingSeek is double seek && CanSeek) { var clamped = Duration > 0 ? Math.Clamp(seek, 0, Math.Max(0, Duration - 0.05)) : Math.Max(0, seek); session.Seek(clamped); SetPosition(clamped); lastSeek = DateTime.UtcNow; pendingSeek = null; }
         if ((DateTime.UtcNow - lastSeek).TotalMilliseconds > 600) SetPosition(Math.Max(0, session.Time / 1000d));
-        if (session.State == LibVLCSharp.Shared.VLCState.Ended) { IsPlaying = false; SetPosition(Duration); }
+        if (session.State == LibVLCSharp.Shared.VLCState.Ended) { IsPlaying = false; CanSeek = false; SetPosition(Duration); timer.Stop(); }
         if (Frame != null && pixels != null && session.ReadFrame(pixels)) {
             using (var target = Frame.Lock()) {
                 for (var y = 0; y < session.Height; y++) Marshal.Copy(pixels, y * session.Stride, target.Address + y * target.RowBytes, session.Width * 4);
             }
             if (!HasDecodedFrame) HasDecodedFrame = true;
             FrameUpdated?.Invoke(this, EventArgs.Empty);
+            if (pauseAfterFirstFrame && pendingSeek == null) { pauseAfterFirstFrame = false; session.Pause(true); IsPlaying = false; }
         }
     }
     private void InvalidateOnError() { var error = Error; InvalidatePlayback(); Error = error; }

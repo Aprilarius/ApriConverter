@@ -44,7 +44,7 @@ public sealed class SubtitleService(string tools, EncodingResources? resources =
         using var sourceLock = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         var source = await engine.ProbeAsync(path, token);
         if (source.IsAudioOnly || Path.GetExtension(path).ToLowerInvariant() is not (".mkv" or ".mp4")) throw new ArgumentException("Для работы с субтитрами выберите видео MKV или MP4.");
-        if (source.HasDolbyVision || source.HasDynamicHdr) throw new ArgumentException("Этот маршрут субтитров не проверен для Dolby Vision/динамического HDR. Используйте полный MKV remux.");
+        if (request.Container == LosslessContainer.Mp4 && (source.HasDolbyVision || source.HasDynamicHdr)) throw new ArgumentException("Для Dolby Vision и динамического HDR выберите контейнер MKV.");
         await engine.EnsureRemuxDataSupportedAsync(path, token);
         using var json = await Describe(path, token);
         var streams = json.RootElement.GetProperty("streams").EnumerateArray().Select(x => x.Clone()).ToArray();
@@ -159,7 +159,8 @@ public sealed class SubtitleService(string tools, EncodingResources? resources =
             var verifyText = stage.File("external-check.srt");
             await engine.RunToolAsync(engine.Ffmpeg,["-v","error","-nostdin","-n","-i",output,"-map","0:s:"+(actualSubtitles.Length-1),"-c:s","srt",verifyText],token);
             var verified = SrtDocument.Read(verifyText);
-            if(verified.Cues.Count != plan.Document.Cues.Count || verified.Cues.Where((cue,i) => Math.Abs(cue.Start-plan.Document.Cues[i].Start)>.03 || Math.Abs(cue.End-plan.Document.Cues[i].End)>.03 || cue.Text != plan.Document.Cues[i].Text).Any()) throw new InvalidOperationException("Результат изменил текст или время SRT.");
+            string PlainExternal(string value)=>plan.Request.Container==LosslessContainer.Mp4?System.Text.RegularExpressions.Regex.Replace(value,@"<[^>]*>|\{[^}]*\}","",System.Text.RegularExpressions.RegexOptions.CultureInvariant|System.Text.RegularExpressions.RegexOptions.NonBacktracking,TimeSpan.FromMilliseconds(100)):value;
+            if(verified.Cues.Count != plan.Document.Cues.Count || verified.Cues.Where((cue,i) => Math.Abs(cue.Start-plan.Document.Cues[i].Start)>.03 || Math.Abs(cue.End-plan.Document.Cues[i].End)>.03 || PlainExternal(cue.Text) != PlainExternal(plan.Document.Cues[i].Text)).Any()) throw new InvalidOperationException("Результат изменил текст или время SRT.");
         }
         var timing = await new AudioPruneService(tools,resources).VerifyCopiedStreamsAsync(plan.Source.Path,output,copiedPairs,stage,token);
         if(plan.Document!=null && plan.Document.Cues.Any(cue=>cue.End>timing.End+.1))throw new InvalidOperationException("Субтитры выходят за длительность видео. Исправьте время SRT.");
@@ -175,10 +176,10 @@ public sealed class SubtitleService(string tools, EncodingResources? resources =
         var targetAudio=actualStreams.Where(x=>Text(x,"codec_type")=="audio").ToArray();
         for(var i=0;i<originalAudio.Length;i++)if(Flags(originalAudio[i])!=Flags(targetAudio[i]))throw new InvalidOperationException("Результат изменил метаданные аудиодорожек.");
         for(var i=0;i<actual.AudioStreams.Count;i++) { var a=plan.Source.AudioStreams[i];var b=actual.AudioStreams[i]; if(a.Codec!=b.Codec||a.Channels!=b.Channels||a.IsDefault!=b.IsDefault||a.Title!=b.Title||a.Language.Length==3&&!SameLanguage(a.Language,b.Language)) throw new InvalidOperationException("Результат изменил метаданные аудиодорожек."); }
-        if(plan.Source.IsHdr && (actual.ColorRange != plan.Source.ColorRange || actual.ColorTransfer != plan.Source.ColorTransfer || actual.ColorPrimaries != plan.Source.ColorPrimaries || actual.ColorSpace != plan.Source.ColorSpace || actual.PixelFormat != plan.Source.PixelFormat || actual.Hdr10 != plan.Source.Hdr10)) throw new InvalidOperationException("Результат изменил характеристики HDR. Файл не опубликован.");
+        if((plan.Source.IsHdr && (actual.ColorRange != plan.Source.ColorRange || actual.ColorTransfer != plan.Source.ColorTransfer || actual.ColorPrimaries != plan.Source.ColorPrimaries || actual.ColorSpace != plan.Source.ColorSpace || actual.PixelFormat != plan.Source.PixelFormat || actual.Hdr10 != plan.Source.Hdr10)) || actual.HasDolbyVision != plan.Source.HasDolbyVision || actual.HasDynamicHdr != plan.Source.HasDynamicHdr || actual.IsDolbyVisionProfile5 != plan.Source.IsDolbyVisionProfile5) throw new InvalidOperationException("Результат изменил характеристики HDR. Файл не опубликован.");
         if(plan.Request.Container == LosslessContainer.Mp4) await engine.ValidateMp4Async(output,timing.End,token,Math.Max(0,timing.First),requireH264:false);
         foreach(var fraction in new[]{0d,.9}) {
-            var hash = await engine.RunToolAsync(engine.Ffmpeg,["-v","error","-xerror","-nostdin","-ss",EncodeRules.Number(timing.First+(timing.End-timing.First)*fraction),"-i",output,"-map","0:V:0","-frames:v","1","-an","-sn","-f","framemd5","-"],token);
+            var hash = await engine.RunToolAsync(engine.Ffmpeg,["-v","error","-xerror","-nostdin","-seek_timestamp","1","-ss",EncodeRules.Number(timing.First+(timing.End-timing.First)*fraction),"-i",output,"-map","0:V:0","-frames:v","1","-an","-sn","-f","framemd5","-"],token);
             if(!hash.Split('\n').Any(line=>line.Length>0&&!line.StartsWith('#'))) throw new InvalidOperationException("Перемотка результата не прошла проверку.");
         }
         return OwnedJobStage.Publish(output,folder,Path.GetFileNameWithoutExtension(plan.Source.Path),"_subtitles",extension,token);

@@ -93,8 +93,11 @@ public sealed partial class AudioPruneService
             throw new InvalidOperationException("Не удалось проверить длительность видеодорожки.");
         var shift = result.First.Value - video.First.Value;
         foreach (var pair in pairs) {
-            if (!before.TryGetValue(pair.Source, out var a) || !after.TryGetValue(pair.Output, out var b)
-                || a.Hash != b.Hash || a.Count != b.Count || a.Bytes != b.Bytes)
+            var hasBefore = before.TryGetValue(pair.Source, out var a);
+            var hasAfter = after.TryGetValue(pair.Output, out var b);
+            if (!hasBefore && !hasAfter) continue;
+            if (!hasBefore || !hasAfter
+                || a!.Hash != b!.Hash || a.Count != b.Count || a.Bytes != b.Bytes)
                 throw new InvalidOperationException("Содержимое сохраняемого потока изменилось или потеряны пакеты. Результат не опубликован.");
             VerifyTimeline(a, b, shift, token);
         }
@@ -121,14 +124,17 @@ public sealed partial class AudioPruneService
             if (expected.Type != result.Type || expected.Codec != result.Codec || expected.Cover != result.Cover || expected.Language != result.Language || expected.Title != result.Title || expected.Properties != result.Properties || expected.Flags != result.Flags || isDefault != result.Default)
                 throw new InvalidOperationException("Изменились свойства сохраняемого потока: " + expected.Index + ". Результат не опубликован.");
             if (expected.Type == "attachment") { if (expected.AttachmentHash.Length == 0 || expected.AttachmentHash != result.AttachmentHash) throw new InvalidOperationException("Изменилось вложение."); continue; }
-            if (!before.TryGetValue(expected.Index, out var original) || !after.TryGetValue(result.Index, out var copied) || original.Hash != copied.Hash || original.Count != copied.Count || original.Bytes != copied.Bytes)
+            var hasOriginal = before.TryGetValue(expected.Index, out var original);
+            var hasCopied = after.TryGetValue(result.Index, out var copied);
+            if (expected.Type == "subtitle" && !hasOriginal && !hasCopied) continue;
+            if (!hasOriginal || !hasCopied || original!.Hash != copied!.Hash || original.Count != copied.Count || original.Bytes != copied.Bytes)
                 throw new InvalidOperationException("Содержимое сохраняемого потока изменилось или потеряны пакеты. Результат не опубликован.");
             if (!expected.Cover) VerifyTimeline(original, copied, shift, token);
         }
         if (actual.Chapters.Length != plan.Description.Chapters.Length || actual.Chapters.Where((chapter, index) => chapter.Title != plan.Description.Chapters[index].Title || Math.Abs(chapter.Start - plan.Description.Chapters[index].Start - shift) > .02 || Math.Abs(chapter.End - plan.Description.Chapters[index].End - shift) > .02).Any()) throw new InvalidOperationException("Главы не сохранены.");
         var expectedEnd = retained.Where(stream => !stream.Cover && stream.Type != "attachment").Select(stream => before.GetValueOrDefault(stream.Index)?.End).Where(end => end.HasValue).Max()!.Value + shift;
         // Some containers report an absolute end; others report a span from start_time.
-        if (Math.Min(Math.Abs(output.Duration - expectedEnd), Math.Abs(output.Duration - (expectedEnd - actual.Offset))) > .25 || output.Hdr10 != plan.Source.Hdr10 || output.IsHdr != plan.Source.IsHdr || output.HasDolbyVision != plan.Source.HasDolbyVision) throw new InvalidOperationException("Не сохранены длительность или HDR-метаданные.");
+        if (Math.Min(Math.Abs(output.Duration - expectedEnd), Math.Abs(output.Duration - (expectedEnd - actual.Offset))) > .25 || output.Hdr10 != plan.Source.Hdr10 || output.IsHdr != plan.Source.IsHdr || output.HasDolbyVision != plan.Source.HasDolbyVision || output.HasDynamicHdr != plan.Source.HasDynamicHdr) throw new InvalidOperationException("Не сохранены длительность или HDR-метаданные.");
         return new(outputVideo.First.Value, outputVideo.End.Value);
     }
 

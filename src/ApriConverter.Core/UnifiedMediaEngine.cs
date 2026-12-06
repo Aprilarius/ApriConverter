@@ -71,7 +71,7 @@ public sealed class UnifiedMediaEngine(ProcessingContext context, SubtitleRender
                 Resolution = options.Resolution, FrameRate = options.FrameRate, EncodingPreset = options.Preset,
                 UseGpuAcceleration = allowGpu && !options.PreserveHdr10 && !animated && options.Encoder != "libx264",
                 HardwareEncoder = !allowGpu ? "CPU only" : automaticDevice ? "Auto" : options.Encoder.Contains("amf") ? "AMD" : options.Encoder.Contains("nvenc") ? "NVIDIA" : options.Encoder.Contains("qsv") ? "Intel" : "CPU only",
-                EnableSmartRemux = false, EnableLivePreview = false, VerifyOutput = true, EnablePerformanceAutopilot = !animated && !options.PreserveHdr10 && options.Autopilot,
+                EnableSmartRemux = false, EnableLivePreview = false, VerifyOutput = !animated, EnablePerformanceAutopilot = !animated && !options.PreserveHdr10 && options.Autopilot,
                 PreserveIncompleteOutputs = false,
                 ValidateBeforePublication = false,
                 CpuThreadCount = resources.Threads, ProcessPriority = resources.Priority, ParallelJobs = 1,

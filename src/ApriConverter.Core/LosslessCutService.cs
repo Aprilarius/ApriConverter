@@ -146,7 +146,10 @@ public sealed class LosslessCutService(string tools, EncodingResources? resource
         if (!Path.IsPathFullyQualified(folder)) throw new ArgumentException("Выберите абсолютный путь папки результата.");
         using var sourceLock = new FileStream(plan.Source.Path, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (sourceLock.Length != plan.Source.Bytes || File.GetLastWriteTimeUtc(plan.Source.Path).Ticks != plan.Stamp) throw new InvalidOperationException("Исходник изменился. Повторите поиск ключевых кадров.");
-        Directory.CreateDirectory(folder); var stage = Path.Combine(folder, ".apri-job-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(stage);
+        Directory.CreateDirectory(folder);
+        var root = Path.GetPathRoot(Path.GetFullPath(folder));
+        if (root != null && !root.StartsWith("\\\\", StringComparison.Ordinal)) { var drive = new DriveInfo(root); if (drive.IsReady && drive.AvailableFreeSpace < plan.Source.Bytes + Math.Max(16 * 1024 * 1024L, plan.Source.Bytes / 100)) throw new IOException("Недостаточно места для нового файла и безопасного запаса. Исходник не перезаписывается."); }
+        var stage = Path.Combine(folder, ".apri-job-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(stage);
         var extension = plan.Container == LosslessContainer.Mp4 ? ".mp4" : ".mkv"; var temporary = Path.Combine(stage, "cut" + extension);
         var ownedFiles = new List<string> { temporary };
         async Task<string> ExtractCover(string input, CoverInfo cover, string name) {

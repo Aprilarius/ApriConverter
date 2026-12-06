@@ -342,11 +342,13 @@ public sealed partial class ConversionService(ProcessingContext context)
 
                 if (!wasRemuxed
                     && settings.UseGpuAcceleration
-                    && IsVideoOutput(settings.OutputFormat))
+                    && IsVideoOutput(settings.OutputFormat)
+                    && !IsAnimatedOutput(settings.OutputFormat))
                 {
+                    var hasResize = EncodeRules.ResolveScaleDimensions(settings.Resolution) is not null;
                     foreach (var backend in hardwareCandidates)
                     {
-                        var zeroCopyOrder = settings.ToneMapHdr
+                        var zeroCopyOrder = settings.ToneMapHdr || (hasResize && backend is HardwareEncoderBackend.IntelQuickSync or HardwareEncoderBackend.AmdAmf)
                             ? new[] { false }
                             : autopilotPlan?.Backend == backend
                                 ? new[] { autopilotPlan.PreferZeroCopy, !autopilotPlan.PreferZeroCopy }
@@ -487,7 +489,7 @@ public sealed partial class ConversionService(ProcessingContext context)
                     activeOutputPaths[index] = outputPath;
                 }
 
-                if (settings.VerifyOutput && IsVideoOutput(settings.OutputFormat) && duration > 0)
+                if (settings.VerifyOutput && IsVideoOutput(settings.OutputFormat) && !IsAnimatedOutput(settings.OutputFormat) && duration > 0)
                 {
                     Report(
                         new(99.7, TimeSpan.Zero, "—"),
@@ -681,6 +683,10 @@ public sealed partial class ConversionService(ProcessingContext context)
         && !format.Equals("AAC", StringComparison.OrdinalIgnoreCase)
         && !format.Equals("WAV", StringComparison.OrdinalIgnoreCase)
         && !format.Equals("FLAC", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsAnimatedOutput(string format) =>
+        format.Equals("GIF", StringComparison.OrdinalIgnoreCase)
+        || format.Equals("WEBP", StringComparison.OrdinalIgnoreCase);
 
     private static bool CanAttemptSmartRemux(MediaFileItem file, ConversionSettings settings) =>
         settings.EnableSmartRemux

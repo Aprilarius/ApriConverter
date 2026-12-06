@@ -42,11 +42,12 @@ public partial class MainViewModel
     partial void OnPresetMessageChanged(string value) => OnPropertyChanged(nameof(HasPresetMessage));
     [ObservableProperty] private bool isPresetDeletePending;
     public bool HasSavedPresets => SavedPresets.Count > 0;
-    partial void OnSelectedPresetChanged(EncodingPreset? value) { PresetName = value?.Name ?? ""; IsPresetDeletePending = false; }
+    public bool HasSelectedPreset => SelectedPreset != null;
+    partial void OnSelectedPresetChanged(EncodingPreset? value) { PresetName = value?.Name ?? ""; IsPresetDeletePending = false; OnPropertyChanged(nameof(HasSelectedPreset)); }
     private void InitializePresets()
     {
         presetStore = new PresetStore(Path.Combine(dataFolder, "presets.json"));
-        try { foreach (var item in presetStore.Load()) SavedPresets.Add(item); }
+        try { foreach (var item in presetStore.Load()) SavedPresets.Add(item); SelectedPreset = SavedPresets.FirstOrDefault(); }
         catch (Exception e) when (IsPresetError(e)) { PresetMessage = "Библиотека не загружена и не будет перезаписана: " + e.Message; }
     }
     private static bool IsPresetError(Exception error) => error is IOException or UnauthorizedAccessException or JsonException or ArgumentException;

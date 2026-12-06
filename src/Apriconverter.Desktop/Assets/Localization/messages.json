@@ -9659,5 +9659,15 @@
         "translateArguments":  [
 
                                ]
+    },
+    {
+        "source":  "Для Dolby Vision и динамического HDR выберите контейнер MKV.",
+        "en":  "Select the MKV container for Dolby Vision and dynamic HDR.",
+        "az":  "Dolby Vision və dinamik HDR üçün MKV konteynerini seçin.",
+        "it":  "Seleziona il contenitore MKV per Dolby Vision e HDR dinamico.",
+        "de":  "Wählen Sie für Dolby Vision und dynamisches HDR den MKV-Container.",
+        "translateArguments":  [
+
+                               ]
     }
 ]

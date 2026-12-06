@@ -3,7 +3,7 @@
  <Grid Margin="20" RowDefinitions="Auto,*,Auto" RowSpacing="12">
   <StackPanel Spacing="8"><TextBlock Text="{DynamicResource Text.BF52ABCA49A2BAB9}" FontSize="24" FontWeight="SemiBold"/><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SourcePath}"/></StackPanel>
   <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled"><StackPanel Spacing="12">
-   <Border Classes="agCard"><StackPanel Spacing="10" IsEnabled="{Binding CanEdit}">
+   <Border Classes="agPanel"><StackPanel Spacing="10" IsEnabled="{Binding CanEdit}">
     <Button Content="{DynamicResource Text.F3FCC5B670277F6A}" Command="{Binding LoadCommand}" Classes="agSecondary"/>
     <TextBlock Text="{DynamicResource Text.A71B1C222F06A515}" TextWrapping="Wrap" Classes="agCaption"/>
     <ItemsControl ItemsSource="{Binding Tracks}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:SubtitleTrackItem"><CheckBox IsChecked="{Binding IsSelected}" HorizontalContentAlignment="Stretch"><TextBlock Text="{vm:LocalizeBinding .}" TextWrapping="Wrap"/></CheckBox></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>

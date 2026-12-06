@@ -3,7 +3,7 @@
  <Grid Margin="20" RowDefinitions="Auto,*,Auto" RowSpacing="12">
   <StackPanel Spacing="8"><TextBlock Text="{DynamicResource Text.87F91D5816A896D8}" FontSize="24" FontWeight="SemiBold"/><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SourcePath}"/></StackPanel>
   <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled"><StackPanel Spacing="12">
-   <Border Classes="agCard"><StackPanel Spacing="12" IsEnabled="{Binding CanEdit}">
+   <Border Classes="agPanel"><StackPanel Spacing="12" IsEnabled="{Binding CanEdit}">
     <TextBlock Text="{DynamicResource Text.24ABCB350708421B}" TextWrapping="Wrap"/>
     <TextBlock Text="{DynamicResource Text.770EB7E197EF62DA}" Classes="agCaption"/>
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8"><TextBox x:Name="ExternalSrtBox" Text="{Binding ExternalSrt}" PlaceholderText="{DynamicResource Text.A4D7B8B07927CD53}" AutomationProperties.Name="{DynamicResource Text.AC229917E4A5ECBF}"/><Button Grid.Column="1" Content="SRT…" Click="BrowseSrt" Classes="agSecondary" AutomationProperties.Name="{DynamicResource Text.FC81F890AD660CEE}"/></Grid>

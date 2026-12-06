@@ -8,13 +8,13 @@ Unicode true
 !include "WinVer.nsh"
 
 !ifndef AppVersion
-  !define AppVersion "4.0.0"
+  !define AppVersion "4.5.0"
 !endif
 !ifndef AppDisplayVersion
-  !define AppDisplayVersion "4.0.0"
+  !define AppDisplayVersion "4.5.0"
 !endif
 !ifndef AppFileVersion
-  !define AppFileVersion "4.0.0.0"
+  !define AppFileVersion "4.5.0.0"
 !endif
 !ifndef GeneratedDir
   !error "Build with Build-Setup.ps1 to generate the exact payload manifest."

@@ -38,7 +38,7 @@ public partial class MainViewModel
 
     [ObservableProperty] private bool downloadSubtitles;
 
-    private static string ResolveDefaultDataFolder()
+    internal static string ResolveDefaultDataFolder()
     {
         var localData = Path.Combine(AppContext.BaseDirectory, "data");
         if (File.Exists(Path.Combine(AppContext.BaseDirectory, "apri-install.ini"))

@@ -165,10 +165,10 @@ public partial class MainViewModel
         if (released || !Files.Contains(item)) return;
         SelectedFile = item; if (!ReferenceEquals(SelectedFile, item)) return; WorkspaceSection = 2; IsPreviewOpen = true;
     }
-    public async Task ClosePreviewAsync() { IsPreviewOpen = false; await Preview.StopCommand.ExecuteAsync(null); }
+    public async Task ClosePreviewAsync() { IsPreviewOpen = false; if (WorkspaceSection == 2) WorkspaceSection = 0; await Preview.StopCommand.ExecuteAsync(null); }
     private void InitializeFlow()
     {
-        Preview.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(PreviewViewModel.IsResult)) OnPropertyChanged(nameof(PreviewTrimSummary)); };
+        Preview.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(PreviewViewModel.IsResult) or nameof(PreviewViewModel.IsSample)) OnPropertyChanged(nameof(PreviewTrimSummary)); };
         Files.CollectionChanged += (_, e) => {
             if (e.OldItems != null && e.Action != System.Collections.Specialized.NotifyCollectionChangedAction.Move)
                 foreach (QueueItem item in e.OldItems) { item.PropertyChanged -= FlowItemChanged; item.QueueThumbnail = null; }

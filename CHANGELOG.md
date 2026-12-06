@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.5.0
+
+- **Dolby Vision & HDR10+ lossless MKV workflows:** unlocked audio track pruning (`AudioPruneService`) and subtitle editing (`SubtitleService`) for 4K Dolby Vision and dynamic HDR10+ MKV files without re-encoding, with full packet SHA-256 and `HasDolbyVision`/`HasDynamicHdr` verification; fixed verification of MKV/MP4 files containing empty (0-packet) forced subtitle tracks.
+- **Video preview & A/B compare overhaul:** fixed black-screen video viewport via 8px-aligned stride, `--vout=vmem`, and deferred display until the first decoded frame; redesigned preview drawer into a compact 16:9 horizontal layout; fixed paused A/B compare and paused unmute (pauses after first decoded frame with clamped seek position), `VLCState.Ended` timer cleanup, narrow-mode close button, and subtitle-burn sample preview label.
+- **Core reliability & GPU encoding fixes:** fixed animated WebP export verification (`webp_pipe` `N/A` duration); fixed `av1_amf` quality mode (`-rc qvbr -qvbr_quality_level` instead of H.264 0–51 QP on AV1's 0–255 scale); fixed GPU zero-copy scaling upscaling small videos and portrait distortion on Quick Sync; clamped `h264_qsv` `-global_quality` to `1..51`; added `-movflags +faststart` to merged `yt-dlp` MP4 downloads; fixed `SubtitleService` seek verification (`-seek_timestamp 1`) and styled SRT verification in MP4; added free disk space check to `LosslessCutService`; fixed `WatchFolderService` parent-output filtering and >15s large-file copy timeout.
+- **Desktop UI polish & installed-build fixes:** fixed `Program.Main` to use `ResolveDefaultDataFolder()` (`%LocalAppData%\ApriConverter`) so installed builds restore UI language and `SingleInstance` reliably; auto-load tracks on open in Audio Prune, Batch Audio, and Subtitle dialogs; auto-select fallback primary track when unchecking default audio; fixed `CommonOptionsButton` clearing selection, `ToggleTrim` availability, narrow-mode footer progress bar placement, `agCard` → `agPanel` dialog styling, `BatchAudioWindow` mute lock, and preset selection state.
+- **Verification:** 10/10 automated check suites passing (883 checks total, 0 warnings, 0 errors).
+
 ## 4.0.0
 
 - **GPU-first encoding:** automatic selection of verified GPU (`auto`) on first launch; unlocked GPU encoder selection in Target-Size and extended Quality modes; native GPU quality rate control (`-cq` for NVENC, `-rc cqp` for AMF, `-global_quality` for QSV), `-forced-idr`/`-forced_idr` in GPU VBR, `-tag:v hvc1` for HEVC MP4/MOV, and parallel startup detection for H.264/HEVC/AV1 hardware codecs.

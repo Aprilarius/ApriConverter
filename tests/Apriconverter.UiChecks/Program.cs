@@ -188,7 +188,7 @@ internal static class Program
         GlassUiChecks.Run(Check, Pump, tools, output, source);
         ProductivityUiChecks.Run(Check, Pump, tools, output, source);
         LosslessUiChecks.Run(Check, Pump, tools, output, source);
-        Check(AppInfo.DisplayVersion == "4.0.0", "display_version_matches_release_4_0_0");
+        Check(AppInfo.DisplayVersion == "4.5.0", "display_version_matches_release_4_5_0");
         window.Close();
         File.WriteAllText(Path.Combine(output, "flow-results.json"), JsonSerializer.Serialize(new { passed = passed.Count, checks = passed,
             consumer = typeof(MainWindow).Assembly.Location, desktopSha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(typeof(MainWindow).Assembly.Location))).ToLowerInvariant(), displayVersion = AppInfo.DisplayVersion }, new JsonSerializerOptions { WriteIndented = true }));

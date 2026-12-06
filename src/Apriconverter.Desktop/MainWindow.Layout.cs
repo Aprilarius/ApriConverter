@@ -82,6 +82,10 @@ public partial class MainWindow
         Grid.SetColumn(parallel, narrow ? 1 : 2); Grid.SetRow(parallel, narrow ? 1 : 0);
         var run = this.FindControl<StackPanel>("RunActions")!;
         Grid.SetColumn(run, narrow ? 2 : 3); Grid.SetRow(run, narrow ? 1 : 0);
+        if (this.FindControl<ProgressBar>("FooterProgress") is { } footerProgress) {
+            Grid.SetRow(footerProgress, narrow ? 1 : 0);
+            Grid.SetColumnSpan(footerProgress, narrow ? 3 : 4);
+        }
         this.FindControl<Border>("FlowFooter")!.Padding = narrow ? new Thickness(14, 8) : new Thickness(16, 10);
         if (queue.IsVisible) Avalonia.Threading.Dispatcher.UIThread.Post(ScrollToSelected);
         UpdatePreviewHeight();

@@ -63,7 +63,7 @@ public partial class AudioPruneEditor : ObservableObject, IDisposable
         var primary = PrimaryTrack;
         PrimaryTracks.Clear();
         foreach (var selected in Tracks.Where(track => track.IsSelected)) PrimaryTracks.Add(selected);
-        PrimaryTrack = primary?.IsSelected == true ? primary : null;
+        PrimaryTrack = primary?.IsSelected == true ? primary : PrimaryTracks.FirstOrDefault();
         Invalidate();
     }
     partial void OnNoAudioChanged(bool value) => Invalidate();

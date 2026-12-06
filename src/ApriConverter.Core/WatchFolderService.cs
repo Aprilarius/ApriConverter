@@ -86,7 +86,7 @@ public sealed class WatchFolderService : IDisposable
             return;
         var ext = Path.GetExtension(fullPath);
         if (!SupportedExtensions.Contains(ext)) return;
-        if (outputDirectory != null && fullPath.StartsWith(outputDirectory + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        if (outputDirectory != null && string.Equals(Path.TrimEndingDirectorySeparator(Path.GetDirectoryName(fullPath) ?? ""), outputDirectory, StringComparison.OrdinalIgnoreCase))
             return;
         if (!pending.TryAdd(fullPath, 0)) return;
 
@@ -96,7 +96,9 @@ public sealed class WatchFolderService : IDisposable
             {
                 long previousSize = -1;
                 var stableTicks = 0;
-                for (var attempt = 0; attempt < 30 && !token.IsCancellationRequested; attempt++)
+                var idleAttempts = 0;
+                var deadline = DateTime.UtcNow.AddMinutes(30);
+                while (idleAttempts < 30 && DateTime.UtcNow < deadline && !token.IsCancellationRequested)
                 {
                     await Task.Delay(500, token).ConfigureAwait(false);
                     if (!File.Exists(fullPath)) return;
@@ -126,6 +128,8 @@ public sealed class WatchFolderService : IDisposable
                     }
                     else
                     {
+                        if (currentSize > previousSize) idleAttempts = 0;
+                        else idleAttempts++;
                         previousSize = currentSize;
                         stableTicks = 0;
                     }

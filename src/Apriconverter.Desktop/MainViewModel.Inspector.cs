@@ -39,8 +39,9 @@ public partial class MainViewModel
             } catch (ArgumentException) { return "Проверьте параметры"; }
         }
     }
-    public string PreviewTrimSummary => Preview.IsResult && LosslessPreviewLabel.Length > 0 ? LosslessPreviewLabel
+    public string PreviewTrimSummary => (Preview.IsResult || Preview.IsSample) && LosslessPreviewLabel.Length > 0 ? LosslessPreviewLabel
         : InspectorIsCommon ? "Диапазон выбранного файла — в разделе «Этот файл»" : "Экспорт: " + (ActiveEditor?.TrimSummary ?? "выберите файл") + (HasInspectorChanges ? " · черновик" : "");
+    public bool CanTrimSelectedFile => IsIdle && SelectedFile != null && !SelectedFile.Media.IsAudioOnly && GetFileOptions(SelectedFile).Format != 1;
     public string WindowOpacityLabel => $"Непрозрачность окна: {WindowOpacity * 100:0}% · диапазон 75–100%";
     [RelayCommand] private void RevealInspectorResult()
     {
@@ -81,7 +82,7 @@ public partial class MainViewModel
     private void InspectorChanged(object? sender, PropertyChangedEventArgs e) { if (e.PropertyName is nameof(FileOptionsEditor.IsDirty) or nameof(FileOptionsEditor.Error) or nameof(FileOptionsEditor.TrimSummary)) UpdateInspectorPresentation(); }
     private void UpdateInspectorPresentation()
     {
-        foreach (var name in new[] { nameof(InspectorIsCommon), nameof(InspectorIsFile), nameof(HasInspectorChanges), nameof(InspectorBlockReason), nameof(HasInspectorBlockReason), nameof(FlowCanStart), nameof(InspectorResultDescription), nameof(HasWorkspaceStatus), nameof(HasInspectorResult), nameof(WorkspaceEncoderLabel), nameof(PreviewTrimSummary) }) OnPropertyChanged(name);
+        foreach (var name in new[] { nameof(InspectorIsCommon), nameof(InspectorIsFile), nameof(HasInspectorChanges), nameof(InspectorBlockReason), nameof(HasInspectorBlockReason), nameof(FlowCanStart), nameof(InspectorResultDescription), nameof(HasWorkspaceStatus), nameof(HasInspectorResult), nameof(WorkspaceEncoderLabel), nameof(PreviewTrimSummary), nameof(CanTrimSelectedFile) }) OnPropertyChanged(name);
     }
     private bool AcceptInspectorSelection(QueueItem? next)
     {
@@ -94,7 +95,7 @@ public partial class MainViewModel
         }
         inspectorSelection = next; RefreshInspector(); return true;
     }
-    public void ShowFileInspector(QueueItem? item) { WorkspaceSection = 1; RequestInspector(item, item == null); }
+    public void ShowFileInspector(QueueItem? item) { WorkspaceSection = 1; RequestInspector(item ?? SelectedFile, item == null); }
     private void RequestInspector(QueueItem? item, bool common)
     {
         if (IsBusy) return;

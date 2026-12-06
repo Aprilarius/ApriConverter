@@ -276,7 +276,7 @@ public sealed partial class MediaEngine(string toolsDirectory, ProcessSupervisor
                 else if (options.Encoder == "libx264") args.AddRange(["-preset", "medium", "-crf", options.Quality.ToString(CultureInfo.InvariantCulture)]);
                 else if (options.Encoder == "h264_amf") args.AddRange(["-quality", "balanced", "-rc", "cqp", "-qp_i", options.Quality.ToString(), "-qp_p", options.Quality.ToString(), "-forced_idr", "1"]);
                 else if (options.Encoder == "h264_nvenc") args.AddRange(["-preset", "p4", "-cq", options.Quality.ToString(), "-b:v", "0", "-forced-idr", "1"]);
-                else args.AddRange(["-global_quality", options.Quality.ToString(), "-forced_idr", "1"]);
+                else args.AddRange(["-global_quality", Math.Clamp(options.Quality, 1, 51).ToString(CultureInfo.InvariantCulture), "-forced_idr", "1"]);
                 args.AddRange(["-c:a", "aac", "-b:a", EncodeRules.AudioBitrate(options).ToString(CultureInfo.InvariantCulture) + "k", "-sn", "-movflags", "+faststart+disable_chpl"]);
                 if (options.AudioChannels is int channels) args.AddRange(["-ac", channels.ToString(CultureInfo.InvariantCulture)]);
                 EncodeRules.AddAudioMetadataArguments(args, media, options);

@@ -38,8 +38,6 @@ public sealed partial class AudioPruneService
             // Title is normalized across title/handler_name and container tag casing.
             var rotation = "";
             if (item.TryGetProperty("side_data_list", out var side)) foreach (var data in side.EnumerateArray()) {
-                var kind = Text(data, "side_data_type");
-                if (kind.Contains("DOVI", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Копирование Dolby Vision с выбором звука пока не проверено. Используйте существующий MKV remux со всеми дорожками.");
                 if (data.TryGetProperty("rotation", out var angle)) rotation = angle.ToString();
             }
             streams.Add(new(item.GetProperty("index").GetInt32(), type, codec, cover, hasTags ? StreamMetadata.Tag(tags, "language") : "", title, new StreamProperties(Text(item, "channels"), Text(item, "sample_rate"), Text(item, "channel_layout"), Text(item, "width"), Text(item, "height"), Text(item, "pix_fmt"), Text(item, "sample_aspect_ratio"), Text(item, "color_transfer"), Text(item, "color_primaries"), Text(item, "color_space"), Text(item, "color_range"), hasTags ? Text(tags, "filename") : "", hasTags ? Text(tags, "mimetype") : "", rotation),

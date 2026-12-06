@@ -246,12 +246,22 @@ public sealed partial class ConversionService
                 if (settings.Quality is int amfQuality)
                 {
                     var qp = Math.Clamp(amfQuality, 0, 51).ToString(CultureInfo.InvariantCulture);
-                    arguments.Add("-rc");
-                    arguments.Add("cqp");
-                    arguments.Add("-qp_i");
-                    arguments.Add(qp);
-                    arguments.Add("-qp_p");
-                    arguments.Add(qp);
+                    if (resolvedEncoder == "av1_amf")
+                    {
+                        arguments.Add("-rc");
+                        arguments.Add("qvbr");
+                        arguments.Add("-qvbr_quality_level");
+                        arguments.Add(qp);
+                    }
+                    else
+                    {
+                        arguments.Add("-rc");
+                        arguments.Add("cqp");
+                        arguments.Add("-qp_i");
+                        arguments.Add(qp);
+                        arguments.Add("-qp_p");
+                        arguments.Add(qp);
+                    }
                 }
                 else
                 {
@@ -477,7 +487,7 @@ public sealed partial class ConversionService
             HardwareEncoderBackend.AmdAmf =>
                 $"vpp_amf=w={dimensions.Split(':')[0]}:h={dimensions.Split(':')[1]}:force_original_aspect_ratio=decrease:force_divisible_by=2",
             HardwareEncoderBackend.NvidiaNvenc =>
-                $"scale_cuda=w={dimensions.Split(':')[0]}:h={dimensions.Split(':')[1]}:force_original_aspect_ratio=decrease:force_divisible_by=2",
+                $"scale_cuda=w='min(iw,{dimensions.Split(':')[0]})':h='min(ih,{dimensions.Split(':')[1]})':force_original_aspect_ratio=decrease:force_divisible_by=2",
             HardwareEncoderBackend.IntelQuickSync =>
                 $"scale_qsv=w={dimensions.Split(':')[0]}:h=-2",
             _ => EncodeRules.BuildScaleFilter(dimensions)

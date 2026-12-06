@@ -15,9 +15,9 @@
      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Item.Media.Path}"/>
      <WrapPanel><CheckBox IsChecked="{Binding Excluded}" Content="{DynamicResource Text.5BBDF6D10A86447F}" Margin="0,0,16,0"/><CheckBox IsChecked="{Binding KeepAll}" Content="{DynamicResource Text.8AE058EA6DD59935}" Margin="0,0,16,0"/><CheckBox IsChecked="{Binding UseManual}" Content="{DynamicResource Text.FD84B1A90D99B70A}"/></WrapPanel>
      <StackPanel Spacing="6" IsVisible="{Binding UseManual}" IsEnabled="{Binding !Excluded}">
-      <ItemsControl ItemsSource="{Binding Tracks}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:PruneTrackItem"><CheckBox IsChecked="{Binding IsSelected}"><TextBlock Text="{vm:LocalizeBinding .}" TextWrapping="Wrap"/></CheckBox></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+      <ItemsControl ItemsSource="{Binding Tracks}" IsEnabled="{Binding !ManualSilent}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:PruneTrackItem"><CheckBox IsChecked="{Binding IsSelected}"><TextBlock Text="{vm:LocalizeBinding .}" TextWrapping="Wrap"/></CheckBox></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
       <CheckBox IsChecked="{Binding ManualSilent}" Content="{DynamicResource Text.06D57C621AC69B01}"/>
-      <ComboBox ItemsSource="{Binding PrimaryChoices}" SelectedItem="{Binding ManualPrimary}" ItemTemplate="{StaticResource LocalizedOptionTemplate}" HorizontalAlignment="Stretch" AutomationProperties.Name="{DynamicResource Text.9B5707DBAC1989FE}"/>
+      <ComboBox ItemsSource="{Binding PrimaryChoices}" SelectedItem="{Binding ManualPrimary}" IsEnabled="{Binding !ManualSilent}" ItemTemplate="{StaticResource LocalizedOptionTemplate}" HorizontalAlignment="Stretch" AutomationProperties.Name="{DynamicResource Text.9B5707DBAC1989FE}"/>
      </StackPanel>
      <TextBlock Text="{vm:LocalizeBinding Summary}" TextWrapping="Wrap" FontWeight="Medium"/>
      <TextBlock Text="{vm:LocalizeBinding Estimate}" Classes="agCaption" TextWrapping="Wrap"/>

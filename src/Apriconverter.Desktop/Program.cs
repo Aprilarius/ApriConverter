@@ -9,9 +9,10 @@ internal static class Program
     public static int Main(string[] args)
     {
         try {
-            UiText.Current.SetLanguage(new LanguagePreferences(Path.Combine(AppContext.BaseDirectory, "data")).Load());
+            var dataFolder = MainViewModel.ResolveDefaultDataFolder();
+            UiText.Current.SetLanguage(new LanguagePreferences(dataFolder).Load());
             var paths = LaunchArguments.Paths(args, Environment.CurrentDirectory);
-            using var instance = new SingleInstance(Path.Combine(AppContext.BaseDirectory, "data"));
+            using var instance = new SingleInstance(dataFolder);
             if (!instance.IsPrimary) {
                 if (instance.ForwardAsync(paths, processId => {
                     if (OperatingSystem.IsWindows()) AllowSetForegroundWindow((uint)processId);
